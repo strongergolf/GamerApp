@@ -2673,3 +2673,33 @@ body.theme-dark .pm-exit-del b{color:#e88494}
 .oc-sub-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-ont{flex:none;margin-left:auto;font-size:.66rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .oc-ont b{font-size:.74rem;font-weight:700;color:var(--ink2)}
+
+/* Play: a shot's verdict — choice and execution, + is better */
+.pm-verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:6px 12px;margin-top:6px;border-radius:10px;
+  background:var(--bg2);font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.pm-verdict.in-row{margin:6px 0 0;padding:5px 8px}
+.pm-verdict.wait{font-style:italic}
+.pm-verdict-n{color:var(--ink);font-weight:800}
+.pm-verdict-c{color:var(--ink2);font-weight:700}
+.pm-verdict b.pos{color:var(--green)} .pm-verdict b.neg{color:#c0392b}
+body.theme-dark .pm-verdict b.neg{color:#e88494}
+.pm-verdict i{font-style:normal;flex-basis:100%;font-size:.68rem}
+.pm-shot-btn.pm-aim.assumed{border-style:dashed}
+
+/* Post-Shot / Post-Round: answers filled from Play */
+.edit-field.ps-auto select{border-color:#c9a227;border-style:dashed}
+.edit-field label em{font-style:normal;font-size:.62rem;font-weight:700;color:#a07a12;margin-left:4px;letter-spacing:.02em}
+body.theme-dark .edit-field label em{color:#f4d47a}
+.ps-play-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ps-play-h>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-family:Arial,sans-serif}
+.ps-play-h b{font-size:1rem;color:var(--ink)} .ps-play-h span{font-size:.74rem;color:var(--muted)}
+.ps-play-nav{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--ink);font-size:1.2rem;cursor:pointer}
+.ps-play-nav:disabled{opacity:.35;cursor:default}
+.ps-play-v{font-family:Arial,sans-serif;font-size:.84rem;color:var(--ink2);margin-top:8px;display:block}
+.ps-play-v b{color:var(--green)} .ps-play-v b.neg{color:#c0392b}
+body.theme-dark .ps-play-v b.neg{color:#e88494}
+.ps-play-v span{display:block;margin-top:3px;font-size:.76rem;color:var(--muted)}
+
+/* All rounds: choice / execution trend, the chip heading */
+.rd-cats2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rd-chip-h{background:none!important;border:0!important;font-weight:700;color:var(--muted);padding-left:0!important}

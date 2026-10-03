@@ -53,6 +53,23 @@ function pmShotAuto(h, pt, idx){
   return {lie, yd: yd!=null ? Math.round(yd*10)/10 : null};
 }
 function pmShotsChanged(e){ pmShotsSync(e); pmTouch(); buildPlay(); pmSyncButtons(); }
+/* THE AIM RECORDS ITSELF. When the next shot is recorded, the one before it is given the aim Play
+   was showing from where it was played — the spot you dragged, else your plan, else the optimal
+   line — marked as assumed (tgtSrc) so the review can tell it from one you set. A shot you aimed
+   somewhere else, you correct (◎ on the shot); one already aimed is left alone. Only in a casual
+   round with the strategy layer on: that is the only time Play shows an aim. */
+const PM_AIM_FROM_YD = 15;
+window.pmShownAim = window.pmShownAim || null;
+function pmAutoAim(h, e){
+  const S=e.shots||[], k=S.length-2, A=window.pmShownAim, r=pmRound();
+  if(k<0 || !A || !r || A.hole!==pmHoleNum(h,r.cur) || A.k!==k) return;
+  const sh=S[k], a=pmShotPt(h,sh), ypu=cfYardsPerUnit(h)||1;
+  if(!sh || sh.tgt || sh.lie==='green' || !a) return;
+  if(Math.hypot(a.x-A.from.x, a.y-A.from.y)*ypu > PM_AIM_FROM_YD) return;
+  sh.tgt={x:Math.round(A.aim.x), y:Math.round(A.aim.y)}; sh.tgtSrc=A.src;
+  if(A.src==='tap') window.pmTarget=null;           /* the dragged spot was this shot's; the next starts clean */
+  window.pmShownAim=null;
+}
 /* a new shot on a hole marked finished means it was not finished */
 function pmShotAdding(e){ if(e&&e.done) e.done=false; }
 /* GPS: one tap where the ball lies, before you hit it. */
@@ -62,6 +79,7 @@ function pmMarkBall(){
   const pt=cfLatLonToField(h, G.fix.lat, G.fix.lon), S=pmShots(e); pmShotAdding(e);
   const a=pmShotAuto(h, pt, S.length);
   S.push({lie:a.lie||'fairway', yd:a.yd, src:'gps', pt, ll:{lat:G.fix.lat, lon:G.fix.lon, acc:G.fix.acc}});
+  pmAutoAim(h, e);
   pmShotsChanged(e);
   if(a.lie==='green') toast(`Marked on the green \u2014 GPS is \u00b1${Math.round(G.fix.acc*3.28)} ft, so check the putt length`);
 }
@@ -74,6 +92,7 @@ function pmShotAddOnMap(){
            : (prev&&pin) ? {x:Math.round((prev.x+pin.x)/2), y:Math.round((prev.y+pin.y)/2)} : null;
   const a=pt?pmShotAuto(h, pt, S.length):{};
   S.push({lie:a.lie||'fairway', yd:a.yd, src:'map', pt});
+  pmAutoAim(h, e);
   window.pmPlacing=S.length-1; window.pmPlaceKind='ball'; window.pmSheetOpen=false; window.pmView='map';
   pmShotsChanged(e);
 }
@@ -95,10 +114,10 @@ function pmShotAim(i){
 function pmShotAimHere(){
   const h=pmHole(), e=pmCurEntry(), T=window.pmTarget; if(!h||!e||!T) return;
   const S=pmShots(e), i=S.length-1; if(i<0||!pmShotPt(h,S[i])) return;
-  S[i].tgt={x:T.x, y:T.y}; window.pmTarget=null; pmTouch(); buildPlay();
+  S[i].tgt={x:T.x, y:T.y}; S[i].tgtSrc='tap'; window.pmTarget=null; pmTouch(); buildPlay();
   toast(`Shot ${i+1}: aim recorded`);
 }
-function pmShotAimClear(i){ const e=pmCurEntry(); if(e&&e.shots&&e.shots[i]){ delete e.shots[i].tgt; pmTouch(); buildPlay(); } }
+function pmShotAimClear(i){ const e=pmCurEntry(); if(e&&e.shots&&e.shots[i]){ delete e.shots[i].tgt; delete e.shots[i].tgtSrc; pmTouch(); buildPlay(); } }
 /* ---- HOW COMMITTED YOU WERE ----  one tap: 1 not, 2 partly, 3 fully. Tap again to clear. */
 const PM_COMMIT = {1:'Not committed', 2:'Partly committed', 3:'Fully committed'};
 function pmShotCommit(i, v){
@@ -111,7 +130,7 @@ function pmShotCommit(i, v){
 function pmShotPlaceAt(pt){
   const h=pmHole(), e=pmCurEntry(), i=window.pmPlacing; if(!h||!e||i==null) return;
   const S=pmShots(e), sh=S[i]; if(!sh) return;
-  if(window.pmPlaceKind==='target'){ sh.tgt={x:pt.x, y:pt.y}; pmTouch(); pmRenderBody(); return; }
+  if(window.pmPlaceKind==='target'){ sh.tgt={x:pt.x, y:pt.y}; sh.tgtSrc='set'; pmTouch(); pmRenderBody(); return; }
   const a=pmShotAuto(h, pt, i);
   Object.assign(sh, {pt, lie:a.lie||sh.lie, yd:a.yd, src:'map', edited:false}); delete sh.ll;
   pmShotsSync(e); pmTouch(); pmRenderBody();
@@ -239,7 +258,7 @@ function pmCxHTML(sh, i){
 
 Object.assign(window, {
   PM_LIES, PM_LIE_NAME, PM_ARG_YD, pmCurEntry, pmShots, pmShotsSync, pmShotAuto, pmShotsChanged,
-  pmShotAdding, pmMarkBall, pmShotAddOnMap, pmShotPlace, pmShotPlaceDone, pmShotAim, pmShotAimHere,
+  pmShotAdding, PM_AIM_FROM_YD, pmAutoAim, pmMarkBall, pmShotAddOnMap, pmShotPlace, pmShotPlaceDone, pmShotAim, pmShotAimHere,
   pmShotAimClear, PM_COMMIT, pmShotCommit, pmShotPlaceAt, pmShotPt, pmShotSetLie, pmShotSetDist,
   pmShotTogglePen, pmShotDel, pmShotsFill, pmShotsClear, pmHoledOut, pmShotReopen, PM_CX_SWING, pmBagClub,
   pmClubName, pmShotSetClub, pmShotCxToggle, pmShotCx, pmShotCxNote, pmFrac, pmCxTxt, pmCxHTML });

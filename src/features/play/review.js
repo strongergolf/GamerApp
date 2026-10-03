@@ -68,7 +68,9 @@ function pmCustomShotsHTML(){
    and actual. Worked out once, at the first look after the round (the optimiser is a few
    hundred milliseconds a shot), a few shots at a time so the screen keeps moving, and kept on
    the round. Never during a round. */
-const PM_FW_VER = 1;
+/* v2: optimal is the lowest expected score (balanced), as everywhere else; intended is the rows'
+   "on target"; each shot keeps its own result (sh.fw), with where it finished against the aim. */
+const PM_FW_VER = 2;
 window.pmFWJob = window.pmFWJob || null;
 function pmFourWayJobs(r){
   const c=(STATE.courses||[]).find(x=>(x.id||x.name)===r.courseKey), hs=(c&&c.holes)||[], jobs=[];
@@ -78,13 +80,13 @@ function pmFourWayJobs(r){
 }
 function pmFourWayOne(job){
   const {h, sh, S, k, e}=job, a=pmShotPt(h,sh);
-  const out={hole:job.num, k, club:sh.club||null, lie:sh.lie, yd:sh.yd, commit:sh.commit||null, aimed:!!sh.tgt, pen:!!sh.pen};
+  const out={v:PM_FW_VER, hole:job.num, k, club:sh.club||null, lie:sh.lie, yd:sh.yd, commit:sh.commit||null, aimed:!!sh.tgt, aimSrc:sh.tgt?(sh.tgtSrc||'set'):null, pen:!!sh.pen};
   const nx=S[k+1]; let act=null;
   if(nx){ const q=pmShotPt(h,nx); act=(q && !nx.edited) ? cfExpectedStrokes(h,q,PLAYER) : pmPlayerE(nx); }
   else if(e && e.done) act=0;
   if(act!=null) out.act=act+(sh.pen?1:0);
   try{
-    const res=optimiseShot(h, a, {posture:stratPosture(), hcp:PLAYER});
+    const res=optimiseShot(h, a, {posture:'balanced', hcp:PLAYER});      /* optimal = lowest expected score */
     if(res && !res.blocked && res.best){
       const aim={x:Math.round(res.best.aim.x), y:Math.round(res.best.aim.y)}, ro=stratScoreShot(h,a,aim);
       const E=(ro&&ro.mean!=null)?ro.mean:res.best.mean;
@@ -93,24 +95,63 @@ function pmFourWayOne(job){
   }catch(_){}
   if(sh.tgt){
     try{ const ri=stratScoreShot(h,a,sh.tgt);
-      if(ri && !ri.blocked && ri.mean!=null) out.tgt={E:ri.mean, Eat:ri.expAtAim, yd:Math.round(ri.geoYd), aimTxt:pmPlanAimTxt(h,a,sh.tgt)};
+      if(ri && !ri.blocked && ri.mean!=null){
+        out.tgt={E:ri.mean, Eat:ri.expAtAim, yd:Math.round(ri.geoYd), aimTxt:pmPlanAimTxt(h,a,sh.tgt)};
+        /* the pattern the model gives this shot, one sd each way — to set against where they finish */
+        if(ri.sig && typeof aimSigmaLat==='function') out.sd={ lat:Math.round(aimSigmaLat(ri.sig.sigmaYd)*(ri.sig.latMult||1)*10)/10,
+                                                           along:Math.round(aimSigmaDist(ri.sig.sigmaYd)*(ri.sig.depthMult||1)*10)/10 };
+      }
     }catch(_){}
+    /* WHERE IT FINISHED against the aim, in the line of the shot: + right, + long. Not after a
+       penalty — the next start is then a drop, not a finish. */
+    const q=nx?pmShotPt(h,nx):null, ypu=cfYardsPerUnit(h);
+    if(q && ypu && !sh.pen){
+      const L=Math.hypot(sh.tgt.x-a.x, sh.tgt.y-a.y)||1, ux=(sh.tgt.x-a.x)/L, uy=(sh.tgt.y-a.y)/L, vx=q.x-sh.tgt.x, vy=q.y-sh.tgt.y;
+      out.off={ along:Math.round((vx*ux+vy*uy)*ypu*10)/10, lat:Math.round((ux*vy-uy*vx)*ypu*10)/10 };
+    }
   }
   if(out.opt && out.tgt) out.choice=out.opt.E-out.tgt.E;
   if(out.tgt && out.act!=null) out.exec=out.tgt.E-out.act;
   if(out.opt && out.act!=null) out.vsOpt=out.opt.E-out.act;
   return out;
 }
+/* Each shot keeps its own four-way (sh.fw), stamped with everything it was worked out from, so a
+   shot worked out during the round (Play shows it as you go) is not worked out again at the end,
+   and an edited shot is. */
+function pmFwStamp(h, S, k, e){
+  const sh=S[k], nx=S[k+1], a=pmShotPt(h,sh), q=nx?pmShotPt(h,nx):null;
+  const p=v=>v?Math.round(v.x)+','+Math.round(v.y):'';
+  return [PM_FW_VER, window.STRAT_ENGINE||0, (typeof stratSkillKey==='function'?stratSkillKey():''), p(a), p(sh.tgt), sh.lie, sh.yd, sh.pen?1:0,
+          nx ? p(q)+'/'+nx.lie+'/'+nx.yd+(nx.edited?'/e':'') : (e&&e.done?'holed':'-')].join('|');
+}
+/* the shot's four-way: kept if still current; worked out now if `compute` */
+function pmShotFw(h, e, k, num, compute){
+  const S=(e&&e.shots)||[], sh=S[k]; if(!sh || sh.lie==='green' || !pmShotPt(h,sh)) return null;
+  const st=pmFwStamp(h,S,k,e);
+  if(sh.fw && sh.fw.st===st) return sh.fw;
+  if(!compute) return null;
+  let o=null; try{ o=pmFourWayOne({h, num, k, sh, S, e}); }catch(_){ o=null; }
+  if(!o) o={v:PM_FW_VER, fail:true};          /* kept, so it is not tried again until the shot changes */
+  o.st=st; sh.fw=o; return o;
+}
+/* every shot's four-way on a round, with what the golfer said about it after (Post-Shot) */
+function pmFwList(r){
+  const c=(STATE.courses||[]).find(x=>(x.id||x.name)===r.courseKey), hs=(c&&c.holes)||[], out=[];
+  hs.forEach((h,i)=>{ const num=pmHoleNum(h,i), e=(r.holes||{})[num];
+    ((e&&e.shots)||[]).forEach(sh=>{ if(sh.fw && sh.fw.v===PM_FW_VER && !sh.fw.fail) out.push(Object.assign({}, sh.fw, {post:sh.post||null})); }); });
+  if(!out.length && r.fourWay && Array.isArray(r.fourWay.shots)) return r.fourWay.shots;      /* a round worked out by the old version */
+  return out;
+}
 function pmFourWayRun(r){
   if(window.pmFWJob || typeof optimiseShot!=='function') return;
-  const jobs=pmFourWayJobs(r), job={r, jobs, i:0, out:[]}; window.pmFWJob=job;
+  const jobs=pmFourWayJobs(r), job={r, jobs, i:0}; window.pmFWJob=job;
   const step=()=>{
     if(window.pmFWJob!==job) return;
     const t0=performance.now();
-    while(job.i<jobs.length && performance.now()-t0<40){ job.out.push(pmFourWayOne(jobs[job.i])); job.i++; }
+    while(job.i<jobs.length && performance.now()-t0<40){ const j=jobs[job.i]; pmShotFw(j.h, j.e, j.k, j.num, true); job.i++; }
     const el=document.getElementById('pm-fw-prog'); if(el) el.textContent=`Working out shot ${job.i} of ${jobs.length}…`;
     if(job.i<jobs.length){ setTimeout(step,0); return; }
-    r.fourWay={v:PM_FW_VER, at:Date.now(), shots:job.out}; saveState(); window.pmFWJob=null;
+    r.fourWay={v:PM_FW_VER, at:Date.now(), n:jobs.length}; saveState(); window.pmFWJob=null;
     if(typeof buildPostRound==='function') buildPostRound();
   };
   setTimeout(step, 30);
@@ -124,7 +165,7 @@ function pmFourWayHTML(){
     pmFourWayRun(r);
     return `<div class="profile-card pm-fw-card">${head}<p class="pm-pv-prog" id="pm-fw-prog">Working out every shot…</p></div>`;
   }
-  const F=r.fourWay.shots; if(!F.length) return '';
+  const F=pmFwList(r); if(!F.length) return '';
   const f=x=>`${x>=0?'+':'−'}${Math.abs(x).toFixed(2)}`, cls=x=>x<0?'neg':'', e2=x=>x==null?'—':x.toFixed(2);
   const sum=(k,list)=>list.reduce((s,x)=>s+x[k],0);
   const A=F.filter(x=>x.choice!=null&&x.exec!=null), O=F.filter(x=>x.vsOpt!=null);
@@ -152,7 +193,9 @@ function pmFourWayHTML(){
         <div><span>Choice</span><b class="${cls(sum('choice',A))}">${A.length?f(sum('choice',A)):'—'}</b><i>${A.length} aimed</i></div>
         <div><span>Execution</span><b class="${cls(sum('exec',A))}">${A.length?f(sum('exec',A)):'—'}</b><i>${A.length} aimed</i></div>
       </div>
-      ${A.length?'':`<p class="pm-note">Record where you aimed (◎ aim on a shot, or tap the spot and "Aim shot N here") and each shot splits into the choice and the execution.</p>`}
+      ${A.length?(()=>{ const as=A.filter(x=>x.aimSrc==='plan'||x.aimSrc==='optimal').length;
+          return as?`<p class="pm-note">${as} of the ${A.length} aims are <b>assumed</b>: the line Play was showing when you recorded the next shot. Correct any you aimed elsewhere (◎ on the shot) and its choice and execution follow.</p>`:''; })()
+        :`<p class="pm-note">Record where you aimed (◎ aim on a shot, or tap the spot and "Aim shot N here") and each shot splits into the choice and the execution.</p>`}
       ${commitRows?`<div class="pm-fw-cms"><div class="pm-dc-log-h">By commitment <span>average a shot</span></div>${commitRows}</div>`:''}
       <details class="pm-fw-all"><summary>Every shot (${F.length})</summary>${rows}</details>
       <p class="pm-note">Choice is your aim against the optimal one, both over your whole pattern. Execution is where the ball finished against what your aim gives on average, so one shot is mostly luck; the round's total is the signal. Putts are left out.</p>
@@ -333,5 +376,5 @@ function pmSgCardHTML(){
 }
 
 Object.assign(window, {
-  pmShotValues, PM_CX_KINDS, pmCustomShotsHTML, PM_FW_VER, pmFourWayJobs, pmFourWayOne, pmFourWayRun,
+  pmShotValues, PM_CX_KINDS, pmCustomShotsHTML, PM_FW_VER, pmFourWayJobs, pmFourWayOne, pmFourWayRun, pmFwStamp, pmShotFw, pmFwList,
   pmFourWayHTML, pmPlayerE, pmPlanReview, pmPlanReviewHTML, pmShotE, pmRoundSG, pmSgCardHTML });

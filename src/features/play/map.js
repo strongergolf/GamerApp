@@ -104,7 +104,23 @@ function pmMapHTML(h, r){
   const same = mine && mine.src==='plan' && opt && opt.r && opt.r.aim &&
                Math.hypot(mine.aim.x-opt.r.aim.x, mine.aim.y-opt.r.aim.y)*ypuM < 3;
   if(same){ opt.r.planMatches=true; mine=null; }
+  /* the aim on show, from where the ball lies — it becomes the shot's aim when the next shot is
+     recorded (pmAutoAim). Only while standing at the ball: walking to the next one must not
+     overwrite it with an aim from somewhere along the way. */
+  if(strat && window.pmPlacing==null && (mine||(opt&&opt.r))){
+    const Sx0=(pmEntry(pmHoleNum(h,r.cur)).shots)||[], kk=Math.max(0,Sx0.length-1);
+    const at=Sx0.length?pmShotPt(h,Sx0[kk]):h.tee;
+    if(at && Math.hypot(P.x-at.x, P.y-at.y)*ypuM <= PM_AIM_FROM_YD){
+      const src = mine ? (mine.src==='target'?'tap':'plan') : (opt.r.planMatches?'plan':'optimal');
+      const aim = mine ? mine.aim : opt.r.aim;
+      if(aim) window.pmShownAim={hole:pmHoleNum(h,r.cur), k:kk, from:{x:at.x, y:at.y}, aim:{x:aim.x, y:aim.y}, src};
+    }
+  }
   const T=window.pmTarget;
+  /* THE SHOT ABOUT TO BE PLAYED, for the hole score: the starts recorded before where the ball is
+     now, plus this one. Standing at the last recorded start, that start IS this shot. */
+  const nNow=(()=>{ const Sn=(pmEntry(pmHoleNum(h,r.cur)).shots)||[]; if(!Sn.length) return 1;
+    const q=pmShotPt(h,Sn[Sn.length-1]); return (q && Math.hypot(P.x-q.x, P.y-q.y)*ypuM<=PM_AIM_FROM_YD) ? Sn.length : Sn.length+1; })();
   /* the box: measured, so the crop is the shape of the screen it is drawn on */
   const vw=Math.min(window.innerWidth||375, 640);
   /* the walk-off score prompt sits above the map while it is open; the map gives up that room
@@ -123,7 +139,6 @@ function pmMapHTML(h, r){
   if(strat){
     const yOf=q=>q&&q.aim?q.aim.y:0;
     const both=opt&&opt.r&&mine;
-    const nNow=((pmEntry(pmHoleNum(h,r.cur)).shots)||[]).length+1;     /* for "on target": strokes so far + this one */
     if(opt&&opt.r) ov+=stratShotSVG(h, opt.r, 'O', 1, 'full', both&&yOf(opt.r)>yOf(mine)?'below':'above', k, nNow);
     if(mine)       ov+=stratShotSVG(h, mine,  'S', 1, 'full', both&&yOf(opt.r)<=yOf(mine)?'below':'above', k, nNow);
   } else ov+=pmPlanSVG(h, pxPerUnit, fs);
@@ -139,6 +154,9 @@ function pmMapHTML(h, r){
     ov+=tl(T.x, T.y-r0-fs*0.6, `${n(d1)} ${ydUnit()}`);
     if(d2!=null) ov+=tl(T.x, T.y+r0+fs*1.3, `${n(d2)} to middle`);
   }
+  /* THE PLAN for the whole hole, faint, under the live lines: so the shots you record land on top
+     of the line you meant to play */
+  if(strat) ov = pmPlanLineSVG(h, pxPerUnit) + ov;
   /* your notes from the Plan page (yardage-book marks), under everything else drawn here */
   if(typeof mkMarksSVG==='function') ov = mkMarksSVG(h, k) + ov;
   /* THE SHOTS logged on this hole, numbered, joined start to start and on to the hole */
@@ -186,7 +204,7 @@ function pmMapHTML(h, r){
       ${T?`<button type="button" class="pm-clear" onclick="pmClearTarget()" aria-label="Clear the measured spot">\u2715 target</button>`:
          `<div class="pm-hint">Tap the hole to measure${strat?' and score a shot':''}</div>`}
     </div>
-    ${pmSheetHTML(h, r, {gn, pos, opt, mine, strat})}`;
+    ${pmSheetHTML(h, r, {gn, pos, opt, mine, strat, nNow})}`;
 }
 /* THE SHEET under the map. Collapsed it is the answer — the two plans side by side in a
    casual round, the score in a tournament one — and expanded it is the working and the card. */
@@ -197,7 +215,7 @@ function pmSheetHTML(h, r, c){
   const n=v=>v==null?'\u2014':ydNum(v);
   const sgTxt=x=>x==null?'':`${x>=0?'+':''}${x.toFixed(2)}`;
   /* the same expected-results rows as the Plan page: hole score, where it finishes, what it leaves */
-  const shotN=(S.length||0)+1;
+  const shotN=c.nNow||((S.length||0)+1);
   const plan=(lbl,cls,q)=> q ? stratOutcomeHTML(lbl, cls==='ln-O'?'O':'S', q, shotN) : '';
   const blockedTxt = c.opt&&c.opt.blocked ? ({chip:'Inside 20 \u2014 a chip or pitch', green:'On the green', penalty:'Take relief', range:'Out of range for the bag'}[c.opt.blocked]||'') : '';
   const plans = c.strat ? `<div class="oc-list pm-oc">${c.opt&&c.opt.r?plan(c.opt.r.planMatches?'Optimal = plan':'Optimal','ln-O',c.opt.r):(blockedTxt?`<div class="pm-plan-note">${blockedTxt}</div>`:'')}
@@ -217,7 +235,10 @@ function pmSheetHTML(h, r, c){
     ${(!e.done && window.pmTarget && S.length && pmShotPt(h,S[S.length-1]) && !S[S.length-1].tgt)
       ? `<button type="button" class="pm-aimhere" onclick="pmShotAimHere()">\u25ce Aim shot ${S.length} here <i>record the spot you measured as where you are aiming</i></button>` : ''}`;
   const pstrip=pmPlanStripHTML(h, e);
-  if(!open) return `<div class="pm-sheet">${plans}${pstrip}${shotBar}${scoreLine}</div>`;
+  /* the last shot with a finish, judged: choice and execution */
+  const lastK=(()=>{ if(!c.strat) return -1; for(let k=S.length-(e.done?1:2); k>=0; k--){ if(S[k].lie!=='green') return k; } return -1; })();
+  const lastV = lastK>=0 ? pmVerdictHTML(h, e, lastK, true) : '';
+  if(!open) return `<div class="pm-sheet">${plans}${lastV}${pstrip}${shotBar}${scoreLine}</div>`;
   /* ---- expanded ---- */
   const covers=(c.gn&&!c.gn.onGreen) ? cfCoverNumbers(h, c.pos.pt, cfGreenMid(h)||cfPin(h)).filter(x=>!x.inside&&x.cover>5).slice(0,4) : [];
   const mixOrder=['fairway','green','rough','sand','trees','water','oob'];
@@ -298,11 +319,12 @@ function pmShotListHTML(h, e){
             ${(STATE.clubs||[]).map(c=>`<option value="${escapeHtml(c.id)}"${sh.club===c.id?' selected':''}>${escapeHtml(c.label)}${c.loft?` \u00b7 ${String(c.loft).replace(/\u00b0/g,'')}\u00b0`:''}</option>`).join('')}
           </select>
           <div class="pm-commit" role="group" aria-label="How committed to shot ${i+1}">${[1,2,3].map(v=>`<button type="button" class="${sh.commit===v?'on':''}" onclick="pmShotCommit(${i},${v})" aria-pressed="${sh.commit===v}" title="${PM_COMMIT[v]}">${['\u25cb','\u25d0','\u25cf'][v-1]}</button>`).join('')}</div>
-          ${green?'':`<button type="button" class="pm-shot-btn pm-aim${sh.tgt?' on':''}" onclick="pmShotAim(${i})" title="Where you aimed this shot">\u25ce ${sh.tgt?'aimed':'aim'}</button>`}
+          ${green?'':`<button type="button" class="pm-shot-btn pm-aim${sh.tgt?' on':''}${pmAimAssumed(sh)?' assumed':''}" onclick="pmShotAim(${i})" title="${pmAimAssumed(sh)?'Aim assumed from the line Play showed — tap to move it':'Where you aimed this shot'}">\u25ce ${sh.tgt?(pmAimAssumed(sh)?'assumed':'aimed'):'aim'}</button>`}
           <button type="button" class="pm-shot-cxbtn${sh.cx?' on':''}" onclick="pmShotCxToggle(${i})" aria-expanded="${window.pmShotOpen===i}">
             ${sh.cx?escapeHtml(pmCxTxt(sh.cx,false)||'Note'):'Stock shot'} <span aria-hidden="true">${window.pmShotOpen===i?'\u25b4':'\u25be'}</span></button>
         </div>
         ${window.pmShotOpen===i?pmCxHTML(sh,i):''}
+        ${(!green && pmStrategyAllowed() && window.pmStratOn) ? pmVerdictHTML(h, e, i, false) : ''}
       </div>`;
   }).join('');
   return `<div class="pm-shots">
@@ -311,6 +333,52 @@ function pmShotListHTML(h, e){
       ${rows}
       <button type="button" class="pm-shot-add" onclick="pmShotsAddTyped()">+ Add a shot</button>
     </div>`;
+}
+/* The plan's line for this hole: the frozen round plan, else the line dragged on the Plan page. */
+function pmPlanLine(h){
+  const p=pmPlanFor(h);
+  if(p && p.shots && p.shots.length) return p.shots.map(q=>({from:q.from, aim:q.aim}));
+  const r=pmRound(); if(!r||!h.tee) return [];
+  const A=(((STATE.play||{}).aims||{})[r.courseKey+'|'+pmHoleNum(h,r.cur)]||[]).filter(Boolean);
+  let from=h.tee; return A.map(a=>{ const o={from, aim:a}; from=a; return o; });
+}
+function pmPlanLineSVG(h, pxPerUnit){
+  const L=pmPlanLine(h); if(!L.length) return '';
+  const sw=(1.6/pxPerUnit).toFixed(1), dash=`${(7/pxPerUnit).toFixed(1)},${(6/pxPerUnit).toFixed(1)}`, rr=(4.5/pxPerUnit).toFixed(1);
+  return `<g class="pm-planline" opacity=".6">${L.map(q=>`<line x1="${q.from.x}" y1="${q.from.y}" x2="${q.aim.x}" y2="${q.aim.y}" stroke="#ffffff" stroke-width="${sw}" stroke-dasharray="${dash}" stroke-linecap="round"/>
+      <circle cx="${q.aim.x}" cy="${q.aim.y}" r="${rr}" fill="none" stroke="#ffffff" stroke-width="${sw}"/>`).join('')}</g>`;
+}
+function pmAimAssumed(sh){ return !!(sh && sh.tgt && (sh.tgtSrc==='plan' || sh.tgtSrc==='optimal')); }
+/* ONE LINE PER SHOT: what the choice cost against optimal, and how the execution did against what
+   that choice usually gives — both in strokes on your own model, + is better. Worked out one shot
+   at a time after the screen is drawn (a few hundred ms each), kept on the shot (sh.fw). */
+window.pmFwBusy = window.pmFwBusy || false;
+function pmFwQueue(h, e, k){
+  if(window.pmFwBusy || window.pmPlacing!=null) return;
+  window.pmFwBusy=true;
+  setTimeout(()=>{
+    try{ const r=pmRound(); pmShotFw(h, e, k, r?pmHoleNum(h,r.cur):null, true); pmTouch(); }catch(_){}
+    window.pmFwBusy=false;
+    if(pmIsOpen()) pmRenderBody();
+  }, 60);
+}
+function pmVerdictHTML(h, e, k, brief){
+  const S=e.shots||[], sh=S[k]; if(!sh || sh.lie==='green' || !pmShotPt(h,sh)) return '';
+  if(!S[k+1] && !e.done) return '';                       /* not finished yet */
+  if(pmTourn()) return '';
+  const r=pmRound(), fw=pmShotFw(h, e, k, r?pmHoleNum(h,r.cur):null, false);
+  if(!fw){ pmFwQueue(h, e, k); return brief?`<div class="pm-verdict wait">Shot ${k+1} · working it out…</div>`:''; }
+  if(fw.fail) return '';
+  const f=x=>`<b class="${x<0?'neg':'pos'}">${x>=0?'+':'\u2212'}${Math.abs(x).toFixed(2)}</b>`;
+  const club=sh.club?pmClubName(sh.club):'';
+  const o=fw.off, yd=v=>ydNum(Math.abs(v));
+  const off = o ? [Math.abs(o.lat)<2?'on line':`${yd(o.lat)} ${o.lat>0?'right':'left'}`, Math.abs(o.along)<3?'pin-high':`${yd(o.along)} ${o.along>0?'long':'short'}`].join(', ') : '';
+  const parts = (fw.choice!=null && fw.exec!=null)
+    ? `<span>choice ${f(fw.choice)}</span><span>execution ${f(fw.exec)}</span>`
+    : fw.vsOpt!=null ? `<span>vs optimal ${f(fw.vsOpt)}</span>` : '';
+  if(!parts) return '';
+  return `<div class="pm-verdict${brief?'':' in-row'}">${brief?`<b class="pm-verdict-n">Shot ${k+1}</b>`:''}${club?`<span class="pm-verdict-c">${escapeHtml(club)}</span>`:''}${parts}
+      ${off?`<i>${off} of the aim${pmAimAssumed(sh)?' (assumed)':''}</i>`:(pmAimAssumed(sh)?'<i>aim assumed</i>':'')}</div>`;
 }
 function pmShotsAddTyped(){ const e=pmCurEntry(); if(!e) return; pmShotAdding(e); const S=pmShots(e); const last=S[S.length-1];
   S.push({lie:last&&last.lie==='green'?'green':'fairway', yd:null, src:'manual'}); pmShotsChanged(e); }
@@ -366,4 +434,5 @@ if(!window.pmMapHooked){
 
 Object.assign(window, {
   pmStrategyAllowed, pmSetTarget, pmClearTarget, pmToggleSheet, pmToggleStrat, PM_MIN_SPAN_YD, pmMapBox,
-  PM_OPT_CACHE, pmOptimal, pmYours, pmSrcText, pmMapHTML, pmSheetHTML, pmShotListHTML, pmShotsAddTyped });
+  PM_OPT_CACHE, pmOptimal, pmYours, pmSrcText, pmMapHTML, pmSheetHTML, pmShotListHTML, pmShotsAddTyped,
+  pmPlanLine, pmPlanLineSVG, pmAimAssumed, pmFwQueue, pmVerdictHTML });

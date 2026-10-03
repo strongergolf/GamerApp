@@ -54,7 +54,8 @@ function rdRound(r, bench){
       const cat = sh.lie==='green' ? 'putt' : (sh.lie==='tee' && par>=4) ? 'ott' : sh.yd<=50 ? 'arg' : 'app';
       out.sg[cat]+=sg; out.total+=sg;
       out.shots.push({ num, k, par, lie:sh.lie, yd:sh.yd, cat, sg, pen:!!sh.pen, club:sh.club||'', commit:sh.commit||null,
-                       aimed:!!sh.tgt, holed:!nx, left:S.length-k, next:nx?{lie:nx.lie, yd:nx.yd}:null });
+                       aimed:!!sh.tgt, holed:!nx, left:S.length-k, next:nx?{lie:nx.lie, yd:nx.yd}:null,
+                       fw:(sh.fw&&!sh.fw.fail)?sh.fw:null, aimSrc:sh.tgt?(sh.tgtSrc||'set'):'' });
     });
   });
   const k18=out.sgHoles?18/out.sgHoles:null;
@@ -140,15 +141,57 @@ function rdScoringHTML(D){
     <div class="rd-chips">${byPar.map(x=>`<span>Par ${x.p}s <b>${x.avg>=0?'+':''}${x.avg.toFixed(2)}</b><i>${x.n}</i></span>`).join('')}</div>
     <div class="rd-dist">${dist.map(([l,n])=>`<div style="flex:${Math.max(n,0.0001)}" title="${l}: ${n}"><b>${n}</b><span>${l}</span></div>`).join('')}</div></div>`;
 }
+/* DECISIONS AND EXECUTION, round after round — and what it means for the next plan.
+   Every shot's four-way (pmFwList: kept on the shot as it is played, or worked out on Post-Round):
+     the trend of choice and execution a round, so the two are watched apart;
+     by club, where the ball finishes against the aim — the average miss and its spread, set
+       against the spread the strategy engine assumes for that shot. A steady miss one way, or a
+       spread wider than the model's, is what the next plan should be built on;
+     by what you said after the shot (Post-Shot): strike and commitment against execution. */
+function rdSd(a){ if(a.length<2) return null; const m=a.reduce((s,x)=>s+x,0)/a.length; return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)); }
 function rdDecisionHTML(D){
-  const F=D.flatMap(d=>(d.r.fourWay&&d.r.fourWay.shots)||[]); if(!F.length) return '';
+  const per=D.map(d=>(typeof pmFwList==='function')?pmFwList(d.r):((d.r.fourWay&&d.r.fourWay.shots)||[]));
+  const F=per.flat(); if(!F.length) return '';
   const A=F.filter(x=>x.choice!=null&&x.exec!=null), O=F.filter(x=>x.vsOpt!=null);
-  const cm=[3,2,1].map(v=>{ const L=O.filter(x=>x.commit===v); return L.length?`<span>${{3:'Committed',2:'Partly',1:'Not committed'}[v]} <b class="${rdMean(L.map(x=>x.vsOpt))<0?'neg':''}">${rdSg(rdMean(L.map(x=>x.vsOpt)))}</b><i>${L.length}</i></span>`:''; }).join('');
+  const neg=v=>v!=null&&v<0?'neg':'';
+  const cm=[3,2,1].map(v=>{ const L=O.filter(x=>x.commit===v); return L.length?`<span>${{3:'Committed',2:'Partly',1:'Not committed'}[v]} <b class="${neg(rdMean(L.map(x=>x.vsOpt)))}">${rdSg(rdMean(L.map(x=>x.vsOpt)))}</b><i>${L.length}</i></span>`:''; }).join('');
+  /* a round's choice and execution, summed — sparklines, oldest to newest */
+  const sumR=k=>per.map(L=>{ const v=L.filter(x=>x.choice!=null&&x.exec!=null); return v.length?v.reduce((s,x)=>s+x[k],0):null; });
+  const nR=per.filter(L=>L.some(x=>x.choice!=null)).length;
+  const trend = nR>=2 ? `<div class="rd-cats rd-cats2">
+      <div class="rd-cat"><span>Choice a round</span><b class="${neg(rdMean(sumR('choice')))}">${rdSg(rdMean(sumR('choice')))}</b>${rdSpark(sumR('choice'))}</div>
+      <div class="rd-cat"><span>Execution a round</span><b class="${neg(rdMean(sumR('exec')))}">${rdSg(rdMean(sumR('exec')))}</b>${rdSpark(sumR('exec'))}</div></div>` : '';
+  /* by club: where it finishes against the aim */
+  const byClub=new Map();
+  F.forEach(x=>{ if(!x.off||!x.club) return; const L=byClub.get(x.club)||[]; L.push(x); byClub.set(x.club, L); });
+  const clubRows=[...byClub.entries()].map(([id,L])=>{
+    const lat=L.map(x=>x.off.lat), al=L.map(x=>x.off.along), sdM=rdMean(L.filter(x=>x.sd).map(x=>x.sd.lat));
+    const mLat=rdMean(lat), mAl=rdMean(al), sLat=rdSd(lat), ex=rdMean(L.filter(x=>x.exec!=null).map(x=>x.exec));
+    const c=(STATE.clubs||[]).find(k=>k.id===id);
+    return {id, label:c?c.label:id, n:L.length, mLat, mAl, sLat, sdM, ex, tot:(typeof perf==='function'&&perf(id)||{}).total||0};
+  }).sort((a,b)=>b.tot-a.tot);
+  const yd=v=>v==null?'—':`${ydNum(Math.abs(v))}`;
+  const lr=v=>v==null?'—':Math.abs(v)<1?'on line':`${yd(v)} ${v>0?'R':'L'}`;
+  const ls=v=>v==null?'—':Math.abs(v)<1?'pin-high':`${yd(v)} ${v>0?'long':'short'}`;
+  const clubs = clubRows.length ? `<div class="rd-sec"><h4>Where it finishes against your aim <span>by club · average miss, and its spread against the model's</span></h4>
+      ${rdTable(['Club','Shots','Side','Length','Spread L/R','Execution'], clubRows.map(r=>`<tr><td><b>${escapeHtml(r.label)}</b></td><td>${r.n}</td><td>${lr(r.mLat)}</td><td>${ls(r.mAl)}</td>
+        <td>${r.sLat!=null?`±${ydNum(r.sLat)}`:'—'}${r.sdM?` <i>model ±${ydNum(r.sdM)}</i>`:''}</td>${rdSgCell(r.ex, r.n)}</tr>`))}
+      ${(()=>{ const w=clubRows.filter(r=>r.n>=8 && ((r.sLat!=null&&r.sdM&&r.sLat>r.sdM*1.25) || Math.abs(r.mLat||0)>=5));
+        return w.length?`<p class="pm-note">${w.map(r=>`<b>${escapeHtml(r.label)}</b>: ${Math.abs(r.mLat||0)>=5?`finishes ${yd(r.mLat)} ${ydUnit()} ${r.mLat>0?'right':'left'} of the aim on average`:''}${Math.abs(r.mLat||0)>=5&&r.sLat>r.sdM*1.25?', and ':''}${r.sLat!=null&&r.sdM&&r.sLat>r.sdM*1.25?`spreads ±${ydNum(r.sLat)} side to side against the ±${ydNum(r.sdM)} the plans assume`:''}`).join('. ')}. Worth building into the next plan.</p>`:''; })()}
+      <p class="pm-note">Measured from shots placed on the map or marked by GPS with an aim, penalty shots left out. Spread is one standard deviation; it needs about 8 shots of a club to mean much.</p></div>` : '';
+  /* by what you said after the shot */
+  const post=k=>{ const m=new Map(); A.forEach(x=>{ const v=x.post&&x.post[k]; if(!v||v==='—') return; const L=m.get(v)||[]; L.push(x.exec); m.set(v,L); });
+    return [...m.entries()].map(([v,L])=>`<span>${escapeHtml(v)} <b class="${neg(rdMean(L))}">${rdSg(rdMean(L))}</b><i>${L.length}</i></span>`).join(''); };
+  const ps=post('strike'), pt=post('tempo');
   return `<div class="rd-sec"><h4>Decisions and execution <span>a shot, against optimal, on your own model</span></h4>
-    <div class="rd-chips">${A.length?`<span>Choice <b class="${rdMean(A.map(x=>x.choice))<0?'neg':''}">${rdSg(rdMean(A.map(x=>x.choice)))}</b><i>${A.length} aimed</i></span>
-      <span>Execution <b class="${rdMean(A.map(x=>x.exec))<0?'neg':''}">${rdSg(rdMean(A.map(x=>x.exec)))}</b></span>`:''}
-      <span>vs optimal <b class="${rdMean(O.map(x=>x.vsOpt))<0?'neg':''}">${rdSg(rdMean(O.map(x=>x.vsOpt)))}</b><i>${O.length}</i></span></div>
-    ${cm?`<div class="rd-chips">${cm}</div>`:''}</div>`;
+    <div class="rd-chips">${A.length?`<span>Choice <b class="${neg(rdMean(A.map(x=>x.choice)))}">${rdSg(rdMean(A.map(x=>x.choice)))}</b><i>${A.length} aimed</i></span>
+      <span>Execution <b class="${neg(rdMean(A.map(x=>x.exec)))}">${rdSg(rdMean(A.map(x=>x.exec)))}</b></span>`:''}
+      <span>vs optimal <b class="${neg(rdMean(O.map(x=>x.vsOpt)))}">${rdSg(rdMean(O.map(x=>x.vsOpt)))}</b><i>${O.length}</i></span></div>
+    ${trend}
+    ${cm?`<div class="rd-chips">${cm}</div>`:''}
+    ${ps?`<div class="rd-chips"><span class="rd-chip-h">Execution by strike</span>${ps}</div>`:''}
+    ${pt?`<div class="rd-chips"><span class="rd-chip-h">by tempo</span>${pt}</div>`:''}</div>
+    ${clubs}`;
 }
 /* WHS: how many of the most recent differentials count, by how many there are (up to 20) */
 const RD_WHS_TABLE = {3:[1,-2],4:[1,-1],5:[1,0],6:[2,-1],7:[2,0],8:[2,0],9:[3,0],10:[3,0],11:[3,0],12:[4,0],13:[4,0],14:[4,0],15:[5,0],16:[5,0],17:[6,0],18:[6,0],19:[7,0],20:[8,0]};
@@ -397,8 +440,10 @@ function rdExport(kind){
       d.sgHoles?f2(d.total):'', d.sgHoles?f2(d.sg.ott):'', d.sgHoles?f2(d.sg.app):'', d.sgHoles?f2(d.sg.arg):'', d.sgHoles?f2(d.sg.putt):'', d.sgHoles, d.diff!=null?d.diff.toFixed(1):'']); });
     rdDownload('strongergolf-rounds.csv', rdCsv(rows));
   } else {
-    const rows=[['date','course','hole','par','shot','lie','distance_to_hole_yd','club','penalty','commitment','aimed','category',`sg_vs_${bench.short}`]];
-    D.forEach(d=>d.shots.forEach(s=>rows.push([day(d.date), d.course, s.num, s.par, s.k+1, s.lie, s.yd, s.club?((typeof pmClubName==='function'&&pmClubName(s.club))||s.club):'', s.pen?1:0, s.commit||'', s.aimed?1:0, s.cat, f2(s.sg)])));
+    const rows=[['date','course','hole','par','shot','lie','distance_to_hole_yd','club','penalty','commitment','aimed','aim_source','category',`sg_vs_${bench.short}`,
+                  'optimal_exp','intended_exp','expected_exp','actual_exp','choice','execution','finish_vs_aim_right_yd','finish_vs_aim_long_yd']];
+    D.forEach(d=>d.shots.forEach(s=>{ const w=s.fw||{}; rows.push([day(d.date), d.course, s.num, s.par, s.k+1, s.lie, s.yd, s.club?((typeof pmClubName==='function'&&pmClubName(s.club))||s.club):'', s.pen?1:0, s.commit||'', s.aimed?1:0, s.aimSrc||'', s.cat, f2(s.sg),
+      f2(w.opt&&w.opt.E), f2(w.tgt&&w.tgt.Eat), f2(w.tgt&&w.tgt.E), f2(w.act), f2(w.choice), f2(w.exec), w.off?w.off.lat:'', w.off?w.off.along:'']); }));
     rdDownload('strongergolf-shots.csv', rdCsv(rows));
   }
   toast('Downloaded');
@@ -460,5 +505,5 @@ function rdDashboardHTML(){
     </div>`;
 }
 
-Object.assign(window, { rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
+Object.assign(window, { rdSd, rdDecisionHTML, rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
   rdSetView, rdSwitchHTML, rdF, rdSetF, rdAll, rdRounds, rdRound, rdTrendSVG, rdExport, rdDashboardHTML, RD_WHS_TABLE });

@@ -1536,7 +1536,8 @@ function stratScoreShot(hole, from, aim, end){
        expAtAim — strokes left if the ball finishes exactly on the target spot
        mean     — strokes left once the whole pattern is accounted for, fairway and rough
                   and bunker and penalty in their real proportions */
-  r.expAtAim=cfExpectedStrokes(hole,aim,stratSkill());
+  /* the rows' "on target"; none for an aim on the green (finishing on it is holing it) */
+  r.expAtAim=(r.aimE!=null)?r.aimE:(r.aimLie==='green'?null:cfExpectedStrokes(hole,aim,stratSkill()));
   r.dispersionCost=(r.expAtAim!=null)?(r.mean-r.expAtAim):null;
   /* STROKES GAINED for this shot, against the baseline for the selected skill level:
        SG = (expected from where the ball is) − (expected after the shot) − 1

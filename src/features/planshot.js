@@ -622,16 +622,60 @@ function psOpenTerm(key){ psOpenKey=key; psRenderEquation(); psRenderDetail(); p
    Room baselines that feed the SG diamond + expected-shots.
    ============================================================ */
 const psRound = {};
-function psRoundSet(key,val){ psRound[key]=val; }
-const psRoundSel=(key,opts)=>`<select onchange="psRoundSet('${key}',this.value)">`+
-  opts.map(o=>`<option value="${o}"${psRound[key]===o?' selected':''}>${o}</option>`).join('')+`</select>`;
-const psRoundNum=(label,key,ph)=>`<div class="edit-field"><label>${label}</label><input type="number" inputmode="decimal" value="${escapeHtml(psRound[key]==null?'':psRound[key])}" oninput="psRoundSet('${key}',this.value)" placeholder="${ph||''}"></div>`;
+/* The debrief belongs to a round: answers are kept on it (r.debrief), so they can be read across
+   rounds next to the numbers. The page shows the last round finished in Play. */
+function psRoundLast(){ const R=(STATE.play&&STATE.play.rounds)||[]; return R[R.length-1]||null; }
+function psRoundSync(){
+  const r=psRoundLast(); if(!r) return null;
+  if(psRound._for!==r.id){
+    Object.keys(psRound).forEach(k=>delete psRound[k]);
+    const t=r.totals||{};
+    if(t.played) Object.assign(psRound, { score:t.toPar, fir:t.fir, gir:t.gir, putts:t.puttHoles?t.putts:'', threePutt:t.threePutt,
+                                          udMade:t.udMade, udAtt:t.udAtt, pen:t.pen });
+    Object.assign(psRound, r.debrief||{}); psRound._for=r.id;
+  }
+  return r;
+}
+function psRoundSet(key,val){
+  psRound[key]=val;
+  const r=psRoundLast(); if(r && psRound._for===r.id){ r.debrief=r.debrief||{}; r.debrief[key]=val; saveState(); }
+}
+/* WHAT THE ROUND ALREADY SAYS, for the questions it can answer: strongest and weakest from strokes
+   gained, ball-striking against putting, decisions from the choice total, routine from the
+   commitment taps. Shown as the answer until you pick another; yours is what is kept. */
+const PS_SG_NAME = {ott:'Driving', app:'Approach', arg:'Short game', putt:'Putting'};
+function psRoundAuto(r){
+  const A={}; if(!r) return A;
+  let g=null; try{ g=(typeof pmRoundSG==='function')?pmRoundSG(r):null; }catch(_){}
+  if(g && g.holes>=6){
+    const ks=['ott','app','arg','putt'].filter(k=>g.n[k]);
+    if(ks.length>=2){
+      const hi=ks.reduce((a,b)=>g.cat[b]>g.cat[a]?b:a), lo=ks.reduce((a,b)=>g.cat[b]<g.cat[a]?b:a);
+      A.best=PS_SG_NAME[hi];
+      const pen=(r.totals&&r.totals.pen)||0;
+      A.worst = (pen>=2 && pen > -g.cat[lo]) ? 'Penalties' : PS_SG_NAME[lo];
+      const t2g=(g.cat.ott||0)+(g.cat.app||0)+(g.cat.arg||0), p=g.cat.putt||0;
+      if(g.n.putt) A.t2gVsPutt = t2g-p>1.5 ? 'Ball-striking carried me' : p-t2g>1.5 ? 'Putter carried me' : (t2g<-1&&p<-1) ? 'Both struggled' : 'Balanced';
+    }
+  }
+  const F=(typeof pmFwList==='function')?pmFwList(r):[];
+  const C=F.filter(x=>x.choice!=null);
+  if(C.length>=6){ const c=C.reduce((s,x)=>s+x.choice,0);
+    A.mgmt = c>=-0.3 ? 'Sharp' : c>=-1 ? 'Mostly sound' : c>=-2 ? 'A few errors' : 'Cost me shots'; }
+  const S=[]; Object.values(r.holes||{}).forEach(e=>((e&&e.shots)||[]).forEach(sh=>{ if(sh.commit) S.push(sh.commit); }));
+  if(S.length>=6){ const f3=S.filter(v=>v===3).length/S.length;
+    A.routine = f3>=0.9 ? 'Every shot' : f3>=0.65 ? 'Most shots' : f3>=0.35 ? 'Slipped under pressure' : 'Rarely'; }
+  return A;
+}
+const psRoundSel=(key,opts,cur)=>`<select onchange="psRoundSet('${key}',this.value);this.closest('.edit-field').classList.remove('ps-auto')">`+
+  opts.map(o=>`<option value="${o}"${(cur!==undefined?cur:psRound[key])===o?' selected':''}>${o}</option>`).join('')+`</select>`;
+const psRoundNum=(label,key,ph)=>`<div class="edit-field"><label>${label}</label><input type="number" inputmode="decimal" value="${escapeHtml(psRound[key]==null?'':psRound[key])}" onchange="psRoundSet('${key}',this.value)" placeholder="${ph||''}"></div>`;
 /* +/- stepper for values that can go negative (e.g. an under-par score) — iOS's decimal
    keypad has no minus key, so a number input alone can't take a negative on a phone. */
 const psRoundFmtToPar=v=>{ if(v==null||v==='') return '—'; const n=parseFloat(v); if(isNaN(n)) return '—'; return n===0?'E':(n>0?'+':'−')+Math.abs(n); };
 function psRoundStep(key,delta){
   const cur=(psRound[key]==null||psRound[key]==='')?0:(parseFloat(psRound[key])||0);
-  psRound[key]=cur+delta;
+  psRoundSet(key, cur+delta);
   const el=document.getElementById('ps-round-'+key+'-val'); if(el) el.textContent=psRoundFmtToPar(psRound[key]);
 }
 const psRoundStepper=(label,key)=>`<div class="edit-field">
@@ -663,7 +707,9 @@ function buildPostRound(){
   /* All rounds: the dashboard (rounds.js) instead of the last round's debrief */
   const sw=(typeof rdSwitchHTML==='function')?rdSwitchHTML():'';
   if(window.rdView==='all' && typeof rdDashboardHTML==='function'){ wrap.innerHTML=sw+rdDashboardHTML(); return; }
-  const f=(label,key,opts)=>`<div class="edit-field"><label>${label}</label>${psRoundSel(key,['—',...opts])}</div>`;
+  const lastR=psRoundSync(), AUTO=psRoundAuto(lastR);
+  const f=(label,key,opts)=>{ const mine=psRound[key]!=null&&psRound[key]!=='', auto=!mine&&AUTO[key]!=null;
+    return `<div class="edit-field${auto?' ps-auto':''}"><label>${label}${auto?' <em>from the round</em>':''}</label>${psRoundSel(key,['—',...opts], mine?psRound[key]:(auto?AUTO[key]:'—'))}</div>`; };
   wrap.innerHTML=`${sw}
     ${typeof whsCardHTML==='function'?whsCardHTML():''}
     ${typeof pmSgCardHTML==='function'?pmSgCardHTML():''}
@@ -708,10 +754,10 @@ function buildPostRound(){
     <div class="profile-card">
       <h3>4 · Takeaways <span style="${PS_SUB}">turn the round into practice</span></h3>
       <div class="edit-field" style="grid-column:1/-1"><label>What went well — keep doing it</label>
-        <textarea oninput="psRoundSet('keep',this.value)" rows="2" placeholder="The one or two things worth protecting." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(psRound.keep||'')}</textarea>
+        <textarea onchange="psRoundSet('keep',this.value)" rows="2" placeholder="The one or two things worth protecting." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(psRound.keep||'')}</textarea>
       </div>
       <div class="edit-field" style="grid-column:1/-1;margin-top:8px"><label>One practice priority → take it to Practice</label>
-        <textarea oninput="psRoundSet('priority',this.value)" rows="2" placeholder="The single biggest needle-mover for your next session — tie it to a link in the causal chain." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(psRound.priority||'')}</textarea>
+        <textarea onchange="psRoundSet('priority',this.value)" rows="2" placeholder="The single biggest needle-mover for your next session — tie it to a link in the causal chain." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(psRound.priority||'')}</textarea>
       </div>
       <p class="gen-note" style="margin-top:8px">Pick <b>one</b> priority — log it under Practice → Assess and build your next block around it.</p>
     </div>`;
@@ -722,14 +768,101 @@ function buildPostRound(){
    Transient per-shot (like the rest of Game Plan). Separating result from execution from plan
    is what turns a shot into a lesson instead of a reaction.
    ============================================================ */
-function psPostSet(key,val){ psPost[key]=val; }
-const psPostSel=(key,opts)=>`<select onchange="psPostSet('${key}',this.value)">`+
-  opts.map(o=>`<option value="${o}"${psPost[key]===o?' selected':''}>${o}</option>`).join('')+`</select>`;
+/* LINKED TO A SHOT RECORDED IN PLAY: the round in progress, else the last one finished. The
+   questions the record can answer are answered from it (marked "from Play"); the ones only you
+   can answer — strike, tempo, start line — are left to you. Every answer is kept on the shot
+   (sh.post), so the review can be read across rounds against what the shot actually did. */
+window.psShotSel = window.psShotSel || null;
+window.psShotCur = null;
+function psPlayRound(){ const r=(typeof pmRound==='function')?pmRound():null; return r || psRoundLast(); }
+function psHoleOf(r, num){ const c=(STATE.courses||[]).find(x=>(x.id||x.name)===r.courseKey); return ((c&&c.holes)||[]).find((h,i)=>pmHoleNum(h,i)===num)||null; }
+function psShotItems(r){
+  const L=[]; Object.keys(r.holes||{}).map(Number).sort((a,b)=>a-b).forEach(num=>{ const e=r.holes[num], S=(e&&e.shots)||[];
+    S.forEach((sh,k)=>{ if(sh.lie!=='green' && (S[k+1]||e.done)) L.push({num,k}); }); });
+  return L;
+}
+function psLinked(){
+  const r=psPlayRound(); if(!r) return null;
+  const L=psShotItems(r); if(!L.length) return null;
+  const sel=window.psShotSel;
+  let i = sel&&sel.rid===r.id ? L.findIndex(x=>x.num===sel.num&&x.k===sel.k) : -1;
+  if(i<0) i=L.length-1;
+  const it=L[i], e=r.holes[it.num];
+  return { r, i, L, num:it.num, k:it.k, e, h:psHoleOf(r,it.num), sh:e.shots[it.k], live:!!(typeof pmRound==='function'&&pmRound()===r) };
+}
+function psShotStep(d){
+  const x=psLinked(); if(!x) return;
+  const j=Math.max(0, Math.min(x.L.length-1, x.i+d));
+  window.psShotSel={rid:x.r.id, num:x.L[j].num, k:x.L[j].k}; buildPostShot();
+}
+/* the measurable answers, from the shot's four-way and what was recorded around it */
+function psPostAuto(x, fw){
+  const A={}, sh=x.sh, nx=x.e.shots[x.k+1];
+  if(sh.pen) A.finish='Penalty / lost';
+  else if(!nx) A.finish='Hole / green / fairway';
+  else A.finish={green:'Hole / green / fairway', fairway:'Hole / green / fairway', rough:'Rough', recovery:'Rough', sand:'Sand'}[nx.lie]||null;
+  if(sh.commit) A.commit={3:'Fully committed', 2:'Mostly', 1:'Hesitant'}[sh.commit];
+  if(!fw || fw.fail) return A;
+  if(fw.exec!=null) A.result = fw.exec>=0.15 ? 'As planned / great' : fw.exec>=0.03 ? 'Good' : fw.exec>=-0.10 ? 'Acceptable' : fw.exec>=-0.30 ? 'Poor' : 'Bad';
+  const o=fw.off, len=fw.tgt&&fw.tgt.yd;
+  if(o && len){
+    const a=o.along, tol=Math.max(3, len*0.03), tol2=Math.max(7, len*0.07);
+    A.dist = Math.abs(a)<=tol ? 'Right number' : Math.abs(a)<=tol2 ? (a<0?'Slightly short':'Slightly long') : (a<0?'Short':'Long');
+    if(fw.sd && fw.sd.lat>0 && fw.sd.along>0){
+      const z=Math.hypot(o.lat/fw.sd.lat, o.along/fw.sd.along);
+      A.intended = z<=1 ? 'Yes' : z<=2 ? 'Mostly' : 'No';
+    }
+  }
+  if(fw.choice!=null && fw.opt && fw.tgt){
+    const dy=(fw.tgt.yd||0)-(fw.opt.yd||0);
+    A.planVerdict = fw.choice>=-0.03 ? 'Spot on' : dy>10 ? 'Too aggressive' : dy<-10 ? 'Too conservative' : fw.choice>=-0.08 ? 'Slightly off' : 'Wrong target / aim';
+    A.planRepeat = fw.choice>=-0.03 ? 'Repeat exactly' : fw.choice>=-0.08 ? 'Minor tweak' : 'Different plan';
+  }
+  return A;
+}
+function psPostSet(key,val){
+  const x=window.psShotCur;
+  if(x && x.sh){ x.sh.post=x.sh.post||{}; x.sh.post[key]=val; saveState(); }
+  else psPost[key]=val;
+}
+const psPostSel=(key,opts,cur)=>`<select onchange="psPostSet('${key}',this.value);this.closest('.edit-field').classList.remove('ps-auto')">`+
+  opts.map(o=>`<option value="${o}"${(cur!==undefined?cur:psPost[key])===o?' selected':''}>${o}</option>`).join('')+`</select>`;
+function psFromPlayHTML(x, fw){
+  const f=v=>v==null?'—':`${v>=0?'+':'\u2212'}${Math.abs(v).toFixed(2)}`, e2=v=>v==null?'—':v.toFixed(2), cls=v=>v!=null&&v<0?'neg':'';
+  const sh=x.sh, club=sh.club&&typeof pmClubName==='function'?pmClubName(sh.club):'';
+  const where=`${(typeof PM_LIE_NAME!=='undefined'&&PM_LIE_NAME[sh.lie])||sh.lie} ${sh.yd!=null?ydNum(sh.yd)+' '+ydUnit():''}`;
+  const o=fw&&fw.off, yd=v=>ydNum(Math.abs(v));
+  const off=o?[Math.abs(o.lat)<2?'on line':`${yd(o.lat)} ${ydUnit()} ${o.lat>0?'right':'left'}`, Math.abs(o.along)<3?'the right length':`${yd(o.along)} ${o.along>0?'long':'short'}`].join(', '):'';
+  const assumed = sh.tgt && (sh.tgtSrc==='plan'||sh.tgtSrc==='optimal');
+  return `<div class="profile-card ps-play" style="margin-top:0">
+      <div class="ps-play-h">
+        <button type="button" class="ps-play-nav" onclick="psShotStep(-1)" ${x.i>0?'':'disabled'} aria-label="Previous shot">‹</button>
+        <div><b>Hole ${x.num} · shot ${x.k+1}</b><span>${escapeHtml(club?club+' · ':'')}from ${escapeHtml(where)} · ${escapeHtml(x.r.courseName||'')}${x.live?' · this round':''}</span></div>
+        <button type="button" class="ps-play-nav" onclick="psShotStep(1)" ${x.i<x.L.length-1?'':'disabled'} aria-label="Next shot">›</button>
+      </div>
+      ${fw&&!fw.fail?`<div class="pm-fw-grid ps-play-grid">
+        <div><span>Optimal</span><b>${e2(fw.opt&&fw.opt.E)}</b><i>${fw.opt?escapeHtml(fw.opt.club)+' '+(fw.opt.yd!=null?ydNum(fw.opt.yd):''):''}</i></div>
+        <div><span>Intended</span><b>${e2(fw.tgt&&fw.tgt.Eat)}</b><i>${!fw.tgt?'no aim':fw.tgt.Eat==null?'aimed at the green':'on target'}</i></div>
+        <div><span>Expected</span><b>${e2(fw.tgt&&fw.tgt.E)}</b><i>${fw.tgt?'your pattern':''}</i></div>
+        <div><span>Actual</span><b>${e2(fw.act)}</b><i>${fw.pen?'+1 penalty':'from where it finished'}</i></div>
+      </div>
+      <div class="ps-play-v">${fw.choice!=null?`Choice <b class="${cls(fw.choice)}">${f(fw.choice)}</b> · Execution <b class="${cls(fw.exec)}">${f(fw.exec)}</b>`:fw.vsOpt!=null?`vs optimal <b class="${cls(fw.vsOpt)}">${f(fw.vsOpt)}</b>`:''}
+        ${off?`<span>Finished ${off} of the aim${assumed?' (aim assumed from the line Play showed)':''}.</span>`:''}</div>`
+      :`<p class="pm-note">Place this shot and the next on the map (or mark them by GPS) and it is worked out here.</p>`}
+      <p class="pm-note">Strokes left to hole out on your own model; + is better. Answers marked <b>from Play</b> come from the record — change any that are wrong. Everything you set is kept on this shot.</p>
+    </div>`;
+}
 function buildPostShot(){
   const wrap=document.getElementById('postshot-wrap'); if(!wrap) return;
-  const f=(label,key,opts)=>`<div class="edit-field"><label>${label}</label>${psPostSel(key,['—',...opts])}</div>`;
+  const x=psLinked(); window.psShotCur=x;
+  let fw=null, AUTO={};
+  if(x && x.h){ try{ fw=pmShotFw(x.h, x.e, x.k, x.num, true); }catch(_){} AUTO=psPostAuto(x, fw); }
+  const saved=x&&x.sh?(x.sh.post||{}):psPost;
+  const f=(label,key,opts)=>{ const mine=saved[key]!=null, auto=!mine&&AUTO[key]!=null;
+    return `<div class="edit-field${auto?' ps-auto':''}"><label>${label}${auto?' <em>from Play</em>':''}</label>${psPostSel(key,['—',...opts], mine?saved[key]:(auto?AUTO[key]:'—'))}</div>`; };
   wrap.innerHTML=`
-    <div class="profile-card" style="margin-top:0">
+    ${x?psFromPlayHTML(x, fw):`<p class="pm-note" style="margin:0 0 10px">Record your shots in Play and this fills itself in from the last one: where it finished against your aim, and what the choice and the swing were each worth.</p>`}
+    <div class="profile-card"${x?'':' style="margin-top:0"'}>
       <h3>1 · The Result <span style="${PS_SUB}">what actually happened</span></h3>
       <div class="edit-grid">
         ${f('Outcome vs target','result',['As planned / great','Good','Acceptable','Poor','Bad'])}
@@ -759,7 +892,7 @@ function buildPostShot(){
     <div class="profile-card">
       <h3>4 · Adjustments for Next Time <span style="${PS_SUB}">one clear takeaway</span></h3>
       <div class="edit-field" style="grid-column:1/-1"><label>Note</label>
-        <textarea oninput="psPostSet('note',this.value)" rows="2" placeholder="One specific, actionable cue — e.g. ‘aim a touch right on ball-above-feet lies’, or ‘commit to the number, stop steering’." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(psPost.note||'')}</textarea>
+        <textarea onchange="psPostSet('note',this.value)" rows="2" placeholder="One specific, actionable cue — e.g. ‘aim a touch right on ball-above-feet lies’, or ‘commit to the number, stop steering’." style="width:100%;padding:7px 9px;font-family:Arial,sans-serif;font-size:.82rem;color:var(--ink);background:var(--bg2);border:1px solid var(--border);border-radius:6px;outline:none;resize:vertical;line-height:1.5">${escapeHtml(saved.note||'')}</textarea>
       </div>
       <p class="gen-note" style="margin-top:8px">Keep it to one thing you can carry to the next shot or the range — then let this one go.</p>
     </div>`;
@@ -767,5 +900,6 @@ function buildPostShot(){
 
 // Expose for inline handlers and the renderAll orchestrator.
 Object.assign(window, { psRound, buildPlanShot, buildPostShot, buildPostRound, psSet, psSetSit, psPostSet, psRoundSet, psRoundStep, psApplyRoundBaselines, psOpenTerm,
+  psRoundLast, psRoundSync, PS_SG_NAME, psRoundAuto, psPlayRound, psHoleOf, psShotItems, psLinked, psShotStep, psPostAuto, psFromPlayHTML,
   pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection,
   PS_WIND_HEAD, PS_WIND_TAIL, PS_CROSS_YPM, PS_ELEV_K });

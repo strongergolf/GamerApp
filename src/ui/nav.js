@@ -86,6 +86,9 @@ function showPage(id,tab){
      changed on another tab — so rebuild it on show rather than serving a stale render */
   /* Home reads the rounds, the plans and the practice plan, any of which may have changed */
   if(id==='home'&&typeof buildHome==='function') buildHome();
+  /* the debriefs fill themselves from Play, so they are drawn fresh each time */
+  if(id==='postshot'&&typeof buildPostShot==='function') buildPostShot();
+  if(id==='postround'&&typeof buildPostRound==='function') buildPostRound();
   if(id==='gameplan'&&typeof buildHoleOverlay==='function') setTimeout(()=>{ buildHoleOverlay(); if(typeof stratScrollToTitle==='function') stratScrollToTitle(); },0);
 }
 let toastTimer;
