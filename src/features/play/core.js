@@ -231,6 +231,22 @@ function pmFinish(){
   if(typeof buildPostRound==='function') buildPostRound();
   toast(t.played?`Round saved — ${t.strokes} (${pmFmtToPar(t.toPar)}). Snapshot filled in.`:'Round ended');
 }
+/* THE WAY OUT: the ✕ asks rather than guesses. Leaving keeps the round open (the Play door
+   resumes it); finishing saves it to Post-Round; discarding throws it away. Finish and Discard
+   used to live only at the foot of the Card tab, where nobody found them. A tournament round
+   keeps its own lock (pmClose). */
+function pmExitMenu(on){ window.pmExitOpen=!!on; buildPlay(); }
+function pmExitHTML(r, t){
+  const n=pmHoles().length;
+  return `<div class="pm-exit-bg" onclick="pmExitMenu(false)"></div>
+    <div class="pm-exit" role="dialog" aria-label="Leave or end the round">
+      <div class="pm-exit-h">${escapeHtml(r.courseName||'This round')}<span>${t.played?`${t.strokes} (${pmFmtToPar(t.toPar)}) thru ${t.played} of ${n}`:'no scores yet'}</span></div>
+      <button type="button" class="pm-exit-b" onclick="pmExitMenu(false);pmClose()"><b>Leave Play</b><i>the round stays open — the Play button picks it up again</i></button>
+      <button type="button" class="pm-exit-b pm-exit-fin" onclick="pmExitMenu(false);pmFinish()"><b>Finish &amp; save round</b><i>${t.played?'saved to Post-Round with its strokes gained':'nothing scored yet — ends it'}</i></button>
+      <button type="button" class="pm-exit-b pm-exit-del" onclick="pmExitMenu(false);pmAbandon()"><b>Discard round</b><i>nothing is saved</i></button>
+      <button type="button" class="pm-exit-c" onclick="pmExitMenu(false)">Keep playing</button>
+    </div>`;
+}
 function pmAbandon(){
   if(!confirm('Discard this round? Nothing will be saved.')) return;
   pmState().round=null; saveState(); pmGpsStop(); buildPlay(); pmSyncButtons();
@@ -338,7 +354,7 @@ function buildPlay(){
   el.innerHTML=`
     <div class="pm-top">
       ${T?`<button type="button" class="pm-x pm-lock" onclick="pmClose()" aria-label="Tournament round — the app is locked">&#x1F512;</button>`
-         :`<button type="button" class="pm-x" onclick="pmClose()" aria-label="Leave Play — the round stays open">✕</button>`}
+         :`<button type="button" class="pm-x" onclick="pmExitMenu(true)" aria-label="Leave Play, or end the round">✕</button>`}
       <button type="button" class="pm-arrow" onclick="pmStep(-1)" aria-label="Previous hole">‹</button>
       <div class="pm-hole">
         <div class="pm-hole-t">Hole ${pmHoleNum(h,r.cur)} <span>par ${h.par||4}</span></div>
@@ -353,7 +369,8 @@ function buildPlay(){
     <nav class="pm-tabs" aria-label="Play">
       ${[['map','Map','◎'],['card','Card','☰'],['bag','Bag','≡']].map(([k,l,i])=>
         `<button type="button" class="pm-tab${window.pmView===k?' on':''}" onclick="pmSetView('${k}')" aria-pressed="${window.pmView===k}"><span aria-hidden="true">${i}</span>${l}</button>`).join('')}
-    </nav>`;
+    </nav>
+    ${window.pmExitOpen&&!T?pmExitHTML(r,t):''}`;
   pmRenderBody();
 }
 function pmRenderBody(){
@@ -548,7 +565,7 @@ function pmBoot(){
 Object.assign(window, {
   PM_RESUME_HOURS, PM_NEAR_HOLE_YD, PM_GPS_MAX_ERR_M, pmState, pmRound, pmCourse, pmHoles, pmHole, pmHoleNum,
   pmEntry, pmTouch, pmTourn, pmLockDismiss, pmIsOpen, pmOpen, pmClose, pmWake, pmStart, pmGo, pmStep,
-  pmSetView, pmAdj, pmSetFw, pmToggleSand, pmDerived, pmTotals, pmFmtToPar, pmFinish, pmAbandon, pmGpsStart,
+  pmSetView, pmAdj, pmSetFw, pmToggleSand, pmDerived, pmTotals, pmFmtToPar, pmFinish, pmAbandon, pmExitMenu, pmExitHTML, pmGpsStart,
   pmGpsStop, pmPos, pmGreenNumbers, pmSyncButtons, buildPlay, pmRenderBody, pmSetupSet, pmSetupHTML,
   pmCardHTML, pmTournLog, pmToTournament, pmUnlockBegin, pmUnlockCancel, pmUnlockCheck, pmUnlockConfirm,
   pmTournHistoryHTML, pmLockHTML, pmUnlockHTML, pmBagHTML, pmBoot });
