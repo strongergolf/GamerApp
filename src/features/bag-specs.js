@@ -731,6 +731,10 @@ function buildProfile(){
     <div class="edit-field"><label>Handedness</label>${sel('pf-handed',['','RH','LH'],pf.handedness||'RH')}</div>
     <div class="edit-field"><label>Hdcp Index</label><input id="pf-hcp" value="${escapeHtml(pf.handicap||'')}" placeholder="e.g. 8 or +2"></div>
     <div class="edit-field"><label>Hdcp Index Goal</label><input id="pf-goalhcp" value="${escapeHtml(pf.goalHcp||'')}" placeholder="e.g. 5"></div>
+    <!-- The simulator handicap, kept apart from the official index: a different game on a
+         different surface, shown on Home and read by nothing in the strokes model. -->
+    <div class="edit-field"><label>Sim Index</label><input id="pf-simidx" value="${escapeHtml(pf.simIndex||'')}" placeholder="e.g. +3 or 4.2"></div>
+    <div class="edit-field"><label>Sim Index from</label>${sel('pf-simsrc',['','TrackMan Handicap','Foresight','GSPro','Uneekor','Full Swing','Other'],pf.simSrc||'')}</div>
     <!-- The handicap service and member number are the two fields a future sync needs to
          know WHICH record to pull, so they stay even though nothing reads them yet. Glove
          size left for Causation -> Body, which already collects it; rounds and practice per
@@ -809,7 +813,11 @@ function clearBallForm(){
 function saveProfile(){
   const pf=STATE.profile;
   pf.name=document.getElementById('pf-name').value;
-  pf.handicap=document.getElementById('pf-hcp').value;
+  { const v=document.getElementById('pf-hcp').value, day=new Date().toISOString().slice(0,10);
+    if(String(v).trim()!==String(pf.handicap||'').trim()) pf.hcpAt=day;
+    pf.handicap=v;
+    const sv=document.getElementById('pf-simidx'); if(sv){ if(String(sv.value).trim()!==String(pf.simIndex||'').trim()) pf.simAt=day; pf.simIndex=sv.value.trim(); }
+    const ss=document.getElementById('pf-simsrc'); if(ss) pf.simSrc=ss.value; }
   /* typed in the displayed unit; stored in mph */
   { const _ss=parseFloat(document.getElementById('pf-ss').value);
     if(!isNaN(_ss)) pf.driverSwingSpeed=Math.round(fromDisplay('speed',_ss)); }

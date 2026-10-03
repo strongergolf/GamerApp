@@ -2744,3 +2744,10 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm3-btn-t{font-size:1.08rem;font-weight:800;letter-spacing:-.01em}
 .hm3-btn-d{flex-basis:100%;order:3;font-size:.76rem;color:var(--muted);margin-top:2px}
 .hm3-btn .hm2-chev{order:2}
+
+/* Home index cards: display only */
+.hm3-idx-main{cursor:default}
+.hm3-idx-none{font-size:1.1rem;font-weight:700;color:var(--muted);margin-top:4px}
+.hm3-idx-set{border:0;background:transparent;padding:2px 0 0;font-size:.74rem;font-weight:700;color:var(--green)!important}
+.hm3-idx-est{padding:0 4px;font-size:.72rem;color:var(--muted)}
+.hm3-idx-est b{color:var(--ink);font-weight:700}
