@@ -220,7 +220,8 @@ function pmDispPool(d){
            dep:kd, depSE:kd!=null&&acc.dep.dof?kd/Math.sqrt(2*acc.dep.dof):null, depDof:acc.dep.dof,
            bias:acc.lat.nb?acc.lat.bias/acc.lat.nb:null, nBias:acc.lat.nb };
 }
-function pmDispCal(){ return STATE.dispCal || {lat:1, dep:1}; }
+/* the factor the model is using now — the fitted one, or the standard blended with your sources */
+function pmDispCal(){ return (typeof dispStdOn==='function'&&dispStdOn()) ? {lat:dispCalFactor('lat'), dep:dispCalFactor('dep')} : (STATE.dispCal || {lat:1, dep:1}); }
 /* d / src: the shots to fit from and where they came from. The course by default; Sim Golf
    passes a TrackMan session in the same shape. */
 /* ---- TWO SOURCES, ONE MODEL ----
@@ -337,6 +338,12 @@ function pmBiasApply(dd, scope){
 }
 function pmDispUndo(k){
   const L=pmState().dispLog||[], x=L[k]; if(!x||x.undone) return;
+  if(x.kind==='std'){
+    const D=STATE.dispersion=STATE.dispersion||{};
+    if(x.beforeStd) D.std=x.beforeStd; else delete D.std;
+    if(Object.keys(x.beforeSources||{}).length) STATE.dispCalSources=x.beforeSources; else delete STATE.dispCalSources;
+    x.undone=Date.now(); pmDispChanged('Dispersion put back'); if(typeof renderDispStd==='function') renderDispStd(); return;
+  }
   if(x.kind==='bias'){
     if(Object.keys(x.before||{}).length) STATE.aimBias=x.before; else delete STATE.aimBias;
     x.undone=Date.now(); pmDispChanged('Side miss put back'); return;
@@ -399,7 +406,9 @@ function pmDispCardHTML(){
       ${canApply?`<button type="button" class="btn pm-dc-apply" onclick="pmDispApply(null)">Fit the model to this</button>`:''}
       <div class="pm-dp-list">${rows}</div>
       ${Lg.length?`<div class="pm-dc-log"><div class="pm-dc-log-h">Model fitted from the course</div>
-        ${Lg.map(x=>`<div class="pm-dc-log-r"><span>${x.kind==='bias'
+        ${Lg.map(x=>`<div class="pm-dc-log-r"><span>${x.kind==='std'
+            ? `Pattern: the standard for your index, blended with your shots`
+            : x.kind==='bias'
             ? `Side miss in plans: ${Object.keys(x.after||{}).length?Object.entries(x.after).map(([id,b])=>`${escapeHtml(pmClubName(id)||id)} ${ydNum(Math.abs(b.lat))} ${b.lat>0?'R':'L'}`).join(', '):'none'}`
             : x.kind==='rho'
             ? `${escapeHtml(x.label)} lean ρ ${x.before!=null?x.before.toFixed(2):'default'} → ${x.after.toFixed(2)}`
@@ -515,7 +524,86 @@ function pmLeanApply(type, dd, src){
   if(typeof renderStrikeCal==='function') renderStrikeCal();
 }
 
-Object.assign(window, { PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
+
+/* ============================================================
+   YOUR PATTERN AGAINST THE STANDARD FOR YOUR INDEX  (Settings -> My Data)
+   ============================================================
+   Club by club, both axes, as the app's 86% bands: the standard pattern for your Handicap Index
+   (dispersion.js, dispStdFactor), what TrackMan and the course have measured of yours, and what
+   the model uses now. Then one line per axis saying what the measurements suggest, and one
+   button that puts it into every pattern in the app — Stock Shots, the ovals, the strategy
+   engine — as the standard updated by your own shots, logged with an undo. */
+function pmDispFactorOf(d){
+  const P=pmDispPool(d), cur=pmDispCal();
+  return { lat:P.lat!=null?cur.lat*P.lat:null, latDof:P.latDof||0, dep:P.dep!=null?cur.dep*P.dep:null, depDof:P.depDof||0 };
+}
+function renderDispStd(){
+  const wrap=document.getElementById('disp-std-wrap'); if(!wrap) return;
+  const h=dispPlayerHcp(), std=dispStdFactor(h), cur=pmDispCal(), on=dispStdOn();
+  const hTxt=h<0?`+${Math.abs(h).toFixed(1)}`:h.toFixed(1);
+  /* TrackMan: every session, not just the one open on the Sim page */
+  const keepSess=window.simSess; window.simSess='all';
+  let dT={shots:{}}; try{ if(typeof simDispData==='function') dT=simDispData(); }finally{ window.simSess=keepSess; }
+  const dC=(typeof pmDistShots==='function')?pmDistShots():{shots:{}};
+  const fC=pmDispFactorOf(dC), fT=pmDispFactorOf(dT);
+  const b86=s=>s==null?'—':`±${ydNum(s*1.48)}`;
+  const clubs=(STATE.clubs||[]).filter(c=>c.type!=='putter').map(c=>({c, carry:(perf(c.id).carry||perf(c.id).total||0)})).filter(x=>x.carry>0).sort((a,b)=>b.carry-a.carry);
+  const own=(d,id)=>{ const L=d.shots[id]||[]; if(L.length<5) return null; const x=pmDispClub(id, L); return (x.sdLat!=null||x.sdDep!=null)?{lat:x.sdLat, dep:x.sdDep, n:x.n}:null; };
+  const cell=(lat,dep,cls)=>`<td class="${cls||''}"><b>${b86(lat)}</b><i>${b86(dep)}</i></td>`;
+  const rows=clubs.map(({c,carry})=>{
+    const sl=getDispersionBase(carry)/1.645, sd=getDepthDispersionBase(carry)/1.645;
+    const t=own(dT,c.id), o=own(dC,c.id);
+    return `<tr><td><b>${escapeHtml(c.label)}</b><i>${ydNum(carry)}</i></td>
+      ${cell(sl*std, sd*std)}
+      ${t?cell(t.lat,t.dep,'own')+'':'<td class="none">—</td>'}
+      ${o?cell(o.lat,o.dep,'own'):'<td class="none">—</td>'}
+      ${cell(sl*cur.lat, sd*cur.dep, 'now')}</tr>`;
+  }).join('');
+  /* what the measurements say, per axis */
+  const pc=x=>`${Math.round(x*100)}%`;
+  const say=(ax, name)=>{
+    const L=[];
+    [['TrackMan',fT],['the course',fC]].forEach(([src,f])=>{
+      const v=f[ax], dof=f[ax+'Dof']; if(v==null||dof<5) return;
+      const r=v/std;
+      L.push(`${src}: <b>${r>1.12?`${pc(r-1)} wider`:r<0.89?`${pc(1-r)} tighter`:'in line'}</b> than a standard ${hTxt} <i>(${dof} dof${dof<15?', still thin':''})</i>`);
+    });
+    return L.length ? `<div class="ds-say"><span>${name}</span>${L.join(' · ')}</div>` : '';
+  };
+  /* what applying would give */
+  const S2=Object.assign({}, STATE.dispCalSources||{});
+  const r3=x=>Math.round(x*1000)/1000;
+  if(fC.latDof>=PM_DISP_MIN_DOF||fC.depDof>=PM_DISP_MIN_DOF) S2.course={ lat:fC.lat!=null?r3(fC.lat):undefined, latDof:fC.latDof, dep:fC.dep!=null?r3(fC.dep):undefined, depDof:fC.depDof, at:Date.now() };
+  if(fT.latDof>=PM_DISP_MIN_DOF||fT.depDof>=PM_DISP_MIN_DOF) S2.trackman={ lat:fT.lat!=null?r3(fT.lat):undefined, latDof:fT.latDof, dep:fT.dep!=null?r3(fT.dep):undefined, depDof:fT.depDof, at:Date.now() };
+  const next={ lat:dispBlend('lat', S2, STATE.dispCalMode), dep:dispBlend('dep', S2, STATE.dispCalMode) };
+  window.pmDispStdNext=S2;
+  const changed = !on || Math.abs(next.lat-cur.lat)>0.02 || Math.abs(next.dep-cur.dep)>0.02;
+  const ownN=['course','trackman'].filter(k=>S2[k]).length;
+  wrap.innerHTML=`
+    <p class="gen-note" style="margin-top:0">Each cell is the band that catches 86% of shots: <b>side to side</b> on top, <b>long/short</b> under it, in ${ydUnit()}. Your own columns need 5 shots of a club; TrackMan is off a mat, the best case.</p>
+    <div class="rd-scroll"><table class="rd-tbl ds-tbl"><thead><tr><th>Club</th><th>Standard ${hTxt}</th><th>TrackMan</th><th>Course</th><th>Model now</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="ds-pool">
+      <div><span>Standard ${hTxt}</span><b>${std.toFixed(2)}×</b><i>both axes, against the old curve</i></div>
+      <div><span>Model now</span><b>${cur.lat.toFixed(2)}× · ${cur.dep.toFixed(2)}×</b><i>width · length${on?' (standard + yours)':''}</i></div>
+      <div><span>Applying gives</span><b>${next.lat.toFixed(2)}× · ${next.dep.toFixed(2)}×</b><i>${ownN?`the standard updated by your ${['course','trackman'].filter(k=>S2[k]).map(k=>k==='course'?'course':'TrackMan').join(' and ')} shots`:'the standard alone — no fit of your own yet'}</i></div>
+    </div>
+    ${say('lat','Width')}${say('dep','Length')}
+    <p class="gen-note">Why the standard is wider than the old curve: that curve is a clean pattern with no mishits, tighter than even the Tour's real one. Fitted to the scoring data, a ${hTxt}'s pattern is ${std.toFixed(2)}× it (the Tour 1.30×, scratch 1.48×, a 10 1.78×), and the driver curve's fairways-hit rate agrees. Your own shots then move it, each source counting by its shots, the standard as ${DISP_STD_PRIOR_DOF} of them.</p>
+    <div class="btn-row">
+      ${changed?`<button class="btn btn-primary" onclick="pmDispStdApply()">${on?'Update with my latest shots':`Use the standard ${hTxt} pattern${ownN?', updated by my shots':''}`}</button>`:'<span class="gen-note" style="margin:0">The model is up to date.</span>'}
+    </div>`;
+}
+function pmDispStdApply(){
+  const S2=window.pmDispStdNext||STATE.dispCalSources||{};
+  const D=STATE.dispersion=STATE.dispersion||{};
+  const P=pmState(); (P.dispLog=P.dispLog||[]).push({ kind:'std', at:Date.now(), beforeStd:D.std||null,
+    beforeSources:JSON.parse(JSON.stringify(STATE.dispCalSources||{})), before:Object.assign({}, pmDispCal()) });
+  D.std={ on:true, at:Date.now() };
+  if(Object.keys(S2).length) STATE.dispCalSources=JSON.parse(JSON.stringify(S2));
+  pmDispChanged('Dispersion: the standard for your index, updated by your shots');
+  renderDispStd();
+}
+Object.assign(window, { pmDispFactorOf, renderDispStd, pmDispStdApply, PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
   PM_DIST_MIN_N, PM_DIST_MATCH_YD, pmDistShots, pmMedian, pmQuart, pmDistClub, pmDistLog, pmDistApply,
   pmDistUndo, pmDistCardHTML, PM_MAP_ERR_YD, PM_DISP_MIN_DOF, pmPtErrYd, pmShotTarget, pmDispClub,
   pmDispPool, pmDispCal, PM_DISP_SRC, PM_DISP_SRC_LBL, PM_DISP_MODES, pmDispSources, pmDispMode,

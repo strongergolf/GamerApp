@@ -27,7 +27,43 @@ function getDispersionBase(carry){
 /* THE PLAYER'S OWN PATTERN. Both curves above are a typical +3. Once enough shots have been
    measured on the course (Post-Round, On-course dispersion), STATE.dispCal scales them to
    this golfer: lat for width, dep for length. 1 (or absent) is the +3 curve unchanged. */
-function dispCalFactor(k){ const c=(typeof STATE!=='undefined'&&STATE&&STATE.dispCal)||null; const v=c?+c[k]:NaN; return v>0?v:1; }
+/* ---------- THE STANDARD PATTERN FOR A HANDICAP (2026-10-03) ----------
+   The curves above were labelled "a typical +3", and they are a CLEAN pattern: no mishits, no
+   tails. Two independent checks say they are tighter than even the Tour's real pattern:
+     scoring  — played to a middle pin on a standard green, the pattern has to be ~1.3x wider
+                before a Tour player's approach scores what the Tour scores from there (the
+                expected-strokes table, Broadie), and wider again for every handicap above;
+     fairways — the driver curve finds a 32-yd fairway 74% of the time. The Tour hits ~60%,
+                which takes 1.33x. The two agree.
+   Solving the scoring check at 75-200 yd for Tour, +3, +2, scratch, 5, 10 and 18 fits one rule
+   to within a couple of percent:
+        standard width = curve x DISP_STD_TOUR x (1 + DISP_STD_SLOPE x (handicap + 6))
+   Tour 1.30, +2 1.42, scratch 1.48, 10 1.78, 18 2.02. The SCORING fixes the size, not the
+   shape, so length and width scale together and the lateral/depth shape stays the curves'.
+   PRESUMED: derived from the app's own scoring table on a reference green with a middle pin.
+
+   ONCE APPLIED (STATE.dispersion.std), the standard for your index is the prior and your own
+   measured pattern (the course, TrackMan — STATE.dispCalSources) updates it, each counting in
+   proportion to its degrees of freedom, the standard as DISP_STD_PRIOR_DOF of them:
+        factor^2 = (K x standard^2 + sum dof_i x measured_i^2) / (K + sum dof_i)
+   so a few shots nudge it and a season of them decides it. Not applied, the model is the
+   curve times STATE.dispCal as before. */
+const DISP_STD_TOUR = 1.30, DISP_STD_SLOPE = 0.023, DISP_STD_PRIOR_DOF = 30;
+function dispStdFactor(hcp){ const h=Math.max(-8, Math.min(36, +hcp||0)); return DISP_STD_TOUR*(1+DISP_STD_SLOPE*(h+6)); }
+function dispPlayerHcp(){ const pf=(typeof STATE!=='undefined'&&STATE&&STATE.profile)||{}; return typeof parseHcp==='function'?parseHcp(pf.handicap||0):0; }
+function dispStdOn(){ return !!(typeof STATE!=='undefined'&&STATE&&STATE.dispersion&&STATE.dispersion.std); }
+/* the standard blended with your own sources, for one axis ('lat' | 'dep') */
+function dispBlend(k, sources, mode){
+  const std=dispStdFactor(dispPlayerHcp()), S=sources||{}, m=mode||'combine';
+  const use = m==='course' ? ['course'] : m==='trackman' ? ['trackman'] : ['course','trackman'];
+  let num=DISP_STD_PRIOR_DOF*std*std, den=DISP_STD_PRIOR_DOF;
+  use.forEach(s=>{ const x=S[s], d=x&&+x[k+'Dof']; if(x && +x[k]>0 && d>0){ num+=d*x[k]*x[k]; den+=d; } });
+  return Math.sqrt(num/den);
+}
+function dispCalFactor(k){
+  if(dispStdOn()) return dispBlend(k, STATE.dispCalSources, STATE.dispCalMode);
+  const c=(typeof STATE!=='undefined'&&STATE&&STATE.dispCal)||null; const v=c?+c[k]:NaN; return v>0?v:1;
+}
 function getDispersion(carry){ return getDispersionBase(carry)*dispCalFactor('lat'); }
 /* Single "86% L/R" lateral half-width — the band that catches ~86% of shots (≈1.48σ).
    getDispersion is the 90% CI (1.645σ), so 86% ≈ ×0.90. Replaces the old 1σ/2σ pair app-wide. */
@@ -134,5 +170,6 @@ function perf(id){ return STATE.performance[id] || {}; }
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { MAX_CARRY, getDispersion, disp86, getDepthDispersion, depth86, perf, typeHex, typeLabel,
+Object.assign(window, { DISP_STD_TOUR, DISP_STD_SLOPE, DISP_STD_PRIOR_DOF, dispStdFactor, dispPlayerHcp, dispStdOn, dispBlend, dispCalFactor,
+  getDispersionBase, getDepthDispersionBase, MAX_CARRY, getDispersion, disp86, getDepthDispersion, depth86, perf, typeHex, typeLabel,
   STRIKE_CORR, DISP_TILT_MAX, strikeCorr, dispTilt, dispTiltFor });

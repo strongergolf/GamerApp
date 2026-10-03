@@ -2751,3 +2751,19 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm3-idx-set{border:0;background:transparent;padding:2px 0 0;font-size:.74rem;font-weight:700;color:var(--green)!important}
 .hm3-idx-est{padding:0 4px;font-size:.72rem;color:var(--muted)}
 .hm3-idx-est b{color:var(--ink);font-weight:700}
+
+/* My Data: your pattern against the standard for your index */
+.ds-tbl td b{display:block;font-weight:700}
+.ds-tbl td i{display:block;font-style:normal;font-size:.7rem;color:var(--muted)}
+.ds-tbl td.own b{color:var(--sky)}
+.ds-tbl td.now b{color:var(--green)}
+.ds-tbl td.none{color:var(--muted)}
+.ds-pool{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 8px}
+.ds-pool>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:var(--bg2);font-family:Arial,sans-serif}
+.ds-pool span{font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ds-pool b{font-size:.95rem;color:var(--ink)}
+.ds-pool i{font-style:normal;font-size:.68rem;color:var(--muted)}
+@media(max-width:560px){.ds-pool{grid-template-columns:1fr}}
+.ds-say{font-family:Arial,sans-serif;font-size:.8rem;color:var(--ink2);margin:4px 0}
+.ds-say span{display:inline-block;min-width:4.2rem;font-weight:800;color:var(--ink)}
+.ds-say i{font-style:normal;color:var(--muted)}

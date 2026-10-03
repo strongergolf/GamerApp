@@ -29,6 +29,7 @@ function pmPlanStamp(c){
   return [k, (c.holes||[]).length, typeof stratPosture==='function'?stratPosture():'',
           typeof stratSkillKey==='function'?stratSkillKey():'', sh?sh.id+JSON.stringify(sh.pins||{}):'-',
           JSON.stringify(STATE.strategy||{}), bag, pmAimsStamp(c), 'engine'+(window.STRAT_ENGINE||1),
+          (typeof dispCalFactor==='function'?`disp${dispCalFactor('lat').toFixed(3)}/${dispCalFactor('dep').toFixed(3)}`:''), JSON.stringify(STATE.aimBias||{}),
           (c.holes||[]).map(h=>h.tee?`${Math.round(h.tee.x)},${Math.round(h.tee.y)}`:'').join(';')].join('|');
 }
 /* the lines dragged on the Hole Overlay for this course, so a plan made before one changed says so */
