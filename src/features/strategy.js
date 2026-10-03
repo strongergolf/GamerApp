@@ -143,6 +143,20 @@ function aimClubShape(clubId){
   return (cache[clubId]={ id:clubId, label:club.label, shape:sh.shape, curve:sh.curve,
     spinAxis:sh.spinAxis, carry, tilt:aimLandingTilt(carry, sh.curve, sh.spinAxis) });
 }
+/* YOUR SIDE MISS, per club, measured on the course (play/patterns.js pmBiasApply): where this
+   club's ball finishes on average against where it was aimed, + right, yards. Shrunk toward zero
+   by the number of shots when it was applied, and only applied by the golfer. The whole pattern
+   sits that far over, so the optimiser aims to allow for it. CAPTURED or INPUT, as its shots were. */
+function aimClubBias(id){ const b=id&&(STATE.aimBias||{})[id]; return (b&&isFinite(b.lat))?b.lat:0; }
+/* THE SHOT INTO THE GREEN, aimed to allow for the side miss of the club that plays it, so its
+   pattern is centred on the middle. Used everywhere that shot is played — the optimiser, the
+   look-ahead's nodes, the calibration's reference green — or a known miss would be allowed for in
+   one and not the others, and the difference would read as hole character. */
+function stratMidAim(from, mid, effYd, ypu){
+  const b=aimShotSig(effYd).biasLat||0; if(!b||!ypu) return mid;
+  const d=Math.hypot(mid.x-from.x, mid.y-from.y)||1;
+  return { x:mid.x+(mid.y-from.y)/d*b/ypu, y:mid.y-(mid.x-from.x)/d*b/ypu };
+}
 /* Both caches key off the bag, the D-Plane rows and the performance table, so anything that
    edits those has to drop them — otherwise the optimiser keeps solving yesterday's swing. */
 function aimShapeReset(){
@@ -164,6 +178,7 @@ function aimSamples(hole, from, aim, opt){
   const shotYd=(opt.sigmaYd!=null)?opt.sigmaYd:L*ypu;
   const sLat=aimSigmaLat(shotYd)*(opt.latMult||1), sDist=aimSigmaDist(shotYd)*(opt.depthMult||1);
   const roll=+opt.rollYd||0;
+  const bias=+opt.biasLat||0;                     /* this club's side miss: the whole pattern sits over */
   /* ---- The pattern is a CORRELATION, not a rotated ellipse ----
      This used to rotate the (lateral × depth) ellipse by a lean angle, and that quietly had
      the sign backwards for most of the bag. Rotating a wide-shallow ellipse by +θ carries its
@@ -187,7 +202,7 @@ function aimSamples(hole, from, aim, opt){
     const el=Z[i], ed=Z[j]*sDist;          // el in sigmas, ed in yards
     const dist=ed;
     /* +rho leans the pattern LEFT as it runs long; lateral is +right, hence the minus */
-    const lat=(-rho*Z[j] + k*el)*sLat;
+    const lat=(-rho*Z[j] + k*el)*sLat + bias;
     const px=aim.x+(ux*lat+vx*dist)/ypu, py=aim.y+(uy*lat+vy*dist)/ypu;
     /* where it pitched: the finish pulled back down the shot line by this club's roll */
     const land=roll>0 ? { x:px-vx*roll/ypu, y:py-vy*roll/ypu } : null;
@@ -232,11 +247,49 @@ function aimTail(rows, wsum, frac, fromWorst){
   return acc>0?val/acc:null;
 }
 /* Score one aim point over its whole landing distribution. */
+/* OFF THE HOLE'S CORRIDOR. The map describes a hole's own ground — its fairways, green and the
+   line between tee and green — and anything it does not describe reads as rough. Far from that
+   corridor the unmapped ground is another hole, the trees between holes, or out of bounds, and
+   reading it as rough let the optimiser aim a driver 56 yards left down open "rough" (University
+   11). So in the engine, rough more than STRAT_CORRIDOR_OFF_YD from the corridor plays as trees.
+   PRESUMED (40 yd); a mapped feature there — trees, water, OB, another fairway of this hole —
+   still wins. Cached on a 4-yd grid per hole. */
+const STRAT_CORRIDOR_OFF_YD = 40;
+let STRAT_CORR = new WeakMap();
+function stratOffCorridor(hole, pt){
+  const ypu=cfYardsPerUnit(hole); if(!ypu||!pt) return false;
+  let H=STRAT_CORR.get(hole); const ep=window.stratCacheEpoch||0;
+  if(!H||H.ep!==ep){
+    const segs=[];
+    const addPoly=P=>{ if(P&&P.length>2) for(let i=0;i<P.length;i++) segs.push([P[i], P[(i+1)%P.length]]); };
+    addPoly(hole.fairway); (hole.fairways||[]).forEach(addPoly); addPoly(hole.green);
+    const mid=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||cfPin(hole);
+    if(hole.tee&&mid) segs.push([hole.tee, mid]);
+    const polys=[hole.fairway].concat(hole.fairways||[], [hole.green]).filter(P=>P&&P.length>2);
+    H={ep, segs, polys, cells:new Map()}; STRAT_CORR.set(hole,H);
+  }
+  if(!H.segs.length) return false;
+  const g=4/ypu, key=Math.round(pt.x/g)+','+Math.round(pt.y/g);
+  if(H.cells.has(key)) return H.cells.get(key);
+  let off=true;
+  if(H.polys.some(P=>cfPointInPoly(pt,P))) off=false;
+  else {
+    const lim=STRAT_CORRIDOR_OFF_YD/ypu, lim2=lim*lim;
+    for(const [a,b] of H.segs){
+      const dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy;
+      const t=L2?Math.max(0,Math.min(1,((pt.x-a.x)*dx+(pt.y-a.y)*dy)/L2)):0;
+      const ex=a.x+t*dx-pt.x, ey=a.y+t*dy-pt.y;
+      if(ex*ex+ey*ey<=lim2){ off=false; break; }
+    }
+  }
+  H.cells.set(key, off); return off;
+}
 function aimScore(hole, from, aim, hcp, posture, opt){
   const s=aimSamples(hole,from,aim,opt); if(!s.length) return null;
   let wsum=0, mean=0, pen=0, dsum=0; const rows=[], lieMix={}, dps=[];
   for(let i=0;i<s.length;i++){
-    const lie=cfCarryLie(hole, s[i].land, s[i].pt), w=s[i].w;
+    let lie=cfCarryLie(hole, s[i].land, s[i].pt); const w=s[i].w;
+    if(lie==='rough' && stratOffCorridor(hole, s[i].pt)) lie='trees';     /* unmapped ground well off the hole */
     /* the look-ahead, where the caller supplies one: strokes to finish from this spot by playing
        the next shot for real (stratValueFn); otherwise the expected-strokes table */
     let e=(opt&&opt.valueFn)?opt.valueFn(s[i].pt, lie):null;
@@ -266,10 +319,13 @@ function aimScore(hole, from, aim, hcp, posture, opt){
   /* ON TARGET: what is left if the ball finishes exactly where it was aimed, valued the same way
      as the pattern. The gap to the mean is what the pattern costs. Not for an aim on the green:
      a ball finishing on the target there is a holed shot, which is no plan. */
-  let aimE=null; const aimLie=cfShotLie(hole,aim);
+  /* With a side miss allowed for, the target is where the pattern is centred, not the aim. */
+  let ctr=aim; const bl=+(opt&&opt.biasLat)||0, ypuA=cfYardsPerUnit(hole);
+  if(bl && ypuA){ const L0=Math.hypot(aim.x-from.x, aim.y-from.y)||1; ctr={x:aim.x-(aim.y-from.y)/L0*bl/ypuA, y:aim.y+(aim.x-from.x)/L0*bl/ypuA}; }
+  let aimE=null; const aimLie=cfShotLie(hole,ctr);
   if(aimLie!=='green' && !cfIsPenalty(aimLie)){
-    aimE=(opt&&opt.valueFn)?opt.valueFn(aim, aimLie):null;
-    if(aimE==null) aimE=cfExpectedStrokes(hole,aim,hcp,aimLie);
+    aimE=(opt&&opt.valueFn)?opt.valueFn(ctr, aimLie):null;
+    if(aimE==null) aimE=cfExpectedStrokes(hole,ctr,hcp,aimLie);
   }
   return { aim, mean, best25, worst25, variance, sd:Math.sqrt(variance), aimE, aimLie,
            penaltyRate:pen/wsum, lieMix, avoid, avgToPin, leaveQ,
@@ -380,7 +436,7 @@ function aimShotSig(effYd){
   if(p&&p.total>0&&p.carry>0){
     roll=Math.max(0,p.total-p.carry)*Math.max(0.3, Math.min(1.2, (+effYd||p.total)/p.total));
   }
-  return { tiltDeg:sh?sh.tilt:0, clubType:club?club.type:'iron', rollYd:roll };
+  return { tiltDeg:sh?sh.tilt:0, clubType:club?club.type:'iron', rollYd:roll, biasLat:shot&&shot.id?aimClubBias(shot.id):0 };
 }
 function aimTiltFor(effYd){ return aimShotSig(effYd).tiltDeg; }
 const APPROACH_LAT = 24, APPROACH_LONG = 12, APPROACH_SHORT = 24, APPROACH_STEP = 4;
@@ -440,6 +496,10 @@ function optimiseApproach(hole, from, opts){
    options are capped at a punch-out's range — which is the same assumption the expected-
    strokes model already makes for that lie, keeping the two consistent. */
 const SHOT_LAT_MAX = 40, SHOT_LAT_STEP = 8, SHOT_ALONG_STEPS = 10;
+/* a full club's sideways sweep is wider: on a dogleg the fairway at driver distance can sit 50+
+   yards off the straight line to the pin, and the best line is down it (Shaughnessy 4 and 7 sat
+   at the old 40-yard edge) */
+const SHOT_CLUB_LAT_MAX = 64;
 const SHOT_RECOVERY_MAX_YD = 70;
 /* The app's four strategic stances, in one place. Same keys as STATE.strategy.riskPosture,
    so this panel and the Strategy Preferences elsewhere are the one setting, not two. */
@@ -526,7 +586,7 @@ function shotZ(r, ctx){
    and cached per hole until anything changes. Interpolation uses only nodes in the SAME lie as
    the sample, so a fairway ball next to the trees is not charged for the trees. */
 /* bumped when the optimiser's answer changes, so plans made by an older engine say so */
-const STRAT_ENGINE = 4;
+const STRAT_ENGINE = 5;     /* 5: your side miss per club; club aims on an arc, wider for doglegs; off-corridor ground plays as trees */
 const STRAT_V_STEP_YD = 6;
 let STRAT_V = new WeakMap();
 function stratValueFn(hole, hcp){
@@ -545,7 +605,7 @@ function stratValueFn(hole, hcp){
       const d=Math.hypot(mid.x-p.x, mid.y-p.y)*ypu, cost=approachLieCostYd(lie), eff=d+cost;
       if(d>=20 && eff<=longest){
         const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
-        const r=aimScore(hole,p,mid,hcp,'balanced',Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
+        const r=aimScore(hole,p,stratMidAim(p,mid,eff,ypu),hcp,'balanced',Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
         if(r) v=1+r.mean+stratCal(hole,p,lie,hcp);      /* on the table's level; see stratCal */
       }
     }
@@ -600,7 +660,7 @@ function stratA0(d, lie, hcp){
   if(STRAT_A0.has(key)) return STRAT_A0.get(key);
   if(STRAT_A0.size>4000) STRAT_A0.clear();
   const ref=stratRefHole(), cost=approachLieCostYd(lie), eff=dd+cost, mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
-  const r=aimScore(ref, {x:0,y:dd}, {x:0,y:0}, hcp, 'balanced', Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
+  const r=aimScore(ref, {x:0,y:dd}, stratMidAim({x:0,y:dd},{x:0,y:0},eff,1), hcp, 'balanced', Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
   const v=r?1+r.mean:null; STRAT_A0.set(key, v); return v;
 }
 /* the calibration at a spot: the table's value less the reference approach's — added to a
@@ -666,7 +726,9 @@ function optimiseShot(hole, from, opts){
   const onTee=hole.tee&&Math.abs(from.x-hole.tee.x)<CF_TEE_TOL&&Math.abs(from.y-hole.tee.y)<CF_TEE_TOL;
   const reach=!opts.noMidRule && (!onTee || (+hole.par||4)<=3) && stratReaches(hole, from);
   if(reach){
-    cand.push({x:midG.x, y:midG.y, mid:true});
+    /* aimed off the middle by this club's side miss, so the PATTERN is centred on the middle */
+    const mA=stratMidAim(from, midG, Math.hypot(midG.x-from.x, midG.y-from.y)*ypu+cost, ypu);
+    cand.push({x:mA.x, y:mA.y, mid:true});
   } else if(recovery){
     for(let i=0;i<=SHOT_ALONG_STEPS;i++){
       const along=minGeo+(maxGeo-minGeo)*i/SHOT_ALONG_STEPS;
@@ -677,8 +739,12 @@ function optimiseShot(hole, from, opts){
     clubs.forEach(c=>{
       const along=c.total-cost;
       if(along<minGeo || along>toPin+25) return;
-      for(let lat=-SHOT_LAT_MAX; lat<=SHOT_LAT_MAX; lat+=SHOT_LAT_STEP)
-        cand.push({ x:from.x+(vx*along+ux*lat)/ypu, y:from.y+(vy*along+uy*lat)/ypu, club:c });
+      /* on an ARC at the club's distance: aimed 24 yd left, a 300-yd driver still goes 300, not
+         301 — which the never-past-your-longest cap used to reject, so wide aims were never tried */
+      for(let lat=-SHOT_CLUB_LAT_MAX; lat<=SHOT_CLUB_LAT_MAX; lat+=SHOT_LAT_STEP){
+        const al=Math.sqrt(Math.max(0, along*along-lat*lat));
+        cand.push({ x:from.x+(vx*al+ux*lat)/ypu, y:from.y+(vy*al+uy*lat)/ypu, club:c });
+      }
     });
   }
   const valueFn = reach ? null : stratValueFn(hole, hcp);
@@ -692,11 +758,11 @@ function optimiseShot(hole, from, opts){
       if(eff>longest+0.5) continue;
       /* a full club is that club, full; the shot into the green is whatever plays the number */
       const sig = aim.club ? (()=>{ const sh=aimClubShape(aim.club.id), p=perf(aim.club.id)||{};
-                    return {tiltDeg:sh?sh.tilt:0, clubType:aim.club.type||'iron', rollYd:Math.max(0,(p.total||0)-(p.carry||0))}; })()
+                    return {tiltDeg:sh?sh.tilt:0, clubType:aim.club.type||'iron', rollYd:Math.max(0,(p.total||0)-(p.carry||0)), biasLat:aimClubBias(aim.club.id)}; })()
                            : aimShotSig(eff);
       const r=aimScore(hole,from,aim,hcp,posture,Object.assign({sigmaYd:eff,latMult:mult.lat,depthMult:mult.depth, valueFn}, sig));
       if(!r) continue;
-      r.geoYd=geo; r.effYd=eff; r.latYd=lat; r.alongYd=along; r.mid=!!aim.mid;
+      r.geoYd=geo; r.effYd=eff; r.latYd=lat; r.alongYd=along; r.mid=!!aim.mid; r.biasLat=sig.biasLat||0;
       r.shot=aim.club ? {id:aim.club.id, label:aim.club.label, detail:'full swing', effort:null} : approachShotName(eff);
       results.push(r);
     }
@@ -953,6 +1019,8 @@ function stratOutcomeHTML(label, line, r, n, extra){
   const bar=OC_MIX.filter(([k])=>mix[k]>0.004).map(([k,c])=>`<span style="flex:${mix[k].toFixed(3)};background:${c}" title="${k} ${Math.round(mix[k]*100)}%"></span>`).join('');
   const top2=OC_MIX.filter(([k])=>mix[k]>0.004).sort((a,b)=>mix[b[0]]-mix[a[0]]).slice(0,2).map(([k,,l])=>`${l} ${Math.round(mix[k]*100)}%`).join(' · ');
   const q=r.leaveQ, intoGreen=(mix.green||0)>0.15 || (q&&q.p75!=null&&q.p75<30);
+  const bR=(r.sig&&+r.sig.biasLat)||0;
+  const allow = Math.abs(bR)>=1 ? ` <span class="oc-dot">·</span> allows your ${yd(Math.abs(bR))} ${bR>0?'R':'L'} miss` : '';
   const leaves = !q ? '' : intoGreen
     ? `leaves <b>${Math.round(q.p25*3)}–${Math.round(q.p75*3)} ft</b>`
     : `leaves <b>${yd(q.p25)}–${yd(q.p75)} ${yu}</b>`;
@@ -963,7 +1031,7 @@ function stratOutcomeHTML(label, line, r, n, extra){
         <b class="oc-yd">${yd(r.geoYd)}</b><span class="oc-u">${yu}</span>${over}
         <span class="oc-exp">${hole!=null?`<b>${hole.toFixed(2)}</b><i>hole</i>`:''}</span></div>
       <div class="oc-bar">${bar}</div>
-      <div class="oc-sub"><span class="oc-sub-l">${top2}${leaves?` <span class="oc-dot">·</span> ${leaves}`:''}</span>${onT!=null?`<span class="oc-ont" title="The hole if this shot finishes exactly where it is aimed">on target <b>${onT.toFixed(2)}</b></span>`:''}</div>
+      <div class="oc-sub"><span class="oc-sub-l">${top2}${leaves?` <span class="oc-dot">·</span> ${leaves}`:''}${allow}</span>${onT!=null?`<span class="oc-ont" title="The hole if this shot finishes exactly where it is aimed">on target <b>${onT.toFixed(2)}</b></span>`:''}</div>
     </div>`;
 }
 /* The phone's bottom sheet: collapsed to the answer, expanded for the working. */
@@ -1878,8 +1946,11 @@ function stratShotSVG(hole, r, line, n, mode, place, k, onN){
   /* line weights in screen pixels (non-scaling), so a zoomed-in hole is not drawn in marker pen */
   const NS='vector-effect="non-scaling-stroke"';
   let s=`<line x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${aim.x.toFixed(1)}" y2="${aim.y.toFixed(1)}" stroke="${col}" stroke-width="${dim?1.5:compact?2:2.5}" ${NS} stroke-dasharray="${(15*k).toFixed(1)},${(10*k).toFixed(1)}" opacity="${(op*(end?0.45:0.9)).toFixed(2)}"/>`;
-  if(!dim&&!end&&stratLayers().disp) s+=`<g transform="rotate(${ang.toFixed(1)} ${aim.x.toFixed(1)} ${aim.y.toFixed(1)})">
-      <ellipse cx="${aim.x.toFixed(1)}" cy="${aim.y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"
+  /* the pattern sits where the samples do: over by this club's side miss, if one is applied */
+  const bS=(r.sig&&+r.sig.biasLat)||0, pc={x:aim.x+ux*bS/ypu, y:aim.y+uy*bS/ypu};
+  if(!dim&&!end&&bS&&stratLayers().disp) s+=`<line x1="${aim.x.toFixed(1)}" y1="${aim.y.toFixed(1)}" x2="${pc.x.toFixed(1)}" y2="${pc.y.toFixed(1)}" stroke="${col}" stroke-width="1.5" ${NS} stroke-dasharray="3,3" opacity=".8"/>`;
+  if(!dim&&!end&&stratLayers().disp) s+=`<g transform="rotate(${ang.toFixed(1)} ${pc.x.toFixed(1)} ${pc.y.toFixed(1)})">
+      <ellipse cx="${pc.x.toFixed(1)}" cy="${pc.y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"
         fill="${col}" fill-opacity="${compact?0.10:0.18}" stroke="${col}" stroke-opacity="${compact?0.6:0.95}" stroke-width="${compact?1.5:2}" ${NS}/></g>`;
   if(end) s+=`<line x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="${col}" stroke-width="${compact?2:3}" ${NS} opacity="${op}"/>
       <circle cx="${end.x.toFixed(1)}" cy="${end.y.toFixed(1)}" r="${((compact?9:12)*k).toFixed(1)}" fill="${col}" stroke="#14351d" stroke-width="1.5" ${NS}/>`;
@@ -2449,11 +2520,11 @@ function stratDragInit(wrap){
 Object.assign(window, { stratScrollToTitle, stratMapSize, stratStepHole, stratLayers, stratToggleLayer, stratToggleSheet, STRAT_LAYERS, STRAT_PHONE_MAX,
   stratBenchMean, stratSkillKey, stratHcpNum,
   AIM_Z, AIM_W, AIM_CI90, AIM_LAT_SWEEP, AIM_LAT_STEP, AIM_NODES, aimSetNodes,
-  aimSigmaLat, aimSigmaDist, aimSamples, aimObjective, aimTail, aimScore, aimClubs,
+  aimClubBias, stratMidAim, STRAT_CORRIDOR_OFF_YD, stratOffCorridor, aimSigmaLat, aimSigmaDist, aimSamples, aimObjective, aimTail, aimScore, aimClubs,
   optimiseAim, stratSetCourse, stratSetHole, buildHoleOverlay,
   APPROACH_LIE, approachSituation, approachLieCostYd, approachShotName, optimiseApproach,
   AIM_AVOID, AIM_AVOID_EPS, aimAvoidance, optimiseShot, shotScoreFor, stratPostureTable,
-  SHOT_LAT_MAX, SHOT_LAT_STEP, SHOT_RECOVERY_MAX_YD, SHOT_POSTURES, SHOT_POSTURE_LABEL,
+  SHOT_LAT_MAX, SHOT_CLUB_LAT_MAX, SHOT_LAT_STEP, SHOT_RECOVERY_MAX_YD, SHOT_POSTURES, SHOT_POSTURE_LABEL,
   stratSetPosture, SHOT_HOLE_SD, SHOT_POS_SD, SHOT_TARGET_MIN_GAIN, normCdf, tournamentCtx, shotZ,
   stratTourInputs, stratSetTour,
   stratSkill, stratViewBox, stratHoleBox, STRAT_BOX_RATIO, stratResetView,

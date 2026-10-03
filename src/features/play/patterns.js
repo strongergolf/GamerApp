@@ -299,8 +299,48 @@ function pmDispSourcesHTML(){
       <p class="pm-note">Combined as variances, so each source counts in proportion to its degrees of freedom. TrackMan shots are off a mat, the best case; choose the course only once it has enough rounds behind it.</p>
     </div>`;
 }
+
+/* ---- YOUR SIDE MISS, INTO THE PLANS ----
+   The pooled fit above sets how WIDE the pattern is; this sets where it SITS. Each club's average
+   finish against its target, left/right, from the same stock, target-known shots (pmDistShots),
+   becomes that club's offset in the strategy engine (STATE.aimBias, read by aimClubBias): the
+   pattern moves over and the optimiser aims to allow for it, into the green as well as off the tee.
+     needs PM_BIAS_MIN_N shots of the club, or it is noise;
+     shrunk toward zero, applied = average x n/(n+PM_BIAS_K): 8 shots move it half way, 24
+       three-quarters. A side miss is real, but so is a bad day;
+     under PM_BIAS_MIN_YD after shrinking, it is left at zero (inside the noise of a position).
+   Long/short is not applied here: a club that comes up short is a distance, and On-course
+   distances moves the bag number for it. Applied only by the golfer, logged, undoable. */
+const PM_BIAS_MIN_N = 8, PM_BIAS_K = 8, PM_BIAS_MIN_YD = 2;
+function pmBiasProposal(d){
+  const cur=STATE.aimBias||{}, rows=[];
+  Object.entries(d.shots).forEach(([id,list])=>{
+    const c=pmDispClub(id, list); if(c.n<PM_BIAS_MIN_N || c.bias==null) return;
+    const shr=c.bias*c.n/(c.n+PM_BIAS_K), lat=Math.abs(shr)>=PM_BIAS_MIN_YD ? Math.round(shr*10)/10 : 0;
+    const was=cur[id]?cur[id].lat:0, club=pmBagClub(id);
+    rows.push({ id, label:club?club.label:id, n:c.n, raw:c.bias, lat, was, changed:Math.abs(lat-was)>=1,
+                prov:(typeof sgProvOf==='function')?sgProvOf(...list.filter(x=>x.lat!=null).map(x=>x.prov)):'input' });
+  });
+  return { rows, changed:rows.some(r=>r.changed) };
+}
+function pmBiasApply(dd, scope){
+  const d=dd||pmDistShots(), P=pmBiasProposal(d), ch=P.rows.filter(r=>r.changed); if(!ch.length) return;
+  const side=v=>Math.abs(v)<0.5?'none':`${ydNum(Math.abs(v))} ${v>0?'R':'L'}`;
+  if(!confirm(`Use your side miss in the strategy engine${scope?` (${scope})`:''}?\n\n`+
+      ch.map(r=>`${r.label}: ${side(r.was)} \u2192 ${side(r.lat)}   (averages ${side(r.raw)} over ${r.n} shots)`).join('\n')+
+      `\n\nEach club's pattern moves over by that much and the plans aim to allow for it. You can undo it.`)) return;
+  const before=JSON.parse(JSON.stringify(STATE.aimBias||{})), next=Object.assign({}, before);
+  ch.forEach(r=>{ if(r.lat) next[r.id]={lat:r.lat, n:r.n, raw:Math.round(r.raw*10)/10, prov:r.prov, at:Date.now()}; else delete next[r.id]; });
+  const P2=pmState(); (P2.dispLog=P2.dispLog||[]).push({ kind:'bias', at:Date.now(), before, after:next, scope:scope||'' });
+  if(Object.keys(next).length) STATE.aimBias=next; else delete STATE.aimBias;
+  pmDispChanged('Your side miss is now in the plans');
+}
 function pmDispUndo(k){
   const L=pmState().dispLog||[], x=L[k]; if(!x||x.undone) return;
+  if(x.kind==='bias'){
+    if(Object.keys(x.before||{}).length) STATE.aimBias=x.before; else delete STATE.aimBias;
+    x.undone=Date.now(); pmDispChanged('Side miss put back'); return;
+  }
   if(x.kind==='rho'){
     const set=((STATE.dispersion=STATE.dispersion||{}).strikeCorr=(STATE.dispersion.strikeCorr||{}));
     if(x.before==null) delete set[x.type]; else set[x.type]=x.before;
@@ -354,12 +394,14 @@ function pmDispCardHTML(){
       <div class="pm-pr-when">From every round on record · 86% bands, like Stock Shots</div>
       <div class="pm-dp-pool">${ax(P.lat,P.latSE,P.latDof,'Width')}${ax(P.dep,P.depSE,P.depDof,'Length')}
         ${P.bias!=null&&P.nBias>=3?`<div><span>Aim bias</span><b>${side(P.bias)}</b><i>average over ${P.nBias} shots</i></div>`:''}</div>
-      <p class="pm-note">${calNote} Above 1 your pattern is wider or longer than the model's. Not applied: the aim bias. It is where you miss, not how widely.</p>
+      <p class="pm-note">${calNote} Above 1 your pattern is wider or longer than the model's. The side miss is applied per club, separately: All rounds → Where it finishes against your aim.</p>
       ${pmDispSourcesHTML()}
       ${canApply?`<button type="button" class="btn pm-dc-apply" onclick="pmDispApply(null)">Fit the model to this</button>`:''}
       <div class="pm-dp-list">${rows}</div>
       ${Lg.length?`<div class="pm-dc-log"><div class="pm-dc-log-h">Model fitted from the course</div>
-        ${Lg.map(x=>`<div class="pm-dc-log-r"><span>${x.kind==='rho'
+        ${Lg.map(x=>`<div class="pm-dc-log-r"><span>${x.kind==='bias'
+            ? `Side miss in plans: ${Object.keys(x.after||{}).length?Object.entries(x.after).map(([id,b])=>`${escapeHtml(pmClubName(id)||id)} ${ydNum(Math.abs(b.lat))} ${b.lat>0?'R':'L'}`).join(', '):'none'}`
+            : x.kind==='rho'
             ? `${escapeHtml(x.label)} lean ρ ${x.before!=null?x.before.toFixed(2):'default'} → ${x.after.toFixed(2)}`
             : `Width ${pc(x.before.lat)} → ${pc(x.after.lat)}, length ${pc(x.before.dep)} → ${pc(x.after.dep)}`} <i>${pmWhen(x.at)}</i></span>
           <button type="button" class="pm-dc-undo" onclick="pmDispUndo(${x.k})">Undo</button></div>`).join('')}</div>`:''}
@@ -473,7 +515,7 @@ function pmLeanApply(type, dd, src){
   if(typeof renderStrikeCal==='function') renderStrikeCal();
 }
 
-Object.assign(window, {
+Object.assign(window, { PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
   PM_DIST_MIN_N, PM_DIST_MATCH_YD, pmDistShots, pmMedian, pmQuart, pmDistClub, pmDistLog, pmDistApply,
   pmDistUndo, pmDistCardHTML, PM_MAP_ERR_YD, PM_DISP_MIN_DOF, pmPtErrYd, pmShotTarget, pmDispClub,
   pmDispPool, pmDispCal, PM_DISP_SRC, PM_DISP_SRC_LBL, PM_DISP_MODES, pmDispSources, pmDispMode,

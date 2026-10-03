@@ -151,7 +151,7 @@ function rdScoringHTML(D){
 function rdSd(a){ if(a.length<2) return null; const m=a.reduce((s,x)=>s+x,0)/a.length; return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)); }
 function rdDecisionHTML(D){
   const per=D.map(d=>(typeof pmFwList==='function')?pmFwList(d.r):((d.r.fourWay&&d.r.fourWay.shots)||[]));
-  const F=per.flat(); if(!F.length) return '';
+  const F=per.flat();
   const A=F.filter(x=>x.choice!=null&&x.exec!=null), O=F.filter(x=>x.vsOpt!=null);
   const neg=v=>v!=null&&v<0?'neg':'';
   const cm=[3,2,1].map(v=>{ const L=O.filter(x=>x.commit===v); return L.length?`<span>${{3:'Committed',2:'Partly',1:'Not committed'}[v]} <b class="${neg(rdMean(L.map(x=>x.vsOpt)))}">${rdSg(rdMean(L.map(x=>x.vsOpt)))}</b><i>${L.length}</i></span>`:''; }).join('');
@@ -161,28 +161,42 @@ function rdDecisionHTML(D){
   const trend = nR>=2 ? `<div class="rd-cats rd-cats2">
       <div class="rd-cat"><span>Choice a round</span><b class="${neg(rdMean(sumR('choice')))}">${rdSg(rdMean(sumR('choice')))}</b>${rdSpark(sumR('choice'))}</div>
       <div class="rd-cat"><span>Execution a round</span><b class="${neg(rdMean(sumR('exec')))}">${rdSg(rdMean(sumR('exec')))}</b>${rdSpark(sumR('exec'))}</div></div>` : '';
-  /* by club: where it finishes against the aim */
-  const byClub=new Map();
-  F.forEach(x=>{ if(!x.off||!x.club) return; const L=byClub.get(x.club)||[]; L.push(x); byClub.set(x.club, L); });
-  const clubRows=[...byClub.entries()].map(([id,L])=>{
-    const lat=L.map(x=>x.off.lat), al=L.map(x=>x.off.along), sdM=rdMean(L.filter(x=>x.sd).map(x=>x.sd.lat));
-    const mLat=rdMean(lat), mAl=rdMean(al), sLat=rdSd(lat), ex=rdMean(L.filter(x=>x.exec!=null).map(x=>x.exec));
-    const c=(STATE.clubs||[]).find(k=>k.id===id);
-    return {id, label:c?c.label:id, n:L.length, mLat, mAl, sLat, sdM, ex, tot:(typeof perf==='function'&&perf(id)||{}).total||0};
-  }).sort((a,b)=>b.tot-a.tot);
+  /* BY CLUB: where it finishes against the target — the same stock, target-known shots the
+     dispersion fit and the side miss use (pmDistShots), in the rounds this dashboard shows, with
+     GPS and map-placement error taken out of the spread. What is read here is what gets applied. */
+  const dAll=(typeof pmDistShots==='function')?pmDistShots():{shots:{}};
+  const Rall=(STATE.play&&STATE.play.rounds)||[], inD=new Set(D.map(x=>Rall.indexOf(x.r)));
+  const dSel={shots:{}}; Object.entries(dAll.shots).forEach(([id,L])=>{ const M=L.filter(x=>inD.has(x.ri)); if(M.length) dSel.shots[id]=M; });
+  const exBy=new Map(); A.forEach(x=>{ if(x.club){ const L=exBy.get(x.club)||[]; L.push(x.exec); exBy.set(x.club,L); } });
+  const AB=STATE.aimBias||{};
+  const clubRows=Object.entries(dSel.shots).map(([id,L])=>{
+    const c=pmDispClub(id, L); if(!c.n) return null;
+    const k=(STATE.clubs||[]).find(z=>z.id===id);
+    return {id, label:k?k.label:id, n:c.n, mLat:c.bias, mAl:c.biasDep, sLat:c.sdLat, sdM:c.modelLat, ex:rdMean(exBy.get(id)||[]),
+            used:AB[id]?AB[id].lat:0, tot:(typeof perf==='function'&&perf(id)||{}).total||0};
+  }).filter(Boolean).sort((a,b)=>b.tot-a.tot);
+  const BP=(typeof pmBiasProposal==='function')?pmBiasProposal(dSel):{changed:false, rows:[]};
+  const DP=(typeof pmDispProposal==='function')?pmDispProposal(dSel,'course'):{changed:false};
+  const scope=(()=>{ const f=rdF(); return (f.n==='all'?'all rounds':`the last ${f.n} rounds`)+(f.course?' at '+((Rall.find(r=>r.courseKey===f.course)||{}).courseName||'this course'):''); })();
+  window.rdBiasScope={d:dSel, scope};
   const yd=v=>v==null?'—':`${ydNum(Math.abs(v))}`;
   const lr=v=>v==null?'—':Math.abs(v)<1?'on line':`${yd(v)} ${v>0?'R':'L'}`;
   const ls=v=>v==null?'—':Math.abs(v)<1?'pin-high':`${yd(v)} ${v>0?'long':'short'}`;
   const clubs = clubRows.length ? `<div class="rd-sec"><h4>Where it finishes against your aim <span>by club · average miss, and its spread against the model's</span></h4>
-      ${rdTable(['Club','Shots','Side','Length','Spread L/R','Execution'], clubRows.map(r=>`<tr><td><b>${escapeHtml(r.label)}</b></td><td>${r.n}</td><td>${lr(r.mLat)}</td><td>${ls(r.mAl)}</td>
-        <td>${r.sLat!=null?`±${ydNum(r.sLat)}`:'—'}${r.sdM?` <i>model ±${ydNum(r.sdM)}</i>`:''}</td>${rdSgCell(r.ex, r.n)}</tr>`))}
+      ${rdTable(['Club','Shots','Side','Length','Spread L/R','In plans','Execution'], clubRows.map(r=>`<tr><td><b>${escapeHtml(r.label)}</b></td><td>${r.n}</td><td>${lr(r.mLat)}</td><td>${ls(r.mAl)}</td>
+        <td>${r.sLat!=null?`±${ydNum(r.sLat)}`:'—'}${r.sdM?` <i>model ±${ydNum(r.sdM)}</i>`:''}</td><td>${r.used?lr(r.used):'<i>—</i>'}</td>${rdSgCell(r.ex, (exBy.get(r.id)||[]).length)}</tr>`))}
+      ${(BP.changed||DP.changed)?`<div class="pm-plan-row">
+        ${BP.changed?`<button type="button" class="btn btn-primary pm-plan-btn" onclick="pmBiasApply(window.rdBiasScope.d, window.rdBiasScope.scope)">Use the side miss in my plans</button>`:''}
+        ${DP.changed?`<button type="button" class="btn pm-plan-btn" onclick="pmDispApply(window.rdBiasScope.d)">Fit the pattern's width and length</button>`:''}</div>
+        <p class="pm-note">From ${escapeHtml(scope)} (the filters above). The side miss needs ${PM_BIAS_MIN_N} shots of a club and is shrunk toward zero while it is still few; long or short is a distance, set from On-course distances on the last round.</p>`:''}
       ${(()=>{ const w=clubRows.filter(r=>r.n>=8 && ((r.sLat!=null&&r.sdM&&r.sLat>r.sdM*1.25) || Math.abs(r.mLat||0)>=5));
-        return w.length?`<p class="pm-note">${w.map(r=>`<b>${escapeHtml(r.label)}</b>: ${Math.abs(r.mLat||0)>=5?`finishes ${yd(r.mLat)} ${ydUnit()} ${r.mLat>0?'right':'left'} of the aim on average`:''}${Math.abs(r.mLat||0)>=5&&r.sLat>r.sdM*1.25?', and ':''}${r.sLat!=null&&r.sdM&&r.sLat>r.sdM*1.25?`spreads ±${ydNum(r.sLat)} side to side against the ±${ydNum(r.sdM)} the plans assume`:''}`).join('. ')}. Worth building into the next plan.</p>`:''; })()}
-      <p class="pm-note">Measured from shots placed on the map or marked by GPS with an aim, penalty shots left out. Spread is one standard deviation; it needs about 8 shots of a club to mean much.</p></div>` : '';
+        return w.length?`<p class="pm-note">${w.map(r=>`<b>${escapeHtml(r.label)}</b>: ${Math.abs(r.mLat||0)>=5?`finishes ${yd(r.mLat)} ${ydUnit()} ${r.mLat>0?'right':'left'} of the aim on average`:''}${Math.abs(r.mLat||0)>=5&&r.sLat>r.sdM*1.25?', and ':''}${r.sLat!=null&&r.sdM&&r.sLat>r.sdM*1.25?`spreads ±${ydNum(r.sLat)} side to side against the ±${ydNum(r.sdM)} the plans assume`:''}${r.used?` (your plans allow ${ydNum(Math.abs(r.used))} ${r.used>0?'R':'L'} of the side miss)`:''}`).join('. ')}.</p>`:''; })()}
+      <p class="pm-note">Stock shots from the tee or fairway, placed on the map or marked by GPS, against the aim you recorded (or your plan's, or the middle of the green on a full approach). Spread is one standard deviation with position error taken out; it needs about 8 shots of a club to mean much.</p></div>` : '';
   /* by what you said after the shot */
   const post=k=>{ const m=new Map(); A.forEach(x=>{ const v=x.post&&x.post[k]; if(!v||v==='—') return; const L=m.get(v)||[]; L.push(x.exec); m.set(v,L); });
     return [...m.entries()].map(([v,L])=>`<span>${escapeHtml(v)} <b class="${neg(rdMean(L))}">${rdSg(rdMean(L))}</b><i>${L.length}</i></span>`).join(''); };
   const ps=post('strike'), pt=post('tempo');
+  if(!F.length) return clubs;
   return `<div class="rd-sec"><h4>Decisions and execution <span>a shot, against optimal, on your own model</span></h4>
     <div class="rd-chips">${A.length?`<span>Choice <b class="${neg(rdMean(A.map(x=>x.choice)))}">${rdSg(rdMean(A.map(x=>x.choice)))}</b><i>${A.length} aimed</i></span>
       <span>Execution <b class="${neg(rdMean(A.map(x=>x.exec)))}">${rdSg(rdMean(A.map(x=>x.exec)))}</b></span>`:''}
