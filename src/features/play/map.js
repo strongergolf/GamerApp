@@ -123,8 +123,9 @@ function pmMapHTML(h, r){
   if(strat){
     const yOf=q=>q&&q.aim?q.aim.y:0;
     const both=opt&&opt.r&&mine;
-    if(opt&&opt.r) ov+=stratShotSVG(h, opt.r, 'O', 1, 'full', both&&yOf(opt.r)>yOf(mine)?'below':'above', k);
-    if(mine)       ov+=stratShotSVG(h, mine,  'S', 1, 'full', both&&yOf(opt.r)<=yOf(mine)?'below':'above', k);
+    const nNow=((pmEntry(pmHoleNum(h,r.cur)).shots)||[]).length+1;     /* for "on target": strokes so far + this one */
+    if(opt&&opt.r) ov+=stratShotSVG(h, opt.r, 'O', 1, 'full', both&&yOf(opt.r)>yOf(mine)?'below':'above', k, nNow);
+    if(mine)       ov+=stratShotSVG(h, mine,  'S', 1, 'full', both&&yOf(opt.r)<=yOf(mine)?'below':'above', k, nNow);
   } else ov+=pmPlanSVG(h, pxPerUnit, fs);
   if(!strat && T){
     /* TOURNAMENT (or strategy off): measurement only — you to the spot, the spot to the green */

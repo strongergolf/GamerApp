@@ -1846,7 +1846,7 @@ function stratLineAim(hole, line, n){
 
 /* One shot drawn on the hole. Three levels of emphasis: `full` for the shot being edited,
    `compact` for the rest of that line's plan, `dim` for the optimiser's path behind it. */
-function stratShotSVG(hole, r, line, n, mode, place, k){
+function stratShotSVG(hole, r, line, n, mode, place, k, onN){
   if(!r||r.blocked) return '';
   /* k scales the LABELS only, for a caller drawing on a closer crop than the Hole Overlay's
      whole-hole view (Play follows the ball, so its field units are larger on screen and the
@@ -1905,7 +1905,11 @@ function stratShotSVG(hole, r, line, n, mode, place, k){
   /* the middle half of where it leaves you — feet for a shot into the green */
   const lv = end ? (tp!=null?`${ydNum(tp)} to pin`:'')
            : q ? (((r.lieMix||{}).green||0)>0.15 || q.p75<30 ? `leaves ${Math.round(q.p25*3)}–${Math.round(q.p75*3)} ft` : `leaves ${ydNum(q.p25)}–${ydNum(q.p75)}`) : '';
-  if(lv) s+=lbl(lv, below?top+64*k:top, 27);
+  /* onN (the Play map passes the shot number): the hole if it finishes exactly where it is aimed —
+     the same "on target" as the row under the map; not for a shot into the green */
+  const ont = (onN && !end && !r.sgActual && r.aimE!=null) ? `on target ${(onN+r.aimE).toFixed(2)}` : '';
+  const l2 = [lv, ont].filter(Boolean).join(' · ');
+  if(l2) s+=lbl(l2, below?top+64*k:top, 27);
   return s;
 }
 function stratOverlay(hole, chains, n){
