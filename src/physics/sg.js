@@ -5,8 +5,17 @@
    SCORING — STROKES GAINED TRACKER + SCENARIO CALCULATOR
    ============================================================ */
 
-/* Strokes remaining table (scratch baseline, from Broadie).
+/* Strokes remaining table — the PGA TOUR baseline (Broadie), which the app treats as a +6.
    Fairway/rough/sand: yards. Green: feet.
+
+   RE-ANCHORED 2026-10-03. This table was labelled "scratch" and read as handicap 0, while every
+   value in it is the Tour benchmark (2.80 from 100 yd is the Tour's number; a scratch amateur is
+   nearer 2.93). Every handicap was then measured from the Tour: "Scratch" was the Tour,
+   "Tour pro (+6)" was six shots better than the Tour, and a +2 golfer was modelled better than
+   the Tour average (University GC, par 72: 67.9 for a +2). Now the table is SR_TOUR_HCP (+6)
+   and srForPlayer measures every handicap from there, so scratch = Tour + 6 x 1.2% of (sr - 1):
+   University GC reads Tour 69.1, scratch 72.8, +2 71.6. The skill anchors below moved
+   with it.
 
    RECALIBRATED 2026-07. The previous fairway/rough/sand values were understated by roughly
    0.3–0.4 strokes, which was provable from the app's own two tables without any outside
@@ -53,7 +62,9 @@ const SR = {
            [15,1.78],[20,1.87],[25,1.94],[30,2.00],[40,2.09],[50,2.17],[60,2.23],
            [80,2.33],[100,2.40]],
   atg:    [[5,1.97],[10,2.07],[15,2.15],[20,2.22],[30,2.34],[40,2.46],[55,2.58]],
-  /* TEE — expected strokes to hole out from the TEE by hole length (yards), scratch.
+  /* TEE — expected strokes to hole out from the TEE by hole length (yards), at the Tour level
+     like the rest of this table (a Tour 400-yd par 4 is ~4.0; scratch reads ~4.27 after the
+     handicap adjustment).
      The fairway/rough tables stop at 300/250 yd and clamp, so using them from the tee of a
      full-length hole reported ~3.4 strokes to play a 442-yard hole and made every good
      drive read as LOSING half a shot. A tee shot also has advantages those tables do not
@@ -88,19 +99,24 @@ function parseHcp(h){
   if(s.startsWith('+')) return -parseFloat(s.slice(1))||0;
   return parseFloat(s)||0;
 }
+/* The table is the Tour, and the Tour is a +6: handicap -6 on the app's scale (plus is negative). */
+const SR_TOUR_HCP = -6;
 function srForPlayer(lie,dist,hcp){
-  const scratch=srInterp(lie,dist);
-  if(scratch==null) return null;
-  /* linear adjustment: each hcp point adds 1.2% of (sr-1) over scratch */
-  return scratch + (hcp*0.012)*(scratch-1);
+  const tour=srInterp(lie,dist);
+  if(tour==null) return null;
+  /* linear adjustment: each handicap point adds 1.2% of (sr-1), counted from the Tour */
+  return tour + (((+hcp||0)-SR_TOUR_HCP)*0.012)*(tour-1);
 }
 
 /* Effective handicap implied by a single round-baseline stat, anchored to
    reference values (scratch / mid / high) and clamped. Used to compute the
    "my actual" expected-strokes column from the player's typical-round numbers,
    reusing the same srForPlayer adjustment as the scratch/hcp columns.
-   Anchors (scratch → ~bogey): GIR 66%→25%, putts/rd 29.5→34, U&D 60%→25%,
-   scoring avg ≈ par + handicap. */
+   Anchors (Tour, +6 → ~18): GIR 66%→25%, putts/rd 29.5→34, U&D 60%→25%, fairways 62%→25%.
+   Those top values are the TOUR's, not scratch's — re-anchored 2026-10-03 with the table, so
+   scratch now falls where it really is: GIR ~56%, putts ~30.6, up-and-down ~51%, fairways ~52%.
+   Scoring average: an Index is the better rounds, so the average score sits ~2.5 over par +
+   handicap (PRESUMED). */
 /* ============================================================
    HOW CARRY SCALES WITH SPEED  \u2014  the app's one distance-scaling law
 
@@ -172,7 +188,7 @@ function smashOffBy(bspd, cspd, loftDeg){
 function effHcpPrior(lie){
   const pf=STATE.profile||{};
   const num=v=>{ if(v===''||v==null) return null; const n=parseFloat(v); return isNaN(n)?null:n; };
-  const clamp=h=>Math.max(-6,Math.min(40,h));
+  const clamp=h=>Math.max(-8,Math.min(40,h));
   /* The golfer's own index is the FALLBACK, not a null. This used to return null for tee,
      rough and sand under any profile, and for the other three whenever the profile fields
      were blank — which they ship blank — so the "my actual" half of every Shots Expected
@@ -182,22 +198,22 @@ function effHcpPrior(lie){
   const own=clamp(parseHcp((pf.handicap==null||pf.handicap==='')?0:pf.handicap));
   if(lie==='green'){
     const putts=num(pf.puttsRound);
-    return putts==null ? own : clamp((putts-29.5)*4.44);      // 29.5→0, 34→~20
+    return putts==null ? own : clamp(-6+(putts-29.5)*5.33);   // Tour 29.5→+6, 34→18
   }
   if(lie==='fairway'){                                // approach skill ← GIR
     const gir=num(pf.girPct);
-    return gir==null ? own : clamp((0.66-gir/100)*43.5);      // 66%→0, 25%→~18
+    return gir==null ? own : clamp(-6+(0.66-gir/100)*58.5);   // Tour 66%→+6, 25%→18
   }
   if(lie==='atg'){                                    // short game ← up&down, else scoring avg
     const ud=num(pf.upDownPct);
-    if(ud!=null) return clamp((0.60-ud/100)*51.4);            // 60%→0, 25%→~18
+    if(ud!=null) return clamp(-6+(0.60-ud/100)*68.6);         // Tour 60%→+6, 25%→18
     const sa=num(pf.scoringAvg);
-    if(sa!=null) return clamp((sa-72)*0.93);
+    if(sa!=null) return clamp((sa-74.5)*0.93);                 // average ≈ par + 2.5 + handicap
     return own;
   }
   if(lie==='tee'){                                    // driving skill <- fairways hit
     const fir=num(pf.firPct);
-    return fir==null ? own : clamp((0.62-fir/100)*46.0);      // 62%->0, 25%->~17
+    return fir==null ? own : clamp(-6+(0.62-fir/100)*62.2);   // Tour 62%->+6, 25%->17
   }
   return own;                                          // rough, sand — no per-category input exists
 }
@@ -339,4 +355,4 @@ function effHcpSource(lie){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { ATG_NEAR_YD, ATG_FAR_YD, PLAYER, playerHcpFor, playerModelKey, SR, SR_RECOVERY_OVER_ROUGH, CARRY_SPEED_EXP, SMASH_K, SMASH_LEAN, SMASH_TOL, expectedSmash, smashOffBy, speedRatioForCarry, carryRatioForSpeed, parseHcp, srForPlayer, srInterp, effHcpForLie, effHcpSource, effHcpPrior, effHcpParts, playerSGProfile, psgKey, PSG_ROUNDS, PSG_PRIOR });
+Object.assign(window, { SR_TOUR_HCP, ATG_NEAR_YD, ATG_FAR_YD, PLAYER, playerHcpFor, playerModelKey, SR, SR_RECOVERY_OVER_ROUGH, CARRY_SPEED_EXP, SMASH_K, SMASH_LEAN, SMASH_TOL, expectedSmash, smashOffBy, speedRatioForCarry, carryRatioForSpeed, parseHcp, srForPlayer, srInterp, effHcpForLie, effHcpSource, effHcpPrior, effHcpParts, playerSGProfile, psgKey, PSG_ROUNDS, PSG_PRIOR });

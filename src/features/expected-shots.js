@@ -41,8 +41,7 @@ function esSetCompare(val){
 function esGreenSR(ft, hcp){
   ft=+ft||0; hcp=hcp||0;
   if(ft<=0) return 0;                                   // holed
-  const scr = srInterp('green', Math.max(0.5, ft));
-  return scr + (hcp*0.012)*(scr-1);                     // same adjustment as srForPlayer
+  return srForPlayer('green', Math.max(0.5, ft), hcp);  // the same rule, counted from the Tour
 }
 function esResultLabel(res,lie){
   res=+res||0;
@@ -121,7 +120,7 @@ function renderExpectedShots(id, dist, lie){
       </div>
       ${lie==='green'&&typeof puttMakePct==='function'?`<div class="es-stat">
         <div class="es-val">${puttMakePct(dist)}%</div>
-        <div class="es-lbl">make (typ.)</div>
+        <div class="es-lbl">make (Tour)</div>
       </div>`:''}
     </div>
     <div class="es-sg">
