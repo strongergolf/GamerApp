@@ -222,6 +222,7 @@ function pmFinish(){
   try{ r.planReview=r.plan?pmPlanReview(r):null; }catch(_){ r.planReview=null; }
   if(r.tournament) r.tournament.endedAt=r.endedAt;
   pmState().rounds.push(r); pmState().round=null; saveState();
+  if(typeof cfPinCacheClear==='function') cfPinCacheClear();
   if(t.played && window.psRound){
     Object.assign(window.psRound, { score:t.toPar, fir:t.fir, gir:t.gir, putts:t.puttHoles?t.putts:'',
       threePutt:t.threePutt, udMade:t.udMade, udAtt:t.udAtt, pen:t.pen });
@@ -249,7 +250,7 @@ function pmExitHTML(r, t){
 }
 function pmAbandon(){
   if(!confirm('Discard this round? Nothing will be saved.')) return;
-  pmState().round=null; saveState(); pmGpsStop(); buildPlay(); pmSyncButtons();
+  pmState().round=null; saveState(); if(typeof cfPinCacheClear==='function') cfPinCacheClear(); pmGpsStop(); buildPlay(); pmSyncButtons();
 }
 
 /* ---------------- WHERE THE BALL IS ----------------

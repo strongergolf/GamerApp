@@ -254,7 +254,10 @@ function cfPin(hole){
   if(CF_PIN_CACHE.has(hole)) return CF_PIN_CACHE.get(hole);
   let p=null;
   const c=cfCourseOf(hole);
-  if(c){
+  /* today's hole location, confirmed on the Play map during a round, before any pin sheet */
+  const live=(typeof pmLivePin==='function')?pmLivePin(hole, c):null;
+  if(live) p={x:live.x, y:live.y};
+  if(c && !p){
     const sheet=cfActiveSheet(c.id||c.name);
     const cut=sheet && sheet.pins && sheet.pins[String(hole.num||0)];
     if(cut && cut.x!=null) p={x:cut.x, y:cut.y};

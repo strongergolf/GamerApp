@@ -287,6 +287,7 @@ function stratOffCorridor(hole, pt){
 function aimScore(hole, from, aim, hcp, posture, opt){
   const s=aimSamples(hole,from,aim,opt); if(!s.length) return null;
   let wsum=0, mean=0, pen=0, dsum=0; const rows=[], lieMix={}, dps=[];
+  const keep=(opt&&opt.keep)?[]:null;          /* every landing spot, for the odds (stratOdds) */
   for(let i=0;i<s.length;i++){
     let lie=cfCarryLie(hole, s[i].land, s[i].pt); const w=s[i].w;
     if(lie==='rough' && stratOffCorridor(hole, s[i].pt)) lie='trees';     /* unmapped ground well off the hole */
@@ -297,6 +298,7 @@ function aimScore(hole, from, aim, hcp, posture, opt){
     if(e==null) continue;
     mean+=e*w; wsum+=w; if(cfIsPenalty(lie)) pen+=w;
     const dp=cfDistToPinYd(hole,s[i].pt); if(dp!=null){ dsum+=dp*w; dps.push({d:dp,w}); }   // where it leaves you
+    if(keep) keep.push({lie, w, e, dp, pt:s[i].pt});
     lieMix[lie]=(lieMix[lie]||0)+w;
     rows.push({e,w});
   }
@@ -327,7 +329,7 @@ function aimScore(hole, from, aim, hcp, posture, opt){
     aimE=(opt&&opt.valueFn)?opt.valueFn(ctr, aimLie):null;
     if(aimE==null) aimE=cfExpectedStrokes(hole,ctr,hcp,aimLie);
   }
-  return { aim, mean, best25, worst25, variance, sd:Math.sqrt(variance), aimE, aimLie,
+  return { aim, mean, best25, worst25, variance, sd:Math.sqrt(variance), aimE, aimLie, samples:keep,
            penaltyRate:pen/wsum, lieMix, avoid, avgToPin, leaveQ,
            recoveryRate:lieMix.trees||0, greenRate:lieMix.green||0,
            score:aimObjective(mean,best25,worst25,posture)+AIM_AVOID_EPS*avoid };
@@ -481,6 +483,198 @@ function optimiseApproach(hole, from, opts){
   return { best, atFlag, ranked:results.slice(0,8), lie, toPin, cost, mult, posture, hcp };
 }
 
+
+/* ============================================================
+   FROM WHERE THE BALL LIES — the next shot, at TODAY'S hole location, with its odds
+   ============================================================
+   Once a tee shot is confirmed (placed on the map or marked by GPS), the question changes from
+   "what is my line" to "what do I hit from HERE, at THIS pin". The planning rule (the shot into
+   the green aims at the middle) is a rule for a plan made before the pin is known; standing over
+   the ball with the hole location confirmed, every option is weighed:
+     IN RANGE    targets on a 4-yd grid around the pin, the flag itself and the middle of the
+                 green, each aimed to allow for the club's side miss; and lay-ups that leave 30+
+     OUT OF RANGE each club at its full distance across a sideways sweep (as the tee shot)
+     IN THE TREES the punch-out
+   all scored the same way — your pattern for that distance and lie, today's pin, the expected
+   strokes to finish from every spot it can finish, on the table's level — and the lowest
+   expected score wins (balanced). The hole location is the round's confirmed pin, else the pin
+   sheet's, else the middle of the green (cfPin).
+
+   THE ODDS. An expected score is an average; a golfer standing over the ball thinks in chances.
+   Every landing spot in the pattern becomes a distribution of strokes to finish, and the
+   pattern's weights add them up into eagle / birdie / par / bogey / double:
+     on the green   putts: one-putt from the Tour make rate at that length, moved toward your
+                    level, the three-putt chance whatever makes the expected putts come out right
+                    (E = 2 - p1 + p3), so the odds and the expected score can never disagree
+     off the green  a small chance of holing it (STRAT_CHIPIN, PRESUMED: 8% at 5 yd, 3% at 15,
+                    1% at 30), the rest split between the two whole numbers either side of the
+                    expected strokes, so the mean is exact
+     penalty        the same split; the expected strokes already carry the penalty stroke
+   The split around the mean is the narrowest one consistent with it, so real golf has a little
+   more spread at both ends (the odd double from a good spot). PRESUMED, and labelled so. */
+const STRAT_CHIPIN_A = 0.12, STRAT_CHIPIN_YD = 12, STRAT_LAYUP_MIN_YD = 30;
+const APP2_LAT = 24, APP2_SHORT = 24, APP2_LONG = 12, APP2_STEP = 4;
+function stratTwoPoint(m, out, w){
+  m=Math.max(1, m); const k=Math.floor(m), f=m-k;
+  out[k]=(out[k]||0)+w*(1-f); if(f>1e-9) out[k+1]=(out[k+1]||0)+w*f;
+}
+/* putts from dft feet, with E expected putts for this player */
+function stratPuttSplit(dft, E, out, w){
+  const d=Math.max(1, dft);
+  const p1t=(typeof puttMakePct==='function') ? puttMakePct(d)/100 : Math.max(0, Math.min(1, 1.12-0.1*d));
+  const Et=srForPlayer('green', d, (typeof SR_TOUR_HCP!=='undefined')?SR_TOUR_HCP:-6);
+  let p1=Math.max(0, Math.min(1, p1t-0.6*(E-Et))), p3=E-2+p1;
+  if(p3<0){ p1=Math.max(0, Math.min(1, 2-E)); p3=0; }
+  let p2=1-p1-p3; if(p2<0){ p2=0; p3=1-p1; }
+  out[1]=(out[1]||0)+w*p1; out[2]=(out[2]||0)+w*p2; if(p3>0) out[3]=(out[3]||0)+w*p3;
+}
+/* the score odds for a scored shot: nThis = the number of this shot on the hole */
+function stratOdds(hole, r, nThis, par){
+  const S=r&&r.samples; if(!S||!S.length) return null;
+  /* The calibration (stratCal) is what a clean pattern misses: real swings mishit. So it is not
+     spread over every spot (that turned two-putts into three-putts); it is the chance of one
+     extra stroke, mixed in at the end — the mean is still exact, and the extra stroke falls
+     where mishits put it, on a par that becomes a bogey. */
+  const C=r.cal||0, rem={};
+  let wsum=0;
+  /* where a spot still needs a full approach (30+ yd out, not in the trees), that approach is
+     played out — the narrowest split around the average understated how often a lay-up gets up
+     and down. Its average is then reconciled with the spot's own value, as one extra stroke or
+     one fewer. Cached on a 4-yd grid for the call. */
+  const ypu=cfYardsPerUnit(hole), pinP=cfPin(hole), midP=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||pinP;
+  const hcp=cfHcp(), memo=new Map();
+  const leaf=(lie, dp, E, out, w)=>{
+    if(lie==='green') stratPuttSplit(dp*3, E, out, w);
+    else if(cfIsPenalty(lie)) stratTwoPoint(E, out, w);
+    else { const pin=Math.min(0.5, STRAT_CHIPIN_A*Math.exp(-(dp||0)/STRAT_CHIPIN_YD));
+           out[1]=(out[1]||0)+w*pin; stratTwoPoint((E-pin)/(1-pin), out, w*(1-pin)); }
+  };
+  const approachFrom=(pt, lie)=>{
+    if(!ypu||!pt||!pinP) return null;
+    const g=4/ypu, key=Math.round(pt.x/g)+','+Math.round(pt.y/g)+','+lie; if(memo.has(key)) return memo.get(key);
+    const m=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie);
+    let best=null;
+    [midP, pinP].forEach((tg,i)=>{ if(i===1 && Math.hypot(pinP.x-midP.x, pinP.y-midP.y)*ypu<2) return;
+      const eff=Math.hypot(tg.x-pt.x, tg.y-pt.y)*ypu+cost;
+      const r2=aimScore(hole, pt, stratMidAim(pt, tg, eff, ypu), hcp, 'balanced', Object.assign({sigmaYd:eff, latMult:m.lat, depthMult:m.depth, coarse:true, keep:true}, aimShotSig(eff)));
+      if(r2 && (!best || r2.mean<best.mean)) best=r2; });
+    let out=null;
+    if(best){ const d={}; let ws=0; best.samples.forEach(q=>{ ws+=q.w; leaf(q.lie, q.dp, q.e, d, q.w); });
+      out={dist:{}, mean:1+best.mean}; Object.entries(d).forEach(([k,p])=>{ out.dist[1+(+k)]=p/ws; }); }
+    memo.set(key, out); return out;
+  };
+  S.forEach(s=>{
+    const E=s.e, w=s.w; wsum+=w;
+    if(s.pt && s.dp>=30 && !cfIsPenalty(s.lie) && !cfIsRecovery(s.lie) && s.lie!=='green'){
+      const a=approachFrom(s.pt, s.lie);
+      if(a){ const q=Math.max(-0.9, Math.min(0.9, E-a.mean));
+        Object.entries(a.dist).forEach(([k,p])=>{ k=+k;
+          rem[k]=(rem[k]||0)+w*p*(1-Math.abs(q));
+          const to=q>=0?k+1:Math.max(1,k-1); rem[to]=(rem[to]||0)+w*p*Math.abs(q); });
+        return; }
+    }
+    leaf(s.lie, s.dp, E, rem, w);
+  });
+  const P0={};
+  Object.entries(rem).forEach(([k,p])=>{ const sc=nThis+(+k); P0[sc]=(P0[sc]||0)+p/wsum; });
+  const q=Math.max(-0.9, Math.min(0.9, C)), P={};
+  Object.entries(P0).forEach(([sc,p])=>{ sc=+sc;
+    P[sc]=(P[sc]||0)+p*(1-Math.abs(q));
+    const to=q>=0?sc+1:Math.max(nThis+1, sc-1); P[to]=(P[to]||0)+p*Math.abs(q); });
+  let exp=0; Object.entries(P).forEach(([sc,p])=>{ exp+=(+sc)*p; });
+  const at=t=>Object.entries(P).filter(([sc])=>t(+sc)).reduce((a,[,p])=>a+p,0);
+  par=+par||4;
+  return { eagle:at(s=>s<=par-2), birdie:at(s=>s===par-1), par:at(s=>s===par), bogey:at(s=>s===par+1), dbl:at(s=>s>=par+2),
+           gir:(r.lieMix&&r.lieMix.green)||0, exp, dist:P };
+}
+/* where the pattern is centred, said against the flag, in the line from the ball */
+function stratVsPin(hole, from, centre){
+  const pin=cfPin(hole), ypu=cfYardsPerUnit(hole); if(!pin||!ypu||!centre) return '';
+  const L=Math.hypot(pin.x-from.x, pin.y-from.y)||1, vx=(pin.x-from.x)/L, vy=(pin.y-from.y)/L;
+  const dx=centre.x-pin.x, dy=centre.y-pin.y, along=(dx*vx+dy*vy)*ypu, lat=(-vy*dx+vx*dy)*ypu;
+  if(Math.hypot(along,lat)<2) return 'at the flag';
+  const p=[]; if(Math.abs(lat)>=2) p.push(`${ydNum(Math.abs(lat))} ${lat>0?'right':'left'}`);
+  if(Math.abs(along)>=2) p.push(`${ydNum(Math.abs(along))} ${along>0?'long':'short'}`);
+  return p.join(', ')+' of the flag';
+}
+function stratApproachPlan(hole, from, opts){
+  opts=opts||{};
+  const ypu=cfYardsPerUnit(hole), pin=cfPin(hole); if(ypu==null||!from||!pin) return null;
+  const lie=cfShotLie(hole,from), toPin=cfDistToPinYd(hole,from);
+  if(cfIsPenalty(lie)) return {blocked:'penalty', lie, toPin};
+  if(lie==='green') return {blocked:'green', lie, toPin};
+  if(toPin==null) return null;
+  if(toPin<20) return {blocked:'chip', lie, toPin};
+  const hcp=cfHcp(opts.hcp), nThis=opts.nThis||2, par=+hole.par||4;
+  const mid=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||pin;
+  const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie);
+  const clubs=stratClubsFrom(hole, from); if(!clubs.length) return null;
+  const longest=clubs[0].total, recovery=cfIsRecovery(lie);
+  const reach=!recovery && stratReaches(hole, from);
+  const res=[];
+  const finish=(r, aim, centre, tag, sig, geo, eff, shot)=>{
+    r.from=from; r.aim=aim; r.centre=centre; r.tag=tag; r.sig=sig; r.lie=lie; r.lieCost=cost;
+    r.geoYd=geo; r.effYd=eff; r.playsYd=eff; r.shot=shot;
+    r.toPinYd=cfDistToPinYd(hole,aim); r.toMidYd=mid?cfDistYd(hole,aim,mid):null; r.vsPin=stratVsPin(hole, from, centre);
+    return r;
+  };
+  /* the shot into the green, centred on `centre` */
+  const C = reach ? stratCal(hole, from, lie, hcp) : 0;
+  const into=(centre, tag)=>{
+    const eff0=Math.hypot(centre.x-from.x, centre.y-from.y)*ypu+cost; if(eff0>longest+0.5) return null;
+    const aim=stratMidAim(from, centre, eff0, ypu), geo=Math.hypot(aim.x-from.x, aim.y-from.y)*ypu, eff=geo+cost;
+    const sig=Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(eff));
+    const r=aimScore(hole, from, aim, hcp, 'balanced', Object.assign({keep:true}, sig)); if(!r) return null;
+    r.mean+=C; r.best25+=C; r.worst25+=C; if(r.aimE!=null) r.aimE+=C; r.cal=C;
+    return finish(r, aim, centre, tag, sig, geo, eff, approachShotName(eff));
+  };
+  /* a full club, aimed `lat` off the line to the pin, scored with the look-ahead */
+  const valueFn=stratValueFn(hole, hcp);
+  const full=(c, lat, tag)=>{
+    const along=c.total-cost; if(along<25) return null;
+    const L=Math.hypot(pin.x-from.x, pin.y-from.y)||1, vx=(pin.x-from.x)/L, vy=(pin.y-from.y)/L, ux=-vy, uy=vx;
+    const al=Math.sqrt(Math.max(0, along*along-lat*lat));
+    const aim={x:from.x+(vx*al+ux*lat)/ypu, y:from.y+(vy*al+uy*lat)/ypu};
+    const sh=aimClubShape(c.id), p=perf(c.id)||{};
+    const sig={sigmaYd:along+cost, latMult:mult.lat, depthMult:mult.depth, tiltDeg:sh?sh.tilt:0, clubType:c.type||'iron',
+               rollYd:Math.max(0,(p.total||0)-(p.carry||0)), biasLat:aimClubBias(c.id)};
+    const r=aimScore(hole, from, aim, hcp, 'balanced', Object.assign({keep:true, valueFn}, sig)); if(!r) return null;
+    const bl=sig.biasLat||0, centre={x:aim.x-(aim.y-from.y)/(along/ypu||1)*bl/ypu, y:aim.y+(aim.x-from.x)/(along/ypu||1)*bl/ypu};
+    return finish(r, aim, centre, tag, sig, along, along+cost, {id:c.id, label:c.label, detail:'full swing', effort:null});
+  };
+  if(recovery){
+    const o=optimiseShot(hole, from, {posture:'balanced', hcp:opts.hcp});
+    if(o && o.best){ const sig=Object.assign({sigmaYd:o.best.effYd||o.best.geoYd, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(o.best.effYd||o.best.geoYd));
+      const r=aimScore(hole, from, o.best.aim, hcp, 'balanced', Object.assign({keep:true, valueFn}, sig));
+      if(r) res.push(finish(r, o.best.aim, o.best.aim, 'recovery', sig, o.best.geoYd, o.best.effYd||o.best.geoYd, o.best.shot||approachShotName(o.best.geoYd))); }
+  } else if(reach){
+    const L=Math.hypot(pin.x-from.x, pin.y-from.y)||1, vx=(pin.x-from.x)/L, vy=(pin.y-from.y)/L, ux=-vy, uy=vx;
+    for(let lat=-APP2_LAT; lat<=APP2_LAT; lat+=APP2_STEP) for(let dep=-APP2_SHORT; dep<=APP2_LONG; dep+=APP2_STEP){
+      const c={x:pin.x+(ux*lat+vx*dep)/ypu, y:pin.y+(uy*lat+vy*dep)/ypu};
+      const lc=cfLieAt(hole,c); if(lc==='water'||lc==='oob') continue;
+      const r=into(c, (lat===0&&dep===0)?'flag':'grid'); if(r) res.push(r);
+    }
+    const rm=into(mid, 'middle'); if(rm) res.push(rm);
+    clubs.forEach(c=>{ if(toPin-(c.total-cost)<STRAT_LAYUP_MIN_YD) return;
+      for(let lat=-16; lat<=16; lat+=8){ const r=full(c, lat, 'layup'); if(r) res.push(r); } });
+  } else {
+    clubs.forEach(c=>{ if(c.total-cost>toPin+25) return;
+      for(let lat=-SHOT_CLUB_LAT_MAX; lat<=SHOT_CLUB_LAT_MAX; lat+=SHOT_LAT_STEP){ const r=full(c, lat, 'full'); if(r) res.push(r); } });
+  }
+  if(!res.length) return {blocked:'range', lie, toPin};
+  res.sort((a,b)=>a.mean-b.mean);
+  const best=res[0], near=(a,b)=>a&&b&&Math.hypot(a.centre.x-b.centre.x, a.centre.y-b.centre.y)*ypu<2;
+  const pick=t=>res.filter(r=>r.tag===t).sort((a,b)=>a.mean-b.mean)[0]||null;
+  const flag=pick('flag'), middle=pick('middle'), layup=pick('layup');
+  const options=[{key:'best', label:reach?'Recommended':'Play', r:best}];
+  if(flag && !near(flag,best)) options.push({key:'flag', label:'At the flag', r:flag});
+  if(middle && !near(middle,best) && !near(middle,flag)) options.push({key:'middle', label:'Middle of the green', r:middle});
+  if(layup && best.tag!=='layup') options.push({key:'layup', label:'Lay up', r:layup});
+  options.forEach(o=>{ o.odds=stratOdds(hole, o.r, nThis, par); });
+  const pinSrc=(typeof pmLivePin==='function'&&pmLivePin(hole))?'confirmed':((cfActiveSheet&&cfActiveSheet((cfCourseOf(hole)||{}).id||(cfCourseOf(hole)||{}).name))?'sheet':'middle');
+  return { best, options, reach, lie, toPin, pin, pinSrc, nThis, par, n:res.length };
+}
+
 /* ---------- THE UNIFIED RECOMMENDATION — "what is the play from here?" ----------
    One optimiser for any ball, any lie, anywhere on the hole. A tee shot picking a line, an
    approach picking a spot, a lay-up and a punch-out are not four different problems — they
@@ -598,6 +792,8 @@ function stratValueFn(hole, hcp){
   let H=STRAT_V.get(hole); if(!H||H.key!==key){ H={key, nodes:new Map()}; STRAT_V.set(hole,H); }
   const clubs=aimClubs().filter(c=>!stratIsDriver(c)); if(!clubs.length) return null;
   const longest=clubs[0].total, step=STRAT_V_STEP_YD/ypu;
+  const lp=(typeof pmLivePin==='function')?pmLivePin(hole):null;
+  const livePin=(lp && Math.hypot(lp.x-mid.x, lp.y-mid.y)*ypu>=2)?{x:lp.x, y:lp.y}:null;
   const node=(i,j)=>{
     const k=i+','+j; let n=H.nodes.get(k); if(n) return n;
     const p={x:i*step, y:j*step}, lie=cfShotLie(hole,p);
@@ -606,7 +802,12 @@ function stratValueFn(hole, hcp){
       const d=Math.hypot(mid.x-p.x, mid.y-p.y)*ypu, cost=approachLieCostYd(lie), eff=d+cost;
       if(d>=20 && eff<=longest){
         const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
-        const r=aimScore(hole,p,stratMidAim(p,mid,eff,ypu),hcp,'balanced',Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
+        const sg=Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff));
+        let r=aimScore(hole,p,stratMidAim(p,mid,eff,ypu),hcp,'balanced',sg);
+        /* with today's hole location confirmed (a live round), the next approach is played at
+           whichever is better, the flag or the middle — the middle rule is for a plan made before
+           the pin is known */
+        if(livePin && r){ const r2=aimScore(hole,p,stratMidAim(p,livePin,eff,ypu),hcp,'balanced',sg); if(r2 && r2.mean<r.mean) r=r2; }
         if(r) v=1+r.mean+stratCal(hole,p,lie,hcp);      /* on the table's level; see stratCal */
       }
     }
@@ -1574,7 +1775,7 @@ function stratClearAnchors(){
 /* Score ONE shot: played from `from`, aimed at `aim`. Mode-free — the lie under the ball
    decides the distance cost and the dispersion penalty, wherever on the hole it sits.
    `end`, when supplied, is the recorded finish — see stratAnchors above. */
-function stratScoreShot(hole, from, aim, end){
+function stratScoreShot(hole, from, aim, end, xopt){
   const ypu=cfYardsPerUnit(hole); if(ypu==null||!from) return null;
   const lie=cfShotLie(hole,from);
   const toPinFrom=cfDistToPinYd(hole,from);
@@ -1589,7 +1790,7 @@ function stratScoreShot(hole, from, aim, end){
   const onTeeS=hole.tee&&Math.abs(from.x-hole.tee.x)<CF_TEE_TOL&&Math.abs(from.y-hole.tee.y)<CF_TEE_TOL;
   const valueFn = (stratReaches(hole, from) && (!onTeeS || (+hole.par||4)<=3)) ? null : stratValueFn(hole, stratSkill());
   const sig=Object.assign({sigmaYd:geo+cost, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(geo+cost));
-  const r=aimScore(hole,from,aim,stratSkill(),stratPosture(),Object.assign({valueFn}, sig));
+  const r=aimScore(hole,from,aim,stratSkill(),stratPosture(),Object.assign({valueFn, keep:!!(xopt&&xopt.keep)}, sig));
   if(!r) return null;
   if(!valueFn){ const C=stratCal(hole, from, lie, stratSkill()); r.mean+=C; r.best25+=C; r.worst25+=C; if(r.aimE!=null) r.aimE+=C; r.cal=C; }
   const longestT=(stratClubsFrom(hole, from)[0]||{}).total||0;
@@ -2521,6 +2722,7 @@ function stratDragInit(wrap){
 Object.assign(window, { stratScrollToTitle, stratMapSize, stratStepHole, stratLayers, stratToggleLayer, stratToggleSheet, STRAT_LAYERS, STRAT_PHONE_MAX,
   stratBenchMean, stratSkillKey, stratHcpNum,
   AIM_Z, AIM_W, AIM_CI90, AIM_LAT_SWEEP, AIM_LAT_STEP, AIM_NODES, aimSetNodes,
+  STRAT_CHIPIN_A, STRAT_CHIPIN_YD, STRAT_LAYUP_MIN_YD, stratTwoPoint, stratPuttSplit, stratOdds, stratVsPin, stratApproachPlan,
   aimClubBias, stratMidAim, STRAT_CORRIDOR_OFF_YD, stratOffCorridor, aimSigmaLat, aimSigmaDist, aimSamples, aimObjective, aimTail, aimScore, aimClubs,
   optimiseAim, stratSetCourse, stratSetHole, buildHoleOverlay,
   APPROACH_LIE, approachSituation, approachLieCostYd, approachShotName, optimiseApproach,

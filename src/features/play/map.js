@@ -50,10 +50,22 @@ function pmMapBox(h, P, extra, ratio){
 /* The optimiser from wherever you are, cached by position (2-unit grid) so a GPS fix that
    jitters by a metre does not re-solve the hole every few seconds. */
 const PM_OPT_CACHE = new Map();
-function pmOptimal(h, P){
-  const key=[pmHoleNum(h,(pmRound()||{}).cur||0), Math.round(P.x/2), Math.round(P.y/2), stratPosture(), stratSkillKey(), window.stratCacheEpoch||0].join('|');
+function pmOptimal(h, P, nNow){
+  const pin=cfPin(h)||{};
+  const key=[pmHoleNum(h,(pmRound()||{}).cur||0), Math.round(P.x/2), Math.round(P.y/2), stratPosture(), stratSkillKey(), window.stratCacheEpoch||0,
+             Math.round(pin.x||0), Math.round(pin.y||0), nNow||0].join('|');
   if(PM_OPT_CACHE.has(key)) return PM_OPT_CACHE.get(key);
   let out;
+  /* OFF THE TEE: the next shot, weighed at today's hole location, with its odds (stratApproachPlan) */
+  const onTee = h.tee && Math.hypot(P.x-h.tee.x, P.y-h.tee.y) < 3;
+  if(!onTee && typeof stratApproachPlan==='function'){
+    try{
+      const plan=stratApproachPlan(h, P, {hcp:PLAYER, nThis:nNow||2});
+      out = (plan && !plan.blocked && plan.best) ? { r:plan.best, plan } : { blocked:(plan&&plan.blocked)||'none' };
+    }catch(e){ console.error(e); out={ blocked:'error' }; }
+    if(PM_OPT_CACHE.size>80) PM_OPT_CACHE.clear();
+    PM_OPT_CACHE.set(key, out); return out;
+  }
   try{
     const res=optimiseShot(h, P, {posture:'balanced', hcp:PLAYER});   /* optimal = lowest expected score */
     if(res && !res.blocked && res.best){
@@ -65,6 +77,48 @@ function pmOptimal(h, P){
   PM_OPT_CACHE.set(key, out);
   return out;
 }
+
+/* ---------------- TODAY'S HOLE LOCATION ----------------
+   Confirmed on the Play map, hole by hole: ⚑ Pin, then tap or drag the flag on the green. Kept on
+   the round (r.pins), so everything measured to the hole — the yardage, the recommendation and
+   its odds, strokes gained — uses the hole that is actually cut. Unconfirmed, the hole is the pin
+   sheet's if one is active, else the middle of the green, and the map says which. */
+window.pmPinMode = !!window.pmPinMode;
+function pmLivePin(hole, c){
+  const r=(typeof pmRound==='function')?pmRound():null; if(!r||!r.pins||!hole) return null;
+  c=c||(typeof cfCourseOf==='function'?cfCourseOf(hole):null);
+  if(!c || (c.id||c.name)!==r.courseKey) return null;
+  return r.pins[String(hole.num)]||null;
+}
+function pmPinChanged(){ if(typeof cfPinCacheClear==='function') cfPinCacheClear(); if(typeof aimShapeReset==='function') aimShapeReset(); PM_OPT_CACHE.clear(); pmTouch(); pmRenderBody(); }
+function pmPinToggle(on){ window.pmPinMode=(on==null)?!window.pmPinMode:!!on; if(window.pmPinMode){ window.pmTarget=null; window.pmPlacing=null; } pmRenderBody(); }
+/* on the green: a tap outside it lands on the nearest edge, a yard in */
+function pmPinAt(pt){
+  const h=pmHole(), r=pmRound(); if(!h||!r||!pt) return;
+  let q={x:pt.x, y:pt.y}; const G=h.green, ypu=cfYardsPerUnit(h)||1;
+  if(G && G.length>2 && !cfPointInPoly(q,G)){
+    let best=null, bd=1e18;
+    for(let i=0;i<G.length;i++){ const a=G[i], b=G[(i+1)%G.length], dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy||1;
+      const t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/L2)), x=a.x+t*dx, y=a.y+t*dy, d=(x-q.x)**2+(y-q.y)**2;
+      if(d<bd){ bd=d; best={x,y}; } }
+    const m=cfGreenMid(h)||best, L=Math.hypot(m.x-best.x, m.y-best.y)||1;
+    q={x:best.x+(m.x-best.x)/L*(1/ypu), y:best.y+(m.y-best.y)/L*(1/ypu)};
+  }
+  r.pins=r.pins||{}; r.pins[String(h.num)]={x:Math.round(q.x), y:Math.round(q.y), at:Date.now()};
+  pmPinChanged();
+}
+function pmPinMiddle(){ const h=pmHole(), r=pmRound(); if(!h||!r||!r.pins) return; delete r.pins[String(h.num)]; pmPinChanged(); }
+/* the odds, as one line with a bar: what this shot makes of the hole */
+const PM_ODDS = [['eagle','Eagle','#b8860b'],['birdie','Birdie','#2e9a50'],['par','Par','#7f9bb8'],['bogey','Bogey','#d9a441'],['dbl','Double+','#c0392b']];
+function pmOddsHTML(o, lead){
+  if(!o) return '';
+  const K=PM_ODDS.filter(([k])=>o[k]>0.005);
+  const pc=x=>x<0.01?'<1%':`${Math.round(x*100)}%`;
+  return `<div class="pm-odds">${lead?`<span class="pm-odds-lead">${escapeHtml(lead)}</span>`:''}
+      <div class="pm-odds-bar">${K.map(([k,,c])=>`<span style="flex:${o[k].toFixed(3)};background:${c}"></span>`).join('')}</div>
+      <div class="pm-odds-t">${K.map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} <b>${pc(o[k])}</b></span>`).join('')}</div></div>`;
+}
+
 /* Your shot: the spot you tapped; failing that your strategy preferences, but only where they
    are defined from here — a tee shot or an approach. A lay-up preference is anchored to the
    tee-shot chain and would score a line nobody would play from the middle of a par 5. */
@@ -77,7 +131,7 @@ function pmYours(h, P){
     if(onTee || kind==='approach'){ aim=stratPrefAim(h, P, 1); src='plan'; }
   }
   if(!aim) return null;
-  try{ const r=stratScoreShot(h, P, aim); return r&&!r.blocked ? Object.assign(r,{src}) : null; }catch(e){ return null; }
+  try{ const r=stratScoreShot(h, P, aim, null, {keep:true}); return r&&!r.blocked ? Object.assign(r,{src}) : null; }catch(e){ return null; }
 }
 /* What to call where the numbers come from — said every time, and why when it is not GPS. */
 function pmSrcText(h, pos){
@@ -95,7 +149,11 @@ function pmMapHTML(h, r){
   const gn=pmGreenNumbers(h, P);
   const n=v=>v==null?'\u2014':ydNum(v);
   const strat = pmStrategyAllowed() && window.pmStratOn;
-  const opt  = (strat && gn && !gn.onGreen) ? pmOptimal(h, P) : null;
+  /* THE SHOT ABOUT TO BE PLAYED, for the hole score: the starts recorded before where the ball is
+     now, plus this one. Standing at the last recorded start, that start IS this shot. */
+  const nNow=(()=>{ const Sn=(pmEntry(pmHoleNum(h,r.cur)).shots)||[]; if(!Sn.length) return 1;
+    const q=pmShotPt(h,Sn[Sn.length-1]); return (q && Math.hypot(P.x-q.x, P.y-q.y)*(cfYardsPerUnit(h)||1)<=PM_AIM_FROM_YD) ? Sn.length : Sn.length+1; })();
+  const opt  = (strat && gn && !gn.onGreen) ? pmOptimal(h, P, nNow) : null;
   let mine = (strat && gn && !gn.onGreen) ? pmYours(h, P) : null;
   /* When your plan IS the optimal shot — common on an approach, where both aim at the middle —
      drawing both put two identical labels on top of each other. Say it once, and say that they
@@ -117,15 +175,12 @@ function pmMapHTML(h, r){
     }
   }
   const T=window.pmTarget;
-  /* THE SHOT ABOUT TO BE PLAYED, for the hole score: the starts recorded before where the ball is
-     now, plus this one. Standing at the last recorded start, that start IS this shot. */
-  const nNow=(()=>{ const Sn=(pmEntry(pmHoleNum(h,r.cur)).shots)||[]; if(!Sn.length) return 1;
-    const q=pmShotPt(h,Sn[Sn.length-1]); return (q && Math.hypot(P.x-q.x, P.y-q.y)*ypuM<=PM_AIM_FROM_YD) ? Sn.length : Sn.length+1; })();
   /* the box: measured, so the crop is the shape of the screen it is drawn on */
   const vw=Math.min(window.innerWidth||375, 640);
   /* the walk-off score prompt sits above the map while it is open; the map gives up that room
      rather than pushing the sheet off the bottom of the screen */
-  const chrome = 60 + (pmTourn()?24:0) + 58 + (strat?112:66) + (window.pmAskScore!=null?212:0) + (pmPlanFor(h)?30:0);
+  const chrome = 60 + (pmTourn()?24:0) + 58 + (strat?112:66) + (window.pmAskScore!=null?212:0) + (pmPlanFor(h)?30:0)
+               + (opt&&opt.plan?44:0) + (window.pmPinMode?0:0);
   const vh=Math.max(280, (window.innerHeight||812) - chrome);
   const extra=[T, opt&&opt.r&&opt.r.aim, mine&&mine.aim].filter(Boolean);
   /* while a finger is dragging the target the frame holds still, or the crop would follow the
@@ -201,10 +256,15 @@ function pmMapHTML(h, r){
           <button type="button" onclick="pmShotPlaceDone()">Done</button></div>`:fmb}
       <div class="pm-map" id="pm-map">${renderHoleSVG(h,{viewBox:box, pxW:vw, overlay:ov})}</div>${typeof imgAttrHTML==='function'?imgAttrHTML(h):''}
       <div class="pm-src pm-src-float">${pmSrcText(h,pos)}${gpsBtn}</div>
+      ${(!placing && !window.pmPinMode)?`<button type="button" class="pm-pin-btn${pmLivePin(h)?' on':''}" onclick="pmPinToggle(true)" aria-label="Set today's hole location">\u2691 ${pmLivePin(h)?'Pin \u2713':'Pin: middle'}</button>`:''}
+      ${window.pmPinMode?`<div class="pm-place-banner">Today's hole location: tap or drag on the green
+          <b>${pmLivePin(h)?`${ydNum(cfDistYd(h,P,cfPin(h)))} ${ydUnit()} from you`:'assumed in the middle'}</b>
+          ${pmLivePin(h)?`<button type="button" onclick="pmPinMiddle()">Middle</button>`:''}
+          <button type="button" onclick="pmPinToggle(false)">Done</button></div>`:''}
       ${T?`<button type="button" class="pm-clear" onclick="pmClearTarget()" aria-label="Clear the measured spot">\u2715 target</button>`:
          `<div class="pm-hint">Tap the hole to measure${strat?' and score a shot':''}</div>`}
     </div>
-    ${pmSheetHTML(h, r, {gn, pos, opt, mine, strat, nNow})}`;
+    ${pmSheetHTML(h, r, {gn, pos, opt, mine, strat, nNow, par:+h.par||4})}`;
 }
 /* THE SHEET under the map. Collapsed it is the answer — the two plans side by side in a
    casual round, the score in a tournament one — and expanded it is the working and the card. */
@@ -218,8 +278,13 @@ function pmSheetHTML(h, r, c){
   const shotN=c.nNow||((S.length||0)+1);
   const plan=(lbl,cls,q)=> q ? stratOutcomeHTML(lbl, cls==='ln-O'?'O':'S', q, shotN) : '';
   const blockedTxt = c.opt&&c.opt.blocked ? ({chip:'Inside 20 \u2014 a chip or pitch', green:'On the green', penalty:'Take relief', range:'Out of range for the bag'}[c.opt.blocked]||'') : '';
-  const plans = c.strat ? `<div class="oc-list pm-oc">${c.opt&&c.opt.r?plan(c.opt.r.planMatches?'Optimal = plan':'Optimal','ln-O',c.opt.r):(blockedTxt?`<div class="pm-plan-note">${blockedTxt}</div>`:'')}
-      ${plan(c.mine&&c.mine.src==='target'?'Target':'Your plan','ln-S',c.mine)}</div>` : '';
+  /* off the tee: the recommendation at today's pin, and the odds of each line */
+  const P0=c.opt&&c.opt.plan, o0=P0&&P0.options[0];
+  const mineOdds=(P0&&c.mine&&c.mine.samples)?stratOdds(h, c.mine, shotN, c.par):null;
+  const plans = c.strat ? `<div class="oc-list pm-oc">${c.opt&&c.opt.r?plan(c.opt.r.planMatches?'Optimal = plan':(P0?(o0.r.tag==='layup'?'Optimal · lay up':'Optimal'):'Optimal'),'ln-O',c.opt.r):(blockedTxt?`<div class="pm-plan-note">${blockedTxt}</div>`:'')}
+      ${o0?pmOddsHTML(o0.odds, o0.r.vsPin):''}
+      ${plan(c.mine&&c.mine.src==='target'?'Target':'Your plan','ln-S',c.mine)}
+      ${mineOdds?pmOddsHTML(mineOdds, ''):''}</div>` : '';
   const scoreLine=`<button type="button" class="pm-score-line" onclick="pmToggleSheet()" aria-expanded="${open}">
       ${S.length&&!e.done?`<span>Shots so far <b>${S.length}</b></span>`:`<span>Score <b>${e.s!=null?e.s:'\u2014'}</b></span><span>Putts <b>${e.p!=null?e.p:'\u2014'}</b></span>`}
       <span class="pm-score-caret">${open?'\u25be':'\u25b4'}</span></button>`;
@@ -259,8 +324,20 @@ function pmSheetHTML(h, r, c){
       <div class="pm-stepper"><button type="button" onclick="pmAdj('${key}',-1)" aria-label="${label} minus one">\u2212</button>
       <span class="pm-step-v">${val==null?'\u2014':val}</span>
       <button type="button" onclick="pmAdj('${key}',1)" aria-label="${label} plus one">+</button></div></div>`;
+  const fromHere = (P0 && P0.options.length) ? `<div class="pm-from">
+      <div class="pm-from-h">From here <span>${P0.pinSrc==='confirmed'?'to today\u2019s hole location':P0.pinSrc==='sheet'?'to the pin sheet\u2019s hole':'hole assumed in the middle \u2014 \u2691 Pin to confirm it'}</span></div>
+      ${P0.options.map(o=>{ const q=o.r.leaveQ, g=(o.r.lieMix||{}).green||0;
+        const lv=q?(g>0.15||q.p75<30?`leaves ${Math.round(q.p25*3)}\u2013${Math.round(q.p75*3)} ${ftUnit()}`:`leaves ${ydNum(q.p25)}\u2013${ydNum(q.p75)}`):'';
+        const club=o.r.shot?`${escapeHtml(o.r.shot.label||'')}${o.r.shot.detail&&o.r.shot.detail!=='full swing'?' '+escapeHtml(o.r.shot.detail.split(' ')[0]):''}`:'';
+        return `<div class="pm-from-o${o.key==='best'?' best':''}">
+          <div class="pm-from-l1"><b>${o.label}</b><span>${club} \u00b7 ${ydNum(o.r.playsYd||o.r.geoYd)}${o.r.lieCost?` <i>plays</i>`:''}</span><em>${shotN+o.r.mean>0?(shotN+o.r.mean).toFixed(2):''}<i>hole</i></em></div>
+          <div class="pm-from-l2">${escapeHtml(o.r.vsPin||'')}${g?` \u00b7 green ${Math.round(g*100)}%`:''}${lv?` \u00b7 ${lv}`:''}</div>
+          ${pmOddsHTML(o.odds,'')}</div>`; }).join('')}
+      <p class="pm-note">Every option played over your pattern for that distance and lie, at ${P0.pinSrc==='confirmed'?'the hole you confirmed':'the hole as assumed'}; the odds add up what each spot it can finish usually takes from there. Putting and holing out from off the green are modelled, not measured.</p>
+    </div>` : '';
   return `<div class="pm-sheet open">
       ${plans}${pstrip}${shotBar}${scoreLine}
+      ${fromHere}
       ${detail}
       ${covers.length?`<div class="pm-covers">${covers.map(x=>`<div class="pm-cover"><span>${escapeHtml(x.label)}</span>reach <b>${n(x.starts)}</b> \u00b7 carry <b>${n(x.cover)}</b></div>`).join('')}</div>`:''}
       ${pmShotListHTML(h, e)}
@@ -403,6 +480,7 @@ if(!window.pmMapHooked){
     /* AIM: in a casual round with the strategy layer on, the target follows the finger, and
        your shot is scored against the optimal one as it moves. Tournament rounds keep the tap
        (distances only): pmStrategyAllowed() is false there. */
+    if(m && window.pmPinMode){ down={x:ev.clientX, y:ev.clientY, pin:true}; window.pmDragBox=vbOf(); const q=ptAt(ev); if(q) pmPinAt(q); ev.preventDefault(); return; }
     const aim = !!m && window.pmPlacing==null && pmStrategyAllowed() && window.pmStratOn;
     down=m?{x:ev.clientX, y:ev.clientY, placing:window.pmPlacing!=null, aim}:null;
     /* placing: the shot jumps to the finger at once, then follows it */
@@ -410,14 +488,16 @@ if(!window.pmMapHooked){
     else if(down&&down.aim){ window.pmDragBox=vbOf(); const q=ptAt(ev); if(q) pmSetTarget(q); ev.preventDefault(); }
   });
   document.addEventListener('pointermove', ev=>{
-    if(!down||(!down.placing&&!down.aim)) return;
+    if(!down||(!down.placing&&!down.aim&&!down.pin)) return;
     const now=Date.now(); if(now-dragLast<60) return; dragLast=now;
     const q=ptAt(ev); if(!q) return;
+    if(down.pin){ pmPinAt(q); return; }
     if(down.placing) pmShotPlaceAt(q); else pmSetTarget(q);
   });
   document.addEventListener('pointercancel', ()=>{ if(down&&down.aim){ window.pmDragBox=null; pmRenderBody(); } down=null; });
   document.addEventListener('pointerup', ev=>{
     if(!down) return;
+    if(down.pin){ const q=ptAt(ev); window.pmDragBox=null; down=null; if(q) pmPinAt(q); else pmRenderBody(); return; }
     const m=ev.target.closest&&ev.target.closest('#pm-map');
     const moved=Math.hypot(ev.clientX-down.x, ev.clientY-down.y);
     if(down.placing){ const q=ptAt(ev); if(q) pmShotPlaceAt(q); down=null; return; }
@@ -435,4 +515,4 @@ if(!window.pmMapHooked){
 Object.assign(window, {
   pmStrategyAllowed, pmSetTarget, pmClearTarget, pmToggleSheet, pmToggleStrat, PM_MIN_SPAN_YD, pmMapBox,
   PM_OPT_CACHE, pmOptimal, pmYours, pmSrcText, pmMapHTML, pmSheetHTML, pmShotListHTML, pmShotsAddTyped,
-  pmPlanLine, pmPlanLineSVG, pmAimAssumed, pmFwQueue, pmVerdictHTML });
+  pmPlanLine, pmPlanLineSVG, pmAimAssumed, pmFwQueue, pmVerdictHTML, pmLivePin, pmPinChanged, pmPinToggle, pmPinAt, pmPinMiddle, PM_ODDS, pmOddsHTML });
