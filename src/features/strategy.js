@@ -2652,7 +2652,7 @@ function buildHoleOverlay(){
         <button type="button" class="ho-icon${cmpOn?' on':''}" onclick="stratToggleCompare()" title="${cmpOn?'Stop scoring your line against the optimal one':'Score your line against the optimal one'}" aria-label="Compare" aria-pressed="${cmpOn}">⇄</button>
         <button type="button" class="ho-icon" onclick="stratResetAim()" title="Reset this hole to your strategy preferences" aria-label="Reset">↺</button>
         <button type="button" class="ho-icon ho-mk-btn${S.edit?' on':''}" onclick="mkOpen(${S.edit?'null':"'notes'"})" title="Mark up this hole: notes, the tee, the shapes" aria-pressed="${!!S.edit}">✎</button>
-        <button type="button" class="ho-icon ho-plan" onclick="stratPlanRound()" title="Build the round plan for this course in Play, with the lines you have dragged">Round plan${(()=>{ const n=stratAimsCount(course); return n?` <b>${n}</b>`:''; })()}</button>
+        <button type="button" class="ho-icon ho-plan" onclick="stratPlanRound()" title="Build the round plan for this course in Play, with the lines you have dragged">${size.phone?'Plan':'Round plan'}${(()=>{ const n=stratAimsCount(course); return n?` <b>${n}</b>`:''; })()}</button>
         ${size.phone?`<button type="button" class="ho-expand" onclick="stratToggleSheet()" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} details">${open?'▾':'▴'}</button>`:''}
       </div>
     </div>`;
@@ -2686,7 +2686,10 @@ function buildHoleOverlay(){
       <div class="sh-side ho-sheet${open?' open':''}">
         ${sheetHead}
         ${size.phone&&!open?(mkBar||`<div class="ho-sum oc-list" onclick="stratToggleSheet()">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>${stratFromHere(hole, n, true).html}`):''}
-        ${open?detail:''}
+        ${open?`<div class="ho-ptabs" role="tablist" aria-label="Panel">
+            <button type="button" role="tab" class="${window.stratCaddyOn?'':'on'}" aria-selected="${!window.stratCaddyOn}" onclick="window.stratCaddyOn&&stratToggleCaddy()">Shot details</button>
+            <button type="button" role="tab" class="${window.stratCaddyOn?'on':''}" aria-selected="${!!window.stratCaddyOn}" onclick="window.stratCaddyOn||stratToggleCaddy()">Caddy</button></div>
+          ${(window.stratCaddyOn&&typeof stratCaddyPanel==='function')?stratCaddyPanel(hole, course, n):detail}`:''}
       </div>
     </div>`;
   stratDragInit(wrap);
