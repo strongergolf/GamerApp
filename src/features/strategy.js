@@ -861,11 +861,15 @@ function stratValueFn(hole, hcp){
   const ypu=cfYardsPerUnit(hole), mid=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||cfPin(hole);
   if(ypu==null||!mid) return null;
   const hk=(hcp&&typeof hcp==='object')?'P':String(hcp);
-  const key=(window.stratCacheEpoch||0)+'|'+hk;
+  const pk=cfPin(hole)||{};
+  const key=(window.stratCacheEpoch||0)+'|'+hk+'|'+Math.round(pk.x||0)+','+Math.round(pk.y||0);   /* the pin decides the nodes too */
   let H=STRAT_V.get(hole); if(!H||H.key!==key){ H={key, nodes:new Map()}; STRAT_V.set(hole,H); }
   const clubs=aimClubs().filter(c=>!stratIsDriver(c)); if(!clubs.length) return null;
   const longest=clubs[0].total, step=STRAT_V_STEP_YD/ypu;
-  const lp=(typeof pmLivePin==='function')?pmLivePin(hole):null;
+  /* the hole's pin — confirmed in a round, else the pin sheet's — when it is off the middle: the
+     look-ahead's approach then plays whichever is better, the flag or the middle, the same rule
+     the next-shot model (stratApproachPlan) uses from shot 2 */
+  const lp=cfPin(hole);
   const livePin=(lp && Math.hypot(lp.x-mid.x, lp.y-mid.y)*ypu>=2)?{x:lp.x, y:lp.y}:null;
   const node=(i,j)=>{
     const k=i+','+j; let n=H.nodes.get(k); if(n) return n;

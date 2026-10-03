@@ -27,7 +27,7 @@ function pmPlanStamp(c){
   const k=pmCourseKey(c), sh=(typeof cfActiveSheet==='function')?cfActiveSheet(k):null;
   const bag=(typeof aimClubs==='function'?aimClubs():[]).map(x=>`${x.id}:${Math.round(x.carry)}/${Math.round(x.total)}`).join(',');
   return [k, (c.holes||[]).length, typeof stratPosture==='function'?stratPosture():'',
-          typeof stratSkillKey==='function'?stratSkillKey():'', sh?sh.id+JSON.stringify(sh.pins||{}):'-',
+          typeof stratSkillKey==='function'?stratSkillKey():'', sh?sh.id+JSON.stringify(sh.pins||{})+'|next-shot':'-',   /* a pin sheet plan changed with the next-shot model; a middle-pin plan did not */
           JSON.stringify(STATE.strategy||{}), bag, pmAimsStamp(c), 'engine'+(window.STRAT_ENGINE||1),
           (typeof dispCalFactor==='function'?`disp${dispCalFactor('lat').toFixed(3)}/${dispCalFactor('dep').toFixed(3)}`:''), JSON.stringify(STATE.aimBias||{}),
           (c.holes||[]).map(h=>h.tee?`${Math.round(h.tee.x)},${Math.round(h.tee.y)}`:'').join(';')].join('|');
@@ -89,7 +89,14 @@ function pmPlanChain(h, mode){
   for(let k=1;k<=PM_PLAN_MAX_SHOTS;k++){
     let aim=null;
     const mineOpt = mode==='mine' && dragged.length && k>dragged.length;
-    if(mode==='opt' || mineOpt){
+    if((mode==='opt' || mineOpt) && k>=2 && typeof stratApproachPlan==='function'){
+      /* from shot 2, the next-shot model at the hole's pin (pin sheet, else the middle): every
+         target around the pin, the flag, the middle and the lay-ups — the same answer the Play map
+         and the Plan page give, rather than the middle-of-the-green rule */
+      const plan=stratApproachPlan(h, from, {hcp:PLAYER, nThis:k});
+      if(!plan||plan.blocked||!plan.best) break;
+      aim={x:Math.round(plan.best.aim.x), y:Math.round(plan.best.aim.y)};
+    } else if(mode==='opt' || mineOpt){
       const res=optimiseShot(h, from, {posture:'balanced', hcp:PLAYER});   /* optimal = lowest expected score */
       if(!res||res.blocked||!res.best) break;
       aim={x:Math.round(res.best.aim.x), y:Math.round(res.best.aim.y)};
