@@ -263,7 +263,15 @@ function aimScore(hole, from, aim, hcp, posture, opt){
   dps.sort((a,b)=>a.d-b.d);
   const dw=dps.reduce((a,b)=>a+b.w,0), qAt=f=>{ let acc=0; for(const x of dps){ acc+=x.w; if(acc>=f*dw) return x.d; } return dps.length?dps[dps.length-1].d:null; };
   const leaveQ = dps.length ? {p10:qAt(0.10), p25:qAt(0.25), p50:qAt(0.5), p75:qAt(0.75), p90:qAt(0.90)} : null;
-  return { aim, mean, best25, worst25, variance, sd:Math.sqrt(variance),
+  /* ON TARGET: what is left if the ball finishes exactly where it was aimed, valued the same way
+     as the pattern. The gap to the mean is what the pattern costs. Not for an aim on the green:
+     a ball finishing on the target there is a holed shot, which is no plan. */
+  let aimE=null; const aimLie=cfShotLie(hole,aim);
+  if(aimLie!=='green' && !cfIsPenalty(aimLie)){
+    aimE=(opt&&opt.valueFn)?opt.valueFn(aim, aimLie):null;
+    if(aimE==null) aimE=cfExpectedStrokes(hole,aim,hcp,aimLie);
+  }
+  return { aim, mean, best25, worst25, variance, sd:Math.sqrt(variance), aimE, aimLie,
            penaltyRate:pen/wsum, lieMix, avoid, avgToPin, leaveQ,
            recoveryRate:lieMix.trees||0, greenRate:lieMix.green||0,
            score:aimObjective(mean,best25,worst25,posture)+AIM_AVOID_EPS*avoid };
@@ -695,7 +703,7 @@ function optimiseShot(hole, from, opts){
   }
   if(!results.length) return {blocked:'range', lie, toPin};
   /* the shot into the green is played for real too, so it is put on the table's level the same way */
-  if(reach){ const C=stratCal(hole, from, lie, hcp); results.forEach(r=>{ r.mean+=C; r.best25+=C; r.worst25+=C; r.cal=C; }); }
+  if(reach){ const C=stratCal(hole, from, lie, hcp); results.forEach(r=>{ r.mean+=C; r.best25+=C; r.worst25+=C; if(r.aimE!=null) r.aimE+=C; r.cal=C; }); }
   /* A strategy changes the OBJECTIVE, not the sampling — so score every candidate once and
      re-rank the same list per posture. Comparing four strategies costs four passes over an
      array, not four solves, which is what makes live side-by-side comparison affordable. */
@@ -939,6 +947,8 @@ function stratOutcomeHTML(label, line, r, n, extra){
   const yd=v=>(typeof ydNum==='function')?ydNum(v):Math.round(v), yu=(typeof ydUnit==='function')?ydUnit():'yd';
   const left = r.sgActual ? r.expAfter : r.mean;
   const hole = left!=null ? (n||1) + left : null;
+  /* the same hole if this one finishes exactly where it is aimed (not for a shot into the green) */
+  const onT = (!r.sgActual && r.aimE!=null && hole!=null) ? (n||1) + r.aimE : null;
   const mix=r.lieMix||{};
   const bar=OC_MIX.filter(([k])=>mix[k]>0.004).map(([k,c])=>`<span style="flex:${mix[k].toFixed(3)};background:${c}" title="${k} ${Math.round(mix[k]*100)}%"></span>`).join('');
   const top2=OC_MIX.filter(([k])=>mix[k]>0.004).sort((a,b)=>mix[b[0]]-mix[a[0]]).slice(0,2).map(([k,,l])=>`${l} ${Math.round(mix[k]*100)}%`).join(' · ');
@@ -953,7 +963,7 @@ function stratOutcomeHTML(label, line, r, n, extra){
         <b class="oc-yd">${yd(r.geoYd)}</b><span class="oc-u">${yu}</span>${over}
         <span class="oc-exp">${hole!=null?`<b>${hole.toFixed(2)}</b><i>hole</i>`:''}</span></div>
       <div class="oc-bar">${bar}</div>
-      <div class="oc-sub">${top2}${leaves?` <span class="oc-dot">·</span> ${leaves}`:''}</div>
+      <div class="oc-sub"><span class="oc-sub-l">${top2}${leaves?` <span class="oc-dot">·</span> ${leaves}`:''}</span>${onT!=null?`<span class="oc-ont" title="The hole if this shot finishes exactly where it is aimed">on target <b>${onT.toFixed(2)}</b></span>`:''}</div>
     </div>`;
 }
 /* The phone's bottom sheet: collapsed to the answer, expanded for the working. */
@@ -1512,7 +1522,7 @@ function stratScoreShot(hole, from, aim, end){
   const sig=Object.assign({sigmaYd:geo+cost, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(geo+cost));
   const r=aimScore(hole,from,aim,stratSkill(),stratPosture(),Object.assign({valueFn}, sig));
   if(!r) return null;
-  if(!valueFn){ const C=stratCal(hole, from, lie, stratSkill()); r.mean+=C; r.best25+=C; r.worst25+=C; r.cal=C; }
+  if(!valueFn){ const C=stratCal(hole, from, lie, stratSkill()); r.mean+=C; r.best25+=C; r.worst25+=C; if(r.aimE!=null) r.aimE+=C; r.cal=C; }
   const longestT=(stratClubsFrom(hole, from)[0]||{}).total||0;
   r.overMax = longestT>0 && geo+cost>longestT+3;     /* past what your longest club totals (3 yd of slack for an aim off the line) */
   r.maxYd = longestT;

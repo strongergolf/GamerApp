@@ -2667,3 +2667,9 @@ body.theme-dark .ln-S .oc-k{color:#f4d47a}
 .pm-exit-del b{color:#c0392b}
 body.theme-dark .pm-exit-del b{color:#e88494}
 .pm-exit-c{min-height:44px;border:0;background:transparent;font-family:Arial,sans-serif;font-size:.85rem;font-weight:800;color:var(--ink2);cursor:pointer}
+
+/* expected-results row: "on target" — the hole if the shot finishes where it is aimed, under the hole number */
+.oc-sub{display:flex;align-items:baseline;gap:8px}
+.oc-sub-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-ont{flex:none;margin-left:auto;font-size:.66rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.oc-ont b{font-size:.74rem;font-weight:700;color:var(--ink2)}
