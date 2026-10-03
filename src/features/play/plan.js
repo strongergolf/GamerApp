@@ -257,6 +257,7 @@ function pmSetupPlanHTML(c){
       <label class="pm-plan-use"><input type="checkbox" id="pm-plan-use" checked> Take this plan onto the course</label>
       <div class="pm-plan-row">
         <button type="button" class="btn pm-plan-btn" onclick="pmPlanOpen()">View &amp; edit</button>
+        <button type="button" class="btn pm-plan-btn" onclick="cbPrintCaddyBook()">⎙ Caddy book</button>
         <button type="button" class="btn pm-plan-btn" onclick="pmPlanBuild()">Rebuild</button>
       </div>
     </div>`;
@@ -298,6 +299,7 @@ function pmPlanHTML(){
         <p class="pm-note">The plan is saved as it stands — your picks and notes included. It goes onto the round when you press <b>Start</b> with “Take this plan onto the course” ticked, and is frozen there.</p>
       </div>
       <div class="pm-plan-row pm-pv-foot">
+        <button type="button" class="btn pm-plan-btn" onclick="cbPrintCaddyBook()">⎙ Caddy book</button>
         <button type="button" class="btn pm-plan-btn" onclick="printScoringProfile(true)">⎙ Print</button>
         <button type="button" class="btn pm-plan-btn" onclick="pmPlanBuild()">Rebuild</button>
         <button type="button" class="btn pm-plan-btn pm-plan-del" onclick="pmPlanDelete()">Delete plan</button>

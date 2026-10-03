@@ -47,6 +47,7 @@ import './features/strategy.js';
 import './features/planshot.js';
 import './features/effyards.js';
 import './features/print.js';
+import './features/caddybook.js';
 import './features/bag-specs.js';
 import './features/ballflight-check.js';
 import './features/play/core.js';
