@@ -1952,11 +1952,23 @@ function stratOChain(hole){
      "cIdx|hIdx|posture|skill", which is only correct while the hole being solved is the hole
      on screen — the moment anything iterates the course (the round walkthrough does) it
      hands back the selected hole's plan for every hole in turn. */
-  const key='balanced|'+stratSkillKey()+'|'+(window.stratCacheEpoch||0);
+  const pin=cfPin(hole)||{};
+  const key='balanced|'+stratSkillKey()+'|'+(window.stratCacheEpoch||0)+'|'+Math.round(pin.x||0)+','+Math.round(pin.y||0);
   const hit=STRAT_CHAINS.get(hole);
   if(hit && hit.key===key) return hit.chain;
   const chain=[]; let from={x:hole.tee.x, y:hole.tee.y};
   for(let n=1;n<=SHOT_MAX;n++){
+    /* FROM SHOT 2, the next-shot model (stratApproachPlan): every target around the pin, the flag,
+       the middle and the lay-ups, at this hole's pin — the same answer "From here" gives from your
+       ball, here from the optimal line's own. The tee shot stays as optimiseShot plans it. */
+    if(n>=2 && typeof stratApproachPlan==='function'){
+      let plan=null; try{ plan=stratApproachPlan(hole, from, {hcp:stratSkill(), nThis:n}); }catch(e){ console.error(e); }
+      if(!plan) break;
+      if(plan.blocked){ chain.push({n, from, blocked:plan.blocked, toPin:plan.toPin, lie:plan.lie}); break; }
+      const aim={x:Math.round(plan.best.aim.x), y:Math.round(plan.best.aim.y)};
+      chain.push({n, from, res:{best:plan.best}, aim, plan});
+      from=aim; continue;
+    }
     const res=optimiseShot(hole, from, {posture:'balanced', hcp:stratSkill()});
     if(!res){ break; }
     if(res.blocked){ chain.push({n, from, blocked:res.blocked, toPin:res.toPin, lie:res.lie}); break; }
