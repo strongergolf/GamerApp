@@ -2826,3 +2826,36 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 
 /* the mark-up bar beside the map (side panel / phone sheet), no longer floating over it */
 .sh-side .ho-banner.mk-bar{position:static;margin:8px 0;top:auto;left:auto;right:auto}
+
+/* Play: the caddy view — the hole's book page, live */
+.pc{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
+.pc-hh{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--green);padding-bottom:4px}
+.pc-num{font-size:2rem;font-weight:800;line-height:1}
+.pc-hm{font-size:.82rem;color:var(--muted)}.pc-hm b{color:var(--ink)}
+.pc-shot{margin-left:auto;font-size:.78rem;color:var(--muted)}.pc-shot b{color:var(--ink);font-size:1rem}
+.pc-ball{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;font-size:.76rem;color:var(--ink2)}
+.pc-ball i{font-style:normal;color:var(--muted)}
+.pc-ball.tapped{padding:6px 8px;border-radius:10px;background:rgba(244,212,122,.18)}
+.pc-ball button{padding:4px 10px;border-radius:999px;border:1px solid var(--border2);background:var(--surface);color:var(--ink);font-weight:700;font-size:.74rem;cursor:pointer}
+.pc-body{display:flex;gap:10px;align-items:flex-start}
+.pc-map{flex:none;border-radius:10px;overflow:hidden;background:#2f6b3a;cursor:crosshair}
+.pc-map svg{display:block;width:100%;height:100%}
+.pc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.pc-fmb{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.pc-fmb b{font-size:1.15rem;color:var(--ink);font-weight:800}
+.pc-pin{font-size:.7rem;color:var(--muted)}
+.pc-pin button{margin-left:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--border2);background:transparent;color:var(--ink);font-size:.7rem;font-weight:700;cursor:pointer}
+.pc-sec-h{font-size:.62rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--green);border-bottom:1px solid var(--border);margin-bottom:3px;padding-bottom:1px}
+.pc-club{font-size:1.9rem;font-weight:800;line-height:1.05;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pc-club small{font-size:.9rem}
+.pc-club span{font-size:1.3rem;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pc-club span i{font-style:normal;font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-left:3px}
+.pc-target{font-size:.9rem;font-weight:700;margin:2px 0}
+.pc-s{font-size:.74rem;color:var(--muted)}.pc-s b{color:var(--ink)}.pc-s i{font-style:normal}
+.pc-l{font-size:.8rem;line-height:1.35}.pc-l i{font-style:normal;color:var(--muted)}
+.pc-note{font-style:italic}
+.pc .pm-odds{padding:2px 0 4px}
+.pc-alts{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border)}
+.pc-alt{font-size:.74rem}.pc-alt i{font-style:normal;color:var(--muted);margin-left:4px}
+/* Play: four tabs — Map, Caddy, Card, Bag (the Sim keeps its own two) */
+#play-mode .pm-tabs{grid-template-columns:repeat(4,1fr)}

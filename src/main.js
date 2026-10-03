@@ -57,6 +57,7 @@ import './features/play/patterns.js';
 import './features/play/review.js';
 import './features/play/autohole.js';
 import './features/play/map.js';
+import './features/play/caddy.js';
 import './features/sim.js';
 import './features/whs.js';
 import './features/rounds.js';

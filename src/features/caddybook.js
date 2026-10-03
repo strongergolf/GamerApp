@@ -61,7 +61,9 @@ function cbHoleData(course, h, row){
 function cbMisses(h, d){
   const r=d.r1; if(!r||!r.samples) return [];
   const s1=d.line[0], par=d.par, ypu=cfYardsPerUnit(h)||1, pin=cfPin(h);
-  const into = par<=3 || d.line.length===1;
+  /* into the green: a par 3's tee shot, a one-shot line — or, live (the caddy view), whatever the
+     caller says the shot is */
+  const into = d.into!=null ? !!d.into : (par<=3 || d.line.length===1);
   const L=Math.hypot(s1.aim.x-s1.from.x, s1.aim.y-s1.from.y)||1, vx=(s1.aim.x-s1.from.x)/L, vy=(s1.aim.y-s1.from.y)/L;
   const groups={};
   let W=0; r.samples.forEach(s=>{ W+=s.w; });
@@ -85,13 +87,13 @@ function cbMisses(h, d){
       else {
         const dp=cfDistToPinYd(h, pt);
         if(dp!=null && dp>=20){
-          const P=stratApproachPlan(h, pt, {hcp:PLAYER, nThis:2});
+          const P=stratApproachPlan(h, pt, {hcp:PLAYER, nThis:(d.nThis||1)+1});
           if(P && P.best){ m.club=P.best.shot?P.best.shot.label:''; m.yd=P.best.playsYd||P.best.geoYd; m.target=P.best.vsPin;
             m.layup=P.best.tag==='layup'||P.best.tag==='recovery'; m.odds=P.options[0].odds; }
         } else {
           /* around the green: the up-and-down, priced like any spot (stratOdds on one point) */
           const E=cfExpectedStrokes(h, pt, PLAYER, lie);
-          const o=stratOdds(h, {samples:[{lie, w:1, e:E, dp:dp||0, pt}], cal:0, lieMix:{}}, 1, par);
+          const o=stratOdds(h, {samples:[{lie, w:1, e:E, dp:dp||0, pt}], cal:0, lieMix:{}}, d.nThis||1, par);
           m.chip=true; m.dp=dp; m.odds=o;
         }
       }

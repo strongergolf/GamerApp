@@ -368,7 +368,7 @@ function buildPlay(){
     ${pmAskHTML()}
     <div class="pm-body" id="pm-body"></div>
     <nav class="pm-tabs" aria-label="Play">
-      ${[['map','Map','◎'],['card','Card','☰'],['bag','Bag','≡']].map(([k,l,i])=>
+      ${[['map','Map','◎'],['caddy','Caddy','▤'],['card','Card','☰'],['bag','Bag','≡']].map(([k,l,i])=>
         `<button type="button" class="pm-tab${window.pmView===k?' on':''}" onclick="pmSetView('${k}')" aria-pressed="${window.pmView===k}"><span aria-hidden="true">${i}</span>${l}</button>`).join('')}
     </nav>
     ${window.pmExitOpen&&!T?pmExitHTML(r,t):''}`;
@@ -379,7 +379,8 @@ function pmRenderBody(){
   const h=pmHole(), r=pmRound(); if(!h||!r) return;
   if(window.pmView==='dist'||window.pmView==='hole') window.pmView='map';   /* the two merged */
   body.classList.toggle('pm-body-map', window.pmView==='map');
-  body.innerHTML = window.pmView==='card' ? pmCardHTML() : window.pmView==='bag' ? pmBagHTML() : pmMapHTML(h, r);
+  body.innerHTML = window.pmView==='card' ? pmCardHTML() : window.pmView==='bag' ? pmBagHTML()
+                 : (window.pmView==='caddy' && typeof pmCaddyHTML==='function') ? pmCaddyHTML(h, r) : pmMapHTML(h, r);
   /* MEASURED FIT. The map's height is estimated before anything is drawn; if the collapsed sheet
      still lands under the tab bar (a taller prompt, larger system fonts), the map gives up
      exactly the overflow. The map box behind it is the same green as the turf, so the few
