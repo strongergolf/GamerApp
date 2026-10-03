@@ -2800,3 +2800,22 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .pm-from-l1 em{margin-left:auto;font-style:normal;font-weight:800;font-size:.95rem;color:var(--ink)}
 .pm-from-l2{padding:1px 12px 3px;font-size:.72rem;color:var(--muted)}
 .pm-from .pm-note{padding:0 12px}
+
+/* From here on the Plan page */
+.pm-from-use{margin-left:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--border2);background:var(--bg2);color:var(--ink);
+  font-family:Arial,sans-serif;font-size:.72rem;font-weight:800;cursor:pointer;align-self:center}
+.pm-from-use:hover{border-color:var(--green)}
+.pm-from-wait{padding:10px 12px;font-family:Arial,sans-serif;font-size:.84rem;font-weight:800;color:var(--ink)}
+.pm-from-wait span{font-weight:600;color:var(--muted);margin-left:6px}
+.ho-detail .pm-from{margin:8px 0}
+
+/* Plan page, collapsed phone sheet: the next shot in one line */
+.ho-from-line{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:6px;padding:8px 12px;border:1px solid var(--border);border-radius:12px;
+  background:var(--surface);color:var(--ink);font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:.78rem;text-align:left;cursor:pointer;
+  white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.ho-from-line.wait{cursor:default}
+.ho-from-k{flex:none;font-size:.6rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
+.ho-from-line b{flex:none}
+.ho-from-v{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ho-from-o{margin-left:auto;flex:none;color:var(--ink2);font-weight:600}
+.ho-from-c{flex:none;color:var(--muted)}

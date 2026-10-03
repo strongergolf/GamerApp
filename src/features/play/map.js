@@ -324,17 +324,7 @@ function pmSheetHTML(h, r, c){
       <div class="pm-stepper"><button type="button" onclick="pmAdj('${key}',-1)" aria-label="${label} minus one">\u2212</button>
       <span class="pm-step-v">${val==null?'\u2014':val}</span>
       <button type="button" onclick="pmAdj('${key}',1)" aria-label="${label} plus one">+</button></div></div>`;
-  const fromHere = (P0 && P0.options.length) ? `<div class="pm-from">
-      <div class="pm-from-h">From here <span>${P0.pinSrc==='confirmed'?'to today\u2019s hole location':P0.pinSrc==='sheet'?'to the pin sheet\u2019s hole':'hole assumed in the middle \u2014 \u2691 Pin to confirm it'}</span></div>
-      ${P0.options.map(o=>{ const q=o.r.leaveQ, g=(o.r.lieMix||{}).green||0;
-        const lv=q?(g>0.15||q.p75<30?`leaves ${Math.round(q.p25*3)}\u2013${Math.round(q.p75*3)} ${ftUnit()}`:`leaves ${ydNum(q.p25)}\u2013${ydNum(q.p75)}`):'';
-        const club=o.r.shot?`${escapeHtml(o.r.shot.label||'')}${o.r.shot.detail&&o.r.shot.detail!=='full swing'?' '+escapeHtml(o.r.shot.detail.split(' ')[0]):''}`:'';
-        return `<div class="pm-from-o${o.key==='best'?' best':''}">
-          <div class="pm-from-l1"><b>${o.label}</b><span>${club} \u00b7 ${ydNum(o.r.playsYd||o.r.geoYd)}${o.r.lieCost?` <i>plays</i>`:''}</span><em>${shotN+o.r.mean>0?(shotN+o.r.mean).toFixed(2):''}<i>hole</i></em></div>
-          <div class="pm-from-l2">${escapeHtml(o.r.vsPin||'')}${g?` \u00b7 green ${Math.round(g*100)}%`:''}${lv?` \u00b7 ${lv}`:''}</div>
-          ${pmOddsHTML(o.odds,'')}</div>`; }).join('')}
-      <p class="pm-note">Every option played over your pattern for that distance and lie, at ${P0.pinSrc==='confirmed'?'the hole you confirmed':'the hole as assumed'}; the odds add up what each spot it can finish usually takes from there. Putting and holing out from off the green are modelled, not measured.</p>
-    </div>` : '';
+  const fromHere = P0 ? stratFromHereHTML(P0, shotN, null) : '';
   return `<div class="pm-sheet open">
       ${plans}${pstrip}${shotBar}${scoreLine}
       ${fromHere}

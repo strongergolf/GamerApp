@@ -675,6 +675,79 @@ function stratApproachPlan(hole, from, opts){
   return { best, options, reach, lie, toPin, pin, pinSrc, nThis, par, n:res.length };
 }
 
+
+/* ---------- "FROM HERE": the options for the next shot, with their odds ----------
+   One block, used by the Play map and the Plan page. `useFn` (Plan page) adds a Use button that
+   makes an option your Selected shot. */
+function stratFromHereHTML(P0, shotN, useFn){
+  if(!P0 || !P0.options || !P0.options.length) return '';
+  const odds=(o)=> (typeof pmOddsHTML==='function') ? pmOddsHTML(o,'') : '';
+  const pinTxt = P0.pinSrc==='confirmed' ? 'to today\u2019s hole location'
+               : P0.pinSrc==='sheet' ? 'to the pin sheet\u2019s hole'
+               : 'hole assumed in the middle';
+  return `<div class="pm-from">
+      <div class="pm-from-h">From here <span>${pinTxt}</span></div>
+      ${P0.options.map((o,i)=>{ const q=o.r.leaveQ, g=(o.r.lieMix||{}).green||0;
+        const lv=q?(g>0.15||q.p75<30?`leaves ${Math.round(q.p25*3)}\u2013${Math.round(q.p75*3)} ${ftUnit()}`:`leaves ${ydNum(q.p25)}\u2013${ydNum(q.p75)}`):'';
+        const club=o.r.shot?`${escapeHtml(o.r.shot.label||'')}${o.r.shot.detail&&o.r.shot.detail!=='full swing'?' '+escapeHtml(o.r.shot.detail.split(' ')[0]):''}`:'';
+        return `<div class="pm-from-o${o.key==='best'?' best':''}">
+          <div class="pm-from-l1"><b>${o.label}</b><span>${club} \u00b7 ${ydNum(o.r.playsYd||o.r.geoYd)}${o.r.lieCost?' <i>plays</i>':''}</span><em>${(shotN+o.r.mean).toFixed(2)}<i>hole</i></em>
+            ${useFn?`<button type="button" class="pm-from-use" onclick="${useFn}(${i})" title="Make this your Selected shot">Use</button>`:''}</div>
+          <div class="pm-from-l2">${escapeHtml(o.r.vsPin||'')}${g?` \u00b7 green ${Math.round(g*100)}%`:''}${lv?` \u00b7 ${lv}`:''}</div>
+          ${odds(o.odds)}</div>`; }).join('')}
+      <p class="pm-note">Every option played over your pattern for that distance and lie, at ${P0.pinSrc==='confirmed'?'the hole you confirmed':P0.pinSrc==='sheet'?'the pin sheet\u2019s hole':'a hole in the middle of the green'}; the odds add up what each spot it can finish usually takes from there. Putting and holing out from off the green are modelled, not measured.</p>
+    </div>`;
+}
+/* ---------- THE PLAN PAGE: the next shot from where your Selected line's last shot finishes ----------
+   From shot 2 on, the ball is where S's previous shot finishes — its anchor (a recorded finish)
+   if you set one, else its aim — and the pin is the pin sheet's for this hole, else the middle.
+   Worked out after the page settles (a few hundred ms), never mid-drag, and cached by position
+   and pin, so dragging stays smooth. */
+const STRAT_FROM = new Map();
+window.stratFromTimer = window.stratFromTimer || null;
+function stratFromKey(hole, ball, n){
+  const p=cfPin(hole)||{};
+  return [hole.num, Math.round(ball.x), Math.round(ball.y), Math.round(p.x||0), Math.round(p.y||0), n, window.stratCacheEpoch||0, stratSkillKey()].join('|');
+}
+function stratFromHere(hole, n, compact){
+  if(n<2 || !hole || typeof stratApproachPlan!=='function') return {html:''};
+  const ball=stratBallFor(hole, 'S', n); if(!ball) return {html:''};
+  const key=stratFromKey(hole, ball, n);
+  if(STRAT_FROM.has(key)){ const P0=STRAT_FROM.get(key); window.stratFromLast={key, P0, n};
+    if(compact){
+      /* the collapsed phone sheet: one line, tap to open the options */
+      const o=P0&&!P0.blocked&&P0.options&&P0.options[0]; if(!o) return {html:''};
+      const pc=x=>`${Math.round(x*100)}%`, od=o.odds||{};
+      const bits=[od.birdie>0.005?`Birdie ${pc(od.birdie)}`:'', `Par ${pc(od.par||0)}`, `Bogey ${pc(od.bogey||0)}`].filter(Boolean).join(' · ');
+      return {html:`<button type="button" class="ho-from-line" onclick="stratToggleSheet()"><span class="ho-from-k">From here</span>
+        <b>${escapeHtml(o.r.shot?o.r.shot.label:'')} ${ydNum(o.r.playsYd||o.r.geoYd)}</b><span class="ho-from-v">${escapeHtml(o.r.vsPin||'')}</span>
+        <span class="ho-from-o">${bits}</span><span class="ho-from-c" aria-hidden="true">›</span></button>`};
+    }
+    return {html: P0 && !P0.blocked ? stratFromHereHTML(P0, n, 'stratUseFrom') : ''}; }
+  clearTimeout(window.stratFromTimer);
+  window.stratFromTimer=setTimeout(()=>{
+    let P0=null; try{ P0=stratApproachPlan(hole, ball, {hcp:stratSkill(), nThis:n}); }catch(e){ console.error(e); }
+    if(STRAT_FROM.size>60) STRAT_FROM.clear();
+    STRAT_FROM.set(key, P0);
+    const cur=stratCurrent(); if(cur && cur.hole===hole && window.stratShot.shotNum===n) buildHoleOverlay();
+  }, 220);
+  return {html: compact ? `<div class="ho-from-line wait"><span class="ho-from-k">From here</span><span class="ho-from-v">working it out\u2026</span></div>`
+               : `<div class="pm-from pm-from-wait">From here <span>working out the options for shot ${n}\u2026</span></div>`};
+}
+/* Use: that option becomes your Selected shot n (saved with the hole's line, so Plan my round
+   plays it) */
+function stratUseFrom(i){
+  const L=window.stratFromLast; if(!L||!L.P0||!L.P0.options[i]) return;
+  const o=L.P0.options[i], S=window.stratShot, n=L.n;
+  stratBindAims();
+  const arr=S.lines.S||(S.lines.S=[]);
+  arr[n-1]={x:Math.round(o.r.aim.x), y:Math.round(o.r.aim.y)}; arr.length=n;
+  S.active='S';
+  if(typeof stratAimsPrune==='function') stratAimsPrune();
+  saveState(); buildHoleOverlay();
+  toast(`Shot ${n}: ${o.label.toLowerCase()} \u2014 ${o.r.shot?o.r.shot.label:''} ${o.r.vsPin||''}`);
+}
+
 /* ---------- THE UNIFIED RECOMMENDATION — "what is the play from here?" ----------
    One optimiser for any ball, any lie, anywhere on the hole. A tee shot picking a line, an
    approach picking a spot, a lay-up and a punch-out are not four different problems — they
@@ -1129,6 +1202,8 @@ const STRAT_PHONE_MAX = 700;          /* wrap width below which the sheet goes u
 const STRAT_CHROME_PX = 79;           /* the two sticky nav bars */
 const STRAT_TITLE_PX = 86;            /* the title line; the layer chips float on the map now */
 const STRAT_SHEET_PX = 186;           /* the collapsed sheet: controls + two summary lines, measured */
+const STRAT_FROM_LINE_PX = 44;        /* + the "from here" line, from shot 2 */
+const STRAT_INTO_GREEN_YD = 20;       /* a shot aimed this close to the hole (or on the green) is a shot into the green */
 const STRAT_GAP_PX = 10;              /* map-to-sheet gap in the phone column */
 function stratMapSize(wrap){
   const W=Math.max(280, (wrap&&wrap.clientWidth)||375), vh=window.innerHeight||812;
@@ -1137,7 +1212,9 @@ function stratMapSize(wrap){
   if(phone){
     /* edge to edge: the page's 16px gutters go to the map (see .ho-phone .strat-hole-map) */
     w=W+32;
-    h=Math.max(300, Math.min(660, vh-STRAT_CHROME_PX-STRAT_TITLE_PX-STRAT_SHEET_PX-STRAT_GAP_PX-6));
+    /* from shot 2 the collapsed sheet carries one more line: the next shot's recommendation */
+    const fromLine=((window.stratShot||{}).shotNum||1)>=2 ? STRAT_FROM_LINE_PX : 0;
+    h=Math.max(300, Math.min(660, vh-STRAT_CHROME_PX-STRAT_TITLE_PX-STRAT_SHEET_PX-STRAT_GAP_PX-6-fromLine));
   } else {
     h=Math.max(380, Math.min(860, vh-STRAT_CHROME_PX-STRAT_TITLE_PX-24));
     /* narrower than square: the hole is tall, and the scale is set by the height either way —
@@ -1788,7 +1865,12 @@ function stratScoreShot(hole, from, aim, end, xopt){
   /* scored exactly as the optimal shot is — with the look-ahead whenever the green is out of
      range from here — or the two numbers would not be comparable */
   const onTeeS=hole.tee&&Math.abs(from.x-hole.tee.x)<CF_TEE_TOL&&Math.abs(from.y-hole.tee.y)<CF_TEE_TOL;
-  const valueFn = (stratReaches(hole, from) && (!onTeeS || (+hole.par||4)<=3)) ? null : stratValueFn(hole, stratSkill());
+  /* INTO THE GREEN only when it is aimed there: on the green or within STRAT_INTO_GREEN_YD of the
+     hole. A lay-up from inside range is a lay-up — priced with the look-ahead like any other,
+     not as an approach that missed (that read a lay-up to 36 yd 0.2 worse than it is). */
+  const aimLieS=cfLieAt(hole, aim), aimToPin=cfDistToPinYd(hole, aim);
+  const intoGreen = aimLieS==='green' || (aimToPin!=null && aimToPin<=STRAT_INTO_GREEN_YD);
+  const valueFn = (stratReaches(hole, from) && (!onTeeS || (+hole.par||4)<=3) && intoGreen) ? null : stratValueFn(hole, stratSkill());
   const sig=Object.assign({sigmaYd:geo+cost, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(geo+cost));
   const r=aimScore(hole,from,aim,stratSkill(),stratPosture(),Object.assign({valueFn, keep:!!(xopt&&xopt.keep)}, sig));
   if(!r) return null;
@@ -2555,8 +2637,10 @@ function buildHoleOverlay(){
         ${size.phone?`<button type="button" class="ho-expand" onclick="stratToggleSheet()" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} details">${open?'▾':'▴'}</button>`:''}
       </div>
     </div>`;
+  const fromHere=open ? stratFromHere(hole, n) : {html:''};
   const detail=`<div class="ho-detail">
       <div class="oc-list">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>
+      ${fromHere.html}
       ${table}
       ${verdict?`<div class="sh-below-notes">${verdict}</div>`:''}
       ${L.cover&&coverRow?coverRow:''}
@@ -2578,7 +2662,7 @@ function buildHoleOverlay(){
       <div class="strat-hole-map" style="width:${size.w}px">${renderHoleSVG(hole,{viewBox:vbNow, pxW:size.w, k:window.stratLabelK, overlay:`<g id="strat-overlay">${typeof mkMarksSVG==='function'?mkMarksSVG(hole, window.stratLabelK):''}${stratOverlay(hole,chains,n)}${typeof mkDraftSVG==='function'?mkDraftSVG():''}</g>`})}${typeof mkBarHTML==='function'?mkBarHTML(hole):''}${layers}${zoomCtl}${typeof imgAttrHTML==='function'?imgAttrHTML(hole):''}</div>
       <div class="sh-side ho-sheet${open?' open':''}">
         ${sheetHead}
-        ${size.phone&&!open?`<div class="ho-sum oc-list" onclick="stratToggleSheet()">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>`:''}
+        ${size.phone&&!open?`<div class="ho-sum oc-list" onclick="stratToggleSheet()">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>${stratFromHere(hole, n, true).html}`:''}
         ${open?detail:''}
       </div>
     </div>`;
@@ -2722,7 +2806,7 @@ function stratDragInit(wrap){
 Object.assign(window, { stratScrollToTitle, stratMapSize, stratStepHole, stratLayers, stratToggleLayer, stratToggleSheet, STRAT_LAYERS, STRAT_PHONE_MAX,
   stratBenchMean, stratSkillKey, stratHcpNum,
   AIM_Z, AIM_W, AIM_CI90, AIM_LAT_SWEEP, AIM_LAT_STEP, AIM_NODES, aimSetNodes,
-  STRAT_CHIPIN_A, STRAT_CHIPIN_YD, STRAT_LAYUP_MIN_YD, stratTwoPoint, stratPuttSplit, stratOdds, stratVsPin, stratApproachPlan,
+  STRAT_FROM_LINE_PX, STRAT_INTO_GREEN_YD, stratFromHereHTML, STRAT_FROM, stratFromKey, stratFromHere, stratUseFrom, STRAT_CHIPIN_A, STRAT_CHIPIN_YD, STRAT_LAYUP_MIN_YD, stratTwoPoint, stratPuttSplit, stratOdds, stratVsPin, stratApproachPlan,
   aimClubBias, stratMidAim, STRAT_CORRIDOR_OFF_YD, stratOffCorridor, aimSigmaLat, aimSigmaDist, aimSamples, aimObjective, aimTail, aimScore, aimClubs,
   optimiseAim, stratSetCourse, stratSetHole, buildHoleOverlay,
   APPROACH_LIE, approachSituation, approachLieCostYd, approachShotName, optimiseApproach,
