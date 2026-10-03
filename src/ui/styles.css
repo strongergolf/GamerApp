@@ -2819,3 +2819,10 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .ho-from-v{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ho-from-o{margin-left:auto;flex:none;color:var(--ink2);font-weight:600}
 .ho-from-c{flex:none;color:var(--muted)}
+
+/* round plan option: the odds of the line under its shots */
+.pm-ph-odds{grid-column:1/-1}
+.pm-ph-odds .pm-odds{padding:0 0 2px}
+
+/* the mark-up bar beside the map (side panel / phone sheet), no longer floating over it */
+.sh-side .ho-banner.mk-bar{position:static;margin:8px 0;top:auto;left:auto;right:auto}

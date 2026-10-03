@@ -178,6 +178,12 @@ function printCardHTML(sides){
     .bk-nomap{height:118mm;display:flex;align-items:center;justify-content:center;font-size:8px;color:#8aaac8;border:1px dashed #c0cedd}
     .bk-chain{font-size:7.5px;margin-top:4px;line-height:1.3}
     .bk-note{font-size:7.5px;color:#3a5a7a;line-height:1.3;margin-top:2px}
+    .pr-odds{min-width:92px}
+    .pr-odds-bar{display:flex;height:4px;border-radius:2px;overflow:hidden;background:#e6edf4;margin:1px 0 2px}
+    .pr-odds-bar span{display:block;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .pr-odds-t{display:flex;flex-wrap:wrap;gap:0 5px;font-size:7px;color:#3a5a7a;white-space:nowrap}
+    .pr-odds-t b{color:#0C2340}
+    .pr-odds.wide{margin-top:3px}
     @page{margin:12mm;size:landscape}@media print{.card{padding:0}}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>StrongerGolf — Reference Card</title><style>${css}</style></head><body>${sides.join('')}</body></html>`;
 }
@@ -288,26 +294,37 @@ function prProfileSide(){
     <div class="foot">${prMark}<span>Player&rsquo;s App &middot; ${new Date().toLocaleDateString()}</span></div>
   </section>`;
 }
+/* the odds of a planned line on paper: a thin bar and the four numbers, ink-friendly */
+const PR_ODDS=[['eagle','E','#b8860b'],['birdie','B','#2e9a50'],['par','P','#7f9bb8'],['bogey','Bo','#d9a441'],['dbl','D+','#c0392b']];
+function prOdds(o, wide){
+  if(!o) return '';
+  const K=PR_ODDS.filter(([k])=>o[k]>=0.005), pc=x=>x<0.01?'<1':Math.round(x*100);
+  return `<div class="pr-odds${wide?' wide':''}"><div class="pr-odds-bar">${K.map(([k,,c])=>`<span style="flex:${o[k].toFixed(3)};background:${c}"></span>`).join('')}</div>
+    <div class="pr-odds-t">${K.map(([k,l])=>`<span>${l} <b>${pc(o[k])}</b></span>`).join('')}</div></div>`;
+}
+function prPlanLine(r){ return r.method==='model'?((r.pick==='mine'&&r.mine&&r.mine.length)?r.mine:r.opt)||[]:[]; }
 function prPlanSide(course){
   if(!course || typeof pmPlans!=='function') return '';
   const pl=pmPlans()[course.id||course.name]; if(!pl) return '';
   const rows=Object.values(pl.holes).sort((a,b)=>a.num-b.num);
   const yd=v=>(typeof ydNum==='function')?ydNum(v):Math.round(v);
   const exp=r=>(typeof pmPlanExp==='function')?pmPlanExp(r):null;
-  let tot=0, par=0;
+  let tot=0, par=0, anyOdds=false;
   const body=rows.map(r=>{
-    const shots=r.method==='model'?((r.pick==='mine'&&r.mine&&r.mine.length)?r.mine:r.opt)||[]:[];
+    const shots=prPlanLine(r);
     const e=exp(r); if(e!=null){ tot+=e; par+=r.par; }
+    const od=(typeof pmPlanOdds==='function')?pmPlanOdds(shots):null; if(od) anyOdds=true;
     const chain=shots.map(s=>`<b>${(typeof pmPlanClubTxt==='function'?pmPlanClubTxt(s):s.club)}</b> ${yd(s.yd)}`).join(' &rarr; ');
     const aim=shots.map(s=>s.aimTxt).filter(Boolean).join('; ');
     return `<tr><td class="club"><span class="big">${r.num}</span></td><td>${r.par}</td><td>${r.yards?yd(r.yards):'&mdash;'}</td>
       <td style="text-align:left">${chain||'<i>no map</i>'}</td><td style="text-align:left;font-size:8px">${aim}</td>
-      <td><span class="big">${e!=null?e.toFixed(2):'&mdash;'}</span></td><td style="text-align:left;font-size:8px">${((pl.notes||{})[r.num]||'').replace(/</g,'&lt;')}</td></tr>`;
+      <td><span class="big">${e!=null?e.toFixed(2):'&mdash;'}</span></td><td>${od?prOdds(od):''}</td><td style="text-align:left;font-size:8px">${((pl.notes||{})[r.num]||'').replace(/</g,'&lt;')}</td></tr>`;
   }).join('');
   return `<section class="card" style="page-break-before:always">
     <div class="head">${PR_ARC}${prMark}<div class="sub">Round Plan &middot; ${(course.name||'').replace(/</g,'&lt;')}</div>
       <div class="cond-note">Expected <b>${tot.toFixed(1)}</b> (${tot-par>=0?'+':''}${(tot-par).toFixed(1)} vs par ${par}) &middot; made ${new Date(pl.madeAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})}${pl.sheet?` &middot; pins: ${String(pl.sheet).replace(/</g,'&lt;')}`:''}</div></div>
-    <table class="ref plan"><thead><tr><th>Hole</th><th>Par</th><th>${(typeof ydUnit==='function')?ydUnit():'yd'}</th><th>Plan</th><th>Aim</th><th>Exp.</th><th>Notes</th></tr></thead><tbody>${body}</tbody></table>
+    <table class="ref plan"><thead><tr><th>Hole</th><th>Par</th><th>${(typeof ydUnit==='function')?ydUnit():'yd'}</th><th>Plan</th><th>Aim</th><th>Exp.</th><th>Odds <span style="font-weight:400">into the green</span></th><th>Notes</th></tr></thead><tbody>${body}</tbody></table>
+    <div class="cond-note" style="margin-top:4px;font-size:8px;line-height:1.35;color:#3a5a7a">${anyOdds?'Odds: what the hole comes to if the shots before the one into the green go as planned &middot; E eagle, B birdie, P par, Bo bogey, D+ double or worse &middot; modelled from your pattern, putting and the expected-strokes data':'Rebuild the plan to add each hole&rsquo;s odds.'}</div>
     <div class="foot">${prMark}<span>Prepared before the round &middot; Player&rsquo;s App &middot; ${new Date().toLocaleDateString()}</span></div>
   </section>`;
 }
@@ -375,8 +392,10 @@ function prHoleSVG(c, h, pl){
   return `<svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 function prBookSides(course){
-  if(!course || !prBookMarks(course)) return [];
+  if(!course) return [];
   const pl=(typeof pmPlans==='function')?pmPlans()[course.id||course.name]:null;
+  /* the book is the caddy's copy of the plan: printed whenever there is a plan, or notes */
+  if(!pl && !prBookMarks(course)) return [];
   const holes=(course.holes||[]).slice().sort((a,b)=>(a.num||0)-(b.num||0));
   const yd=v=>(typeof ydNum==='function')?ydNum(v):Math.round(v), yu=(typeof ydUnit==='function')?ydUnit():'yd';
   const tile=h=>{
@@ -391,13 +410,14 @@ function prBookSides(course){
         <div class="bk-h"><b>${h.num}</b><span>par ${h.par||4}${len?` &middot; ${yd(len)} ${yu}`:''}</span>${e!=null?`<em>${e.toFixed(2)}</em>`:''}</div>
         <div class="bk-map">${prHoleSVG(course,h,pl)}</div>
         <div class="bk-chain">${chain||'&nbsp;'}</div>
+        ${(()=>{ const od=row&&typeof pmPlanOdds==='function'?pmPlanOdds(prPlanLine(row)):null; return od?prOdds(od,true):''; })()}
         <div class="bk-note">${note.replace(/</g,'&lt;')}${n&&!note?'':''}</div>
       </div>`;
   };
   const pages=[]; for(let i=0;i<holes.length;i+=PR_BOOK_PER_PAGE) pages.push(holes.slice(i,i+PR_BOOK_PER_PAGE));
   return pages.map((P,pi)=>`<section class="card book" style="page-break-before:always">
       <div class="head">${PR_ARC}${prMark}<div class="sub">Yardage Book &middot; ${(course.name||'').replace(/</g,'&lt;')} &middot; ${pi+1} of ${pages.length}</div>
-        <div class="cond-note">Your notes from the Plan page &middot; dashed: your planned line &middot; prepared before the round</div></div>
+        <div class="cond-note">Dashed: your planned line &middot; your notes from the Plan page &middot; odds if the plan goes to the shot into the green &middot; prepared before the round</div></div>
       <div class="bk-row">${P.map(tile).join('')}${Array.from({length:PR_BOOK_PER_PAGE-P.length},()=>'<div class="bk-tile bk-empty"></div>').join('')}</div>
       <div class="foot">${prMark}<span>Player&rsquo;s App &middot; ${new Date().toLocaleDateString()}</span></div>
     </section>`);
@@ -413,4 +433,4 @@ function printScoringProfile(fromPlan){
   w.focus();
   setTimeout(()=>{ try{ w.print(); }catch(e){} }, 350);
 }
-Object.assign(window, { printScoringProfile, prProfileSide, prPlanSide, prE, PR_BOOK_PER_PAGE, PR_BOOK_W, PR_BOOK_H, PR_INK, prBookMarks, prBookLine, prHoleSVG, prBookSides });
+Object.assign(window, { PR_ODDS, prOdds, prPlanLine, printScoringProfile, prProfileSide, prPlanSide, prE, PR_BOOK_PER_PAGE, PR_BOOK_W, PR_BOOK_H, PR_INK, prBookMarks, prBookLine, prHoleSVG, prBookSides });

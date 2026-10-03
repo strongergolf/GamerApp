@@ -1168,6 +1168,7 @@ function stratHoleBox(hole){
   if(w/h>want){ const nh=w/want; y0-=(nh-h)/2; h=nh; } else { const nw=h*want; x0-=(nw-w)/2; w=nw; }
   return {x:x0, y:y0, w, h};
 }
+const STRAT_PAN_SLACK = 0.45;
 function stratViewBox(){
   const v=window.stratView, B=stratHoleBox(window.stratBoxHole);
   const w=B.w/v.z, h=B.h/v.z;
@@ -1176,7 +1177,9 @@ function stratViewBox(){
      is being moved: the real tee can sit outside the mapped hole's frame, and the view has to
      be able to go and find it. */
   if(!window.stratShot.teeMode){
-    const mx=Math.max(0,(B.w-w)/2), my=Math.max(0,(B.h-h)/2);
+    /* ...plus STRAT_PAN_SLACK of a screen either way, so any edge of the hole — a green at the
+       top, a tee at the bottom — can be pulled into the middle to work on, even unzoomed */
+    const mx=Math.max(0,(B.w-w)/2)+w*STRAT_PAN_SLACK, my=Math.max(0,(B.h-h)/2)+h*STRAT_PAN_SLACK;
     const cx0=B.x+B.w/2, cy0=B.y+B.h/2;
     v.cx=Math.max(cx0-mx, Math.min(cx0+mx, v.cx));
     v.cy=Math.max(cy0-my, Math.min(cy0+my, v.cy));
@@ -2654,8 +2657,12 @@ function buildHoleOverlay(){
       </div>
     </div>`;
   const fromHere=open ? stratFromHere(hole, n) : {html:''};
+  /* THE MARK-UP BAR beside the map, not on it (Mark: it covered the part of the hole being
+     edited): under Optimal / Selected, or in place of them on a collapsed phone sheet */
+  const mkBar=(typeof mkBarHTML==='function')?mkBarHTML(hole):'';
   const detail=`<div class="ho-detail">
       <div class="oc-list">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>
+      ${mkBar}
       ${fromHere.html}
       ${table}
       ${verdict?`<div class="sh-below-notes">${verdict}</div>`:''}
@@ -2675,10 +2682,10 @@ function buildHoleOverlay(){
   wrap.innerHTML=title+`
     ${L.pin?`<div class="ho-pin">${pinRow}</div>`:''}
     <div class="strat-hole-grid">
-      <div class="strat-hole-map" style="width:${size.w}px">${renderHoleSVG(hole,{viewBox:vbNow, pxW:size.w, k:window.stratLabelK, overlay:`<g id="strat-overlay">${typeof mkMarksSVG==='function'?mkMarksSVG(hole, window.stratLabelK):''}${stratOverlay(hole,chains,n)}${typeof mkDraftSVG==='function'?mkDraftSVG():''}</g>`})}${typeof mkBarHTML==='function'?mkBarHTML(hole):''}${layers}${zoomCtl}${typeof imgAttrHTML==='function'?imgAttrHTML(hole):''}</div>
+      <div class="strat-hole-map" style="width:${size.w}px">${renderHoleSVG(hole,{viewBox:vbNow, pxW:size.w, k:window.stratLabelK, overlay:`<g id="strat-overlay">${typeof mkMarksSVG==='function'?mkMarksSVG(hole, window.stratLabelK):''}${stratOverlay(hole,chains,n)}${typeof mkDraftSVG==='function'?mkDraftSVG():''}</g>`})}${layers}${zoomCtl}${typeof imgAttrHTML==='function'?imgAttrHTML(hole):''}</div>
       <div class="sh-side ho-sheet${open?' open':''}">
         ${sheetHead}
-        ${size.phone&&!open?`<div class="ho-sum oc-list" onclick="stratToggleSheet()">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>${stratFromHere(hole, n, true).html}`:''}
+        ${size.phone&&!open?(mkBar||`<div class="ho-sum oc-list" onclick="stratToggleSheet()">${stratOutcomeHTML('Optimal','O',shots.O,n)}${stratOutcomeHTML('Selected','S',shots.S,n)}</div>${stratFromHere(hole, n, true).html}`):''}
         ${open?detail:''}
       </div>
     </div>`;

@@ -116,8 +116,18 @@ function pmPlanChain(h, mode){
     if(onGreen || left==null || left<20) break;
     from=aim;
   }
+  /* THE ODDS of the shot into the green: what the hole comes to if the shots before it go as
+     planned — birdie, par, bogey, double+ (stratOdds), kept on that shot for the plan screen and
+     the printed plan */
+  const L=shots[shots.length-1];
+  if(L && typeof stratOdds==='function'){
+    try{ const r2=stratScoreShot(h, L.from, L.aim, null, {keep:true}); const o=r2&&!r2.blocked&&stratOdds(h, r2, shots.length, +h.par||4);
+      if(o){ const f=x=>Math.round(x*1000)/1000; L.odds={eagle:f(o.eagle), birdie:f(o.birdie), par:f(o.par), bogey:f(o.bogey), dbl:f(o.dbl), gir:f(o.gir)}; } }catch(_){}
+  }
   return shots;
 }
+/* the odds of a line: those of its shot into the green */
+function pmPlanOdds(shots){ const L=shots&&shots[shots.length-1]; return (L&&L.odds)||null; }
 function pmPlanHole(h, i){
   const num=pmHoleNum(h,i), par=+h.par||4;
   const mapped = h.tee && cfHasScale(h) && cfPin(h) && (h.green||[]).length>2;
@@ -271,7 +281,8 @@ function pmPlanHTML(){
         <button type="button" class="pm-ph-drag" onclick="pmPlanDrag(${row.num})">✎ ${row.dragged?'your line':'drag a line'}</button><em>${f(pmPlanExp(row))}</em></div>`;
     if(row.method!=='model') return `<div class="pm-ph">${hd}<p class="pm-ph-none">${row.method==='baseline'?'No hole map to plan a line on, so this is the score for a hole that long. Re-import or trace it in My Courses.':'Not enough data on this hole to plan.'}</p>${note}</div>`;
     const opt=(k,lbl,shots,exp)=>`<button type="button" class="pm-ph-opt${row.pick===k?' on':''}" onclick="pmPlanPick(${row.num},'${k}')" aria-pressed="${row.pick===k}">
-        <span class="pm-ph-k">${lbl}</span><span class="pm-ph-chain">${pmPlanChainHTML(shots)}</span><b>${f(exp)}</b></button>`;
+        <span class="pm-ph-k">${lbl}</span><span class="pm-ph-chain">${pmPlanChainHTML(shots)}</span><b>${f(exp)}</b>
+        ${pmPlanOdds(shots)&&typeof pmOddsHTML==='function'?`<span class="pm-ph-odds">${pmOddsHTML(pmPlanOdds(shots),'')}</span>`:''}</button>`;
     return `<div class="pm-ph">${hd}
       ${row.opt.length?opt('opt', row.same?'Optimal = yours':'Optimal', row.opt, row.expOpt):''}
       ${row.mine&&row.mine.length?opt('mine', row.dragged?'Your line':'Yours', row.mine, row.expMine):''}
@@ -340,5 +351,5 @@ Object.assign(window, {
   pmAimsStamp, pmDraggedAims, pmPlanDrag,
   PM_PLAN_MAX_SHOTS, pmPlans, pmCourseKey, pmSetupCourse, pmPlanStamp, pmPlanAimTxt, pmPlanChain, pmPlanHole,
   pmPlanExp, pmPlanBuild, pmPlanOpen, pmPlanClose, pmPlanCur, pmPlanPick, pmPlanNote, pmPlanDelete,
-  pmPlanFreeze, pmPlanTotal, pmWhen, pmSetupPlanHTML, pmPlanClubTxt, pmPlanChainHTML, pmPlanHTML, pmPlanFor,
+  pmPlanFreeze, pmPlanTotal, pmWhen, pmSetupPlanHTML, pmPlanClubTxt, pmPlanChainHTML, pmPlanHTML, pmPlanFor, pmPlanOdds,
   pmPlanStripHTML, pmPlanSVG, PM_PLAN_NEAR_YD, pmPlanAimFrom, pmPlanLogHTML });
