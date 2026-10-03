@@ -1671,7 +1671,10 @@ body.theme-dark .bfc-gap.ok{color:var(--green2);background:rgba(0,133,63,.16)}
 @media(prefers-reduced-motion:reduce){.pm-dot{animation:none}}
 
 body.playing{overflow:hidden}
-.pm{position:fixed;inset:0;z-index:1500;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+.pm{position:fixed;inset:0;z-index:1500;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+  /* the setup screen and the round plan are taller than a phone: they scroll inside Play (the round
+     view is sized to the screen, so this changes nothing there) */
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .pm[hidden]{display:none}
 .pm-top{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
   background:var(--panel);color:#f4f0e8}
@@ -2767,3 +2770,8 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .ds-say{font-family:Arial,sans-serif;font-size:.8rem;color:var(--ink2);margin:4px 0}
 .ds-say span{display:inline-block;min-width:4.2rem;font-weight:800;color:var(--ink)}
 .ds-say i{font-style:normal;color:var(--muted)}
+
+/* the round plan: Done, and why there is no approve */
+.pm-pv-done{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.pm-pv-done .btn{min-height:48px;font-size:1rem}
+.pm-pv-foot{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
