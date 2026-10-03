@@ -1,8 +1,11 @@
 // features/home.js — HOME: where the app opens, and what the logo goes back to.
 //
-// A landing page, not a dashboard. One thing to do (Play), one quiet alternative (Sim), one
-// line saying what comes next, one line of numbers, and three ways into the rest of the app,
-// sorted by when they are used. Everything else lives one tap further in, where it was.
+// A landing page, not a dashboard. Two columns (stacked on a phone, the buttons first):
+//   left   the greeting and the date; your two indexes — the official Handicap Index, cited to
+//          where it comes from (Golf Canada, GHIN...), and a Sim Index (TrackMan Handicap...),
+//          each set right here; one line saying what comes next
+//   right  Play golf, Plan a round, Play Sim Golf
+// The rest of the app is the nav above. Everything else lives one tap further in, where it was.
 //
 //   NEXT is a single line, chosen in this order:
 //     setup        a new player missing the basics (Index, clubs, a mapped course)
@@ -56,7 +59,7 @@ function hmBagIsYours(){
 function hmSetupItems(){
   const P=STATE.profile||{};
   return [
-    { done:!!String(P.handicap||'').trim(), t:'Your Handicap Index', go:`hmGo('setup','profile')` },
+    { done:!!String(P.handicap||'').trim(), t:'Your Handicap Index', go:`hmIdxEdit('live')` },
     { done:hmBagIsYours(), t:'Your clubs and distances', go:`hmGo('setup','specs')` },
     { done:(STATE.courses||[]).some(c=>(c.holes||[]).some(h=>h.geo)), t:'A course you play, with its map', go:`hmGo('setup','gpcourses')` }
   ];
@@ -95,26 +98,81 @@ function hmNext(){
 }
 function hmPlanRound(i){ window.pmSetupSel=Object.assign({}, window.pmSetupSel||{}, {c:i}); pmOpen(); pmPlanOpen(); }
 
-/* ---------------- THE NUMBERS: one muted line ---------------- */
-function hmStatLine(){
-  const fmtI=v=>v<0?`+${Math.abs(v).toFixed(1)}`:v.toFixed(1);
-  const bits=[];
-  let idx=null; try{ const E=rdIndexEst(); if(E.est!=null) idx=fmtI(E.est); }catch(_){}
-  if(idx==null){ const h=String((STATE.profile||{}).handicap||'').trim(); if(h) idx=h; }
-  if(idx!=null) bits.push(`Index <b>${escapeHtml(idx)}</b>`);
-  const R=hmRounds();
-  if(R.length && typeof rdRound==='function'){
-    const bench=(typeof esCmp==='function')?esCmp():{hcp:0};
-    const d=rdRound(R[R.length-1], bench);
-    if(d.per18) bits.push(`Last round <b class="${d.per18.total<0?'neg':''}">${rdSg(d.per18.total)}</b> SG`);
+/* ---------------- YOUR INDEXES ----------------
+   LIVE  the official Handicap Index: STATE.profile.handicap, the one number the whole app already
+         reads (strokes model, WHS card, games). Cited to where it comes from and when — the app
+         cannot fetch it (Golf Canada and GHIN have no public API), so it says whose number it is.
+         Setting it here also logs a snapshot for the trend in Golfer Profile.
+   SIM   a simulator handicap (TrackMan Handicap and the like), kept apart: it is a different
+         game on a different surface, and nothing in the strokes model reads it.
+   Under the live one, quietly: the app's own estimate from the rounds logged in Play. */
+const HM_LIVE_SRC = ['Golf Canada','GHIN (USGA)','England Golf','Golf Australia','Golf Ireland','Other WHS'];
+const HM_SIM_SRC  = ['TrackMan Handicap','Foresight','GSPro','Uneekor','Full Swing','Other'];
+window.hmEdit = window.hmEdit || null;
+function hmIdxEdit(k){ window.hmEdit=k; if(document.getElementById('home-wrap')&&!document.getElementById('page-home').classList.contains('active')) goHome(); buildHome();
+  setTimeout(()=>{ const el=document.getElementById('hm-idx-in'); if(el){ el.focus(); el.select(); } }, 0); }
+function hmIdxCancel(){ window.hmEdit=null; buildHome(); }
+/* "8.4", "+2", "+2.0" -> a tidy index string; null when it is not one */
+function hmIdxNorm(v){
+  const m=String(v||'').trim().replace(',', '.').match(/^(\+)?(\d{1,2}(?:\.\d)?)$/);
+  if(!m) return null;
+  const n=parseFloat(m[2]); if(!(n>=0 && n<=54)) return null;
+  return (m[1]&&n>0?'+':'')+n.toFixed(1);
+}
+function hmIdxSave(k){
+  const raw=(document.getElementById('hm-idx-in')||{}).value, src=(document.getElementById('hm-idx-src')||{}).value;
+  const v=hmIdxNorm(raw);
+  if(v==null){ toast(/^-/.test(String(raw||'').trim())?'Write a plus handicap as +2.0':'An index is 0 to 54, or +0.1 to +9.9'); return; }
+  const P=STATE.profile=STATE.profile||{}, day=new Date().toISOString().slice(0,10);
+  if(k==='live'){
+    const changed=String(P.handicap||'')!==v;
+    P.handicap=v; P.hcpSrc=src; P.hcpAt=day;
+    if(changed){ (STATE.hcpHistory=STATE.hcpHistory||[]).push({date:day, hcp:v, src}); }
+  } else {
+    P.simIndex=v; P.simSrc=src; P.simAt=day;
+    (STATE.simHcpHistory=STATE.simHcpHistory||[]).push({date:day, hcp:v, src});
   }
-  return bits.length ? `<button type="button" class="hm2-stat" onclick="hmPost('all')">${bits.join('<span>·</span>')}</button>` : '';
+  window.hmEdit=null; saveState();
+  if(k==='live' && typeof refreshAll==='function') refreshAll(); else buildHome();
+  toast(k==='live'?'Handicap Index updated':'Sim Index updated');
+}
+function hmIdxCard(k){
+  const P=STATE.profile||{}, live=k==='live';
+  const v=live?String(P.handicap||'').trim():String(P.simIndex||'').trim();
+  const src=live?(P.hcpSrc||'Golf Canada'):(P.simSrc||'TrackMan Handicap');
+  const at=live?P.hcpAt:P.simAt, L=live?HM_LIVE_SRC:HM_SIM_SRC;
+  const title=live?'Handicap Index':'Sim Index';
+  const when=at?new Date(at+'T12:00').toLocaleDateString([], {month:'short', day:'numeric', year:new Date(at).getFullYear()!==new Date().getFullYear()?'numeric':undefined}):'';
+  if(window.hmEdit===k) return `<div class="hm3-idx edit">
+      <div class="hm3-idx-k">${title}</div>
+      <div class="hm3-idx-form">
+        <input id="hm-idx-in" type="text" inputmode="decimal" value="${escapeHtml(v)}" placeholder="e.g. 8.4 or +2.0" aria-label="${title}"
+          onkeydown="if(event.key==='Enter')hmIdxSave('${k}');if(event.key==='Escape')hmIdxCancel()">
+        <select id="hm-idx-src" aria-label="Where it comes from">${L.map(o=>`<option${o===src?' selected':''}>${escapeHtml(o)}</option>`).join('')}</select>
+      </div>
+      <div class="hm3-idx-btns"><button type="button" class="on" onclick="hmIdxSave('${k}')">Save</button><button type="button" onclick="hmIdxCancel()">Cancel</button></div>
+    </div>`;
+  /* the app's own estimate, under the live index */
+  let est='';
+  if(live){ try{ const E=rdIndexEst(); if(E && E.est!=null){ const f=E.est<0?`+${Math.abs(E.est).toFixed(1)}`:E.est.toFixed(1);
+    est=`<button type="button" class="hm3-idx-est" onclick="hmPost('all')">App estimate <b>${f}</b> · from ${E.n||'your'} round${E.n===1?'':'s'} in Play</button>`; } }catch(_){} }
+  return `<div class="hm3-idx${live?' live':' sim'}">
+      <button type="button" class="hm3-idx-main" onclick="hmIdxEdit('${k}')" aria-label="Set your ${title}">
+        <span class="hm3-idx-k">${title}</span>
+        ${v?`<span class="hm3-idx-v">${escapeHtml(hmIdxNorm(v)||v)}</span>
+          <span class="hm3-idx-src">${escapeHtml(src)}${when?` · ${when}`:''}</span>`
+          :`<span class="hm3-idx-add">Add ${live?'your official index':'a simulator handicap'}</span><span class="hm3-idx-src">${live?'Golf Canada, GHIN…':'TrackMan Handicap…'}</span>`}
+        <span class="hm3-idx-pen" aria-hidden="true">✎</span>
+      </button>
+      ${est}
+    </div>`;
 }
 
 /* ---------------- THE PAGE ---------------- */
 function buildHome(){
   const w=document.getElementById('home-wrap'); if(!w) return;
   const r=(typeof pmRound==='function')?pmRound():null;
+  const locked=!!(r&&r.tournament&&r.tournament.on);
   let play;
   if(r){
     const hs=pmHoles(), h=hs[Math.min(r.cur,hs.length-1)], t=pmTotals();
@@ -128,26 +186,30 @@ function buildHome(){
         <span class="hm2-play-t">Play golf <span class="hm2-arrow">→</span></span>
         <span class="hm2-play-d">Distances, the hole, your card</span></button>`;
   }
-  const locked=!!(r&&r.tournament&&r.tournament.on);
+  /* PLAN A ROUND: the course you are preparing for, and whether it has a plan */
+  let planSub='Choose a course and plan every hole';
+  const C=hmCourse();
+  if(C && typeof pmPlans==='function'){
+    const pl=pmPlans()[pmCourseKey(C.c)], t=pl&&typeof pmPlanTotal==='function'?pmPlanTotal(pl):null;
+    planSub = `${escapeHtml(C.c.name)} · ${t&&t.n?`plan plays ${t.exp.toFixed(1)}`:'no plan yet'}`;
+  }
+  const plan = locked ? '' : `<button type="button" class="hm3-btn" onclick="hmPlanRound(${C?C.i:0})">
+      <span class="hm3-btn-t">Plan a round</span><span class="hm3-btn-d">${planSub}</span><span class="hm2-chev" aria-hidden="true">›</span></button>`;
+  const sim = locked ? '' : `<button type="button" class="hm3-btn" onclick="simOpen()">
+      <span class="hm3-btn-t">Play Sim Golf</span><span class="hm3-btn-d">TrackMan sessions and bay games</span><span class="hm2-chev" aria-hidden="true">›</span></button>`;
   let next=null; try{ next=hmNext(); }catch(e){ console.error(e); }
+  if(next && /hmPlanRound|hmOverlay/.test(next.go||'')) next=null;     /* the Plan a round button says it */
   const nextHTML = (!r && next) ? `<button type="button" class="hm2-next" onclick="${next.go}">
       <span class="hm2-next-k">${next.k}</span>
       <span class="hm2-next-t">${escapeHtml(next.t)}${next.sub?`<small>${escapeHtml(next.sub)}</small>`:''}</span>
       <span class="hm2-chev" aria-hidden="true">›</span></button>` : '';
-  let stat=''; try{ stat=hmStatLine(); }catch(e){ console.error(e); }
-  w.innerHTML=`<div class="hm2">
-      <div class="hm2-hello">${hmGreeting()}<span>${new Date().toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</span></div>
-      ${play}
-      ${locked?'':`<button type="button" class="hm2-sim" onclick="simOpen()">Sim golf <span>TrackMan sessions and bay games</span><span class="hm2-chev" aria-hidden="true">›</span></button>`}
-      ${nextHTML}
-      ${stat}
-      <nav class="hm2-ways" aria-label="The rest of the app">
-        <button type="button" onclick="hmGo('gameplan','gameplan')"><b>Prepare</b><span>Plan holes</span></button>
-        <button type="button" onclick="hmPost('round')"><b>Review</b><span>Your rounds</span></button>
-        <button type="button" onclick="hmPost('all',null,'Practice plan')"><b>Improve</b><span>Practice</span></button>
-      </nav>
+  w.innerHTML=`<div class="hm3">
+      <div class="hm3-hello">${hmGreeting()}<span>${new Date().toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</span></div>
+      <div class="hm3-idxs">${hmIdxCard('live')}${hmIdxCard('sim')}</div>
+      <div class="hm3-next">${nextHTML}</div>
+      <div class="hm3-acts">${play}${plan}${sim}</div>
     </div>`;
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmStatLine, buildHome });
+  hmNext, hmPlanRound, HM_LIVE_SRC, HM_SIM_SRC, hmIdxEdit, hmIdxCancel, hmIdxNorm, hmIdxSave, hmIdxCard, buildHome });

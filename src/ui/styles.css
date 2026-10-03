@@ -2450,7 +2450,8 @@ body.theme-dark .sg-src{color:#79e08d}
 /* the header doors show only while a round is running: Home has the doors otherwise */
 .hdr-modes .pm-launch:not(.live){display:none}
 #page-home{padding-top:22px}
-#home-wrap{max-width:460px;margin:0 auto}
+#home-wrap{max-width:860px;margin:0 auto}
+@media(max-width:719px){#home-wrap{max-width:460px}}
 .hm2{display:flex;flex-direction:column;gap:12px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
 .hm2 button{font-family:inherit;color:inherit;text-align:left;cursor:pointer}
 .hm2-hello{font-size:1.45rem;font-weight:700;letter-spacing:-.01em;margin:0 2px 6px}
@@ -2703,3 +2704,43 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 /* All rounds: choice / execution trend, the chip heading */
 .rd-cats2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .rd-chip-h{background:none!important;border:0!important;font-weight:700;color:var(--muted);padding-left:0!important}
+
+/* ---------- HOME, two columns: you on the left, the doors on the right ---------- */
+.hm3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"hello acts" "idxs acts" "next acts";
+  grid-template-rows:auto auto 1fr;column-gap:28px;row-gap:14px;align-items:start;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
+.hm3 button{font-family:inherit;color:inherit;text-align:left;cursor:pointer}
+.hm3-hello{grid-area:hello;font-size:1.55rem;font-weight:700;letter-spacing:-.01em;margin:2px 2px 4px}
+.hm3-hello span{display:block;margin-top:3px;font-size:.8rem;font-weight:500;color:var(--muted);letter-spacing:0}
+.hm3-idxs{grid-area:idxs;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hm3-next{grid-area:next}
+.hm3-acts{grid-area:acts;display:flex;flex-direction:column;gap:10px}
+@media(max-width:719px){
+  .hm3{grid-template-columns:minmax(0,1fr);grid-template-areas:"hello" "acts" "idxs" "next";grid-template-rows:auto}
+}
+/* an index card */
+.hm3-idx{display:flex;flex-direction:column;gap:6px;min-width:0}
+.hm3-idx-main{position:relative;display:flex;flex-direction:column;gap:2px;width:100%;padding:14px 16px 13px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.hm3-idx-main:hover{border-color:var(--border2)}
+.hm3-idx-k{font-size:.62rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.hm3-idx.live .hm3-idx-k{color:var(--green)}
+.hm3-idx-v{font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.hm3-idx-add{font-size:.95rem;font-weight:700;margin-top:6px}
+.hm3-idx-src{font-size:.72rem;color:var(--muted)}
+.hm3-idx-pen{position:absolute;top:12px;right:14px;font-size:.85rem;color:var(--muted);opacity:.6}
+.hm3-idx-main:hover .hm3-idx-pen{opacity:1}
+.hm3-idx-est{border:0;background:transparent;padding:0 4px;font-size:.72rem;color:var(--muted)!important}
+.hm3-idx-est b{color:var(--ink);font-weight:700}
+.hm3-idx.edit{padding:14px 14px 12px;border:1px solid var(--border2);border-radius:16px;background:var(--surface);gap:8px}
+.hm3-idx-form{display:flex;flex-direction:column;gap:6px}
+.hm3-idx-form input,.hm3-idx-form select{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--bg2);color:var(--ink);font:inherit;font-size:.95rem}
+.hm3-idx-form input{font-size:1.2rem;font-weight:700}
+.hm3-idx-btns{display:flex;gap:6px}
+.hm3-idx-btns button{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--border2);background:transparent;font-weight:700;text-align:center!important}
+.hm3-idx-btns button.on{background:var(--panel);color:#f4f0e8!important;border-color:transparent}
+/* the doors */
+.hm3-acts .hm2-play{min-height:180px}
+.hm3-btn{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;width:100%;padding:16px 18px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.hm3-btn:hover{border-color:var(--border2)}
+.hm3-btn-t{font-size:1.08rem;font-weight:800;letter-spacing:-.01em}
+.hm3-btn-d{flex-basis:100%;order:3;font-size:.76rem;color:var(--muted);margin-top:2px}
+.hm3-btn .hm2-chev{order:2}
