@@ -10,7 +10,7 @@
    golfer need to finish? — so a wedge station, a drive and a putt are directly comparable,
    and so is a whole game against a real round's strokes gained.
 
-       Wedge    12 stations 10-120 yd     record proximity
+       Wedge    12 stations 30-85 yd, every 5 yd   record proximity
        Irons    12 stations 130-212 yd    record proximity
        Driver   12 drives                 record total + how far offline at rest
        Putting  12 putts, 6 up 6 down     record putts taken
@@ -50,7 +50,10 @@
    All three are fixable from exactly the data these games generate: play them enough and the
    numbers can be measured instead of derived. That is the point of keeping records. */
 
-const WEDGE_STATIONS_YD = [10,20,30,40,50,60,70,80,90,100,110,120];
+/* Wedges every 5 yd from 30 (Mark, 2026-10-04): 30, 35 … 85. It was every 10 from 10 to 120;
+   cards and sessions made then carry those stations (WEDGE_STATIONS_OLD_YD) — see gmStationsOf. */
+const WEDGE_STATIONS_YD = Array.from({length:12},(_,i)=>30+5*i);
+const WEDGE_STATIONS_OLD_YD = [10,20,30,40,50,60,70,80,90,100,110,120];
 const IRON_STATIONS_YD  = [130,137,145,152,160,167,175,182,190,197,205,212];
 const PUTT_STATIONS_FT  = [3,6,9,12,15,18];
 const WEDGE_PAR_PER = 3;
@@ -116,10 +119,26 @@ function gmState(key){
   }
   g.shots   = g.shots   || Array.from({length:n},()=>({}));
   g.sessions= g.sessions|| [];
+  /* a card filled in on other stations keeps each shot at its own distance: where that distance
+     is still a station the shot moves to it, and the rest are dropped */
+  if(G.kind==='prox'){
+    const was=gmStationsOf(k, g);
+    if(was.join()!==G.stations.join()){
+      g.shots=G.stations.map(d=>{ const j=was.indexOf(d); return (j>=0&&g.shots[j])||{}; });
+    }
+    g.st=G.stations.slice();
+  }
   if(g.shots.length!==n) g.shots=Array.from({length:n},(_,i)=>g.shots[i]||{});
   if(G.kind==='drive' && (g.holeYd==null||isNaN(parseFloat(g.holeYd)))) g.holeYd=DRIVE_HOLE_DEFAULT_YD;
   return g;
 }
+/* The stations a card or a saved session was played on: its own record of them, else what the
+   game had before stations were recorded (the wedges' old 10-120). */
+function gmStationsOf(k, o){
+  if(o && Array.isArray(o.st)) return o.st;
+  return k==='wedge' ? WEDGE_STATIONS_OLD_YD : (GM_GAMES[k].stations||[]);
+}
+function gmSameStations(k, o){ const G=GM_GAMES[k]; return !G.stations || G.kind!=='prox' || gmStationsOf(k, o).join()===G.stations.join(); }
 /* Expected Scratch Score from a proximity in FEET. Holed is 1.0; the putting baseline is
    indexed in feet, so no conversion beyond guarding the short end. */
 function gmScore(proxFt){
@@ -259,8 +278,10 @@ function gmSolo(g){ return (g||gmState()).mode!=='vs'; }
 /* Personal best and average for THIS game, from saved sessions — the thing a solo card is
    actually played against (Mark's note: "either solo -> keep records/PB, avg. scores").
    Player 1's net total is "your" score whether the session was solo or a match. */
-function gmRecords(g){
-  const vals=(g.sessions||[]).map(s=>s.net&&s.net[0]).filter(v=>typeof v==='number'&&isFinite(v));
+function gmRecords(g, k){
+  /* only sessions on today's stations: a PB from other distances is not a score to beat */
+  k=k||gmActiveKey();
+  const vals=(g.sessions||[]).filter(s=>gmSameStations(k, s)).map(s=>s.net&&s.net[0]).filter(v=>typeof v==='number'&&isFinite(v));
   if(!vals.length) return null;
   return { pb:Math.min(...vals), avg:vals.reduce((a,b)=>a+b,0)/vals.length, n:vals.length };
 }
@@ -331,6 +352,7 @@ function gmSave(){
   g.sessions.unshift({ id:G.key+Date.now().toString(36), date:new Date().toISOString().slice(0,10),
     mode:g.mode, par:+tot.parPlayed[0].toFixed(1),
     players:JSON.parse(JSON.stringify(g.players)), shots:JSON.parse(JSON.stringify(g.shots)),
+    ...(G.kind==='prox'?{st:G.stations.slice()}:{}),
     net:[+tot.net[0].toFixed(1), solo?null:+tot.net[1].toFixed(1)], up:solo?0:tot.up });
   g.sessions=g.sessions.slice(0,40);
   saveState(); buildGames(); toast('Session saved');
@@ -564,9 +586,10 @@ function buildGames(){
   const best=gmRecords(g);
   const hist=(g.sessions||[]).slice(0,8).map(s=>{
     const wasSolo = s.mode==='solo' || !s.net || s.net[1]==null;
-    const isPB = best && typeof s.net[0]==='number' && Math.abs(s.net[0]-best.pb)<0.001;
+    const same = gmSameStations(G.key, s), st = gmStationsOf(G.key, s);
+    const isPB = same && best && typeof s.net[0]==='number' && Math.abs(s.net[0]-best.pb)<0.001;
     return '<div class="wg-hist-row">'
-      + '<span>'+s.date+(isPB?' <b class="gm-pb">PB</b>':'')+'</span>'
+      + '<span>'+s.date+(isPB?' <b class="gm-pb">PB</b>':'')+(same?'':' <i class="wg-hist-m" title="Played on the earlier stations; not in your PB or average">'+ydNum(st[0])+'-'+ydNum(st[st.length-1])+'</i>')+'</span>'
       + '<span>'+escapeHtml(s.players[0].name||(wasSolo?'You':'P1'))+' <b>'+s.net[0]+'</b></span>'
       + (wasSolo
           ? '<span class="wg-hist-m">'+(s.par!=null?((s.net[0]-s.par>0?'+':'')+(s.net[0]-s.par).toFixed(1)+' vs par'):'solo')+'</span><span></span>'
@@ -609,7 +632,7 @@ function buildGames(){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { WEDGE_STATIONS_YD, IRON_STATIONS_YD, PUTT_STATIONS_FT, WEDGE_PAR_PER,
+Object.assign(window, { WEDGE_STATIONS_YD, WEDGE_STATIONS_OLD_YD, gmStationsOf, gmSameStations, IRON_STATIONS_YD, PUTT_STATIONS_FT, WEDGE_PAR_PER,
   DRIVE_HOLE_DEFAULT_YD, DRIVE_BANDS, GM_GAMES, gmActiveKey, gmSetGame, gmG, gmRowCount,
   gmState, gmSetMode, gmSolo, gmRecords, gmScore, gmDriveBand, gmDriveScore, gmPar, gmAllowance, gmPuttAllowance,
   gmRowAllowance, gmRowGross, gmCard, gmSetPlayer, gmSetHole, gmSetShot, gmSetOff,

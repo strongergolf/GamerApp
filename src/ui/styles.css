@@ -2587,6 +2587,12 @@ body.theme-dark .sg-src{color:#79e08d}
   background-position:calc(100% - 13px) 55%,calc(100% - 9px) 55%;background-size:4px 4px;background-repeat:no-repeat}
 .ho-course:hover{border-color:var(--ink2)}
 .ho-plan{white-space:nowrap}
+/* a phone fits the stepper, five controls and the expander on one line */
+.ho-phone .ho-sheet-head{gap:4px}
+.ho-phone .ho-sheet-ctl{gap:0}
+.ho-phone .ho-icon{min-width:32px;padding:0 6px}
+.ho-phone .ho-plan{padding:0 10px;margin-left:2px}
+.ho-phone .ho-expand{width:26px}
 /* tee mode: a banner across the top of the map while the tee is being moved */
 .ho-banner{position:absolute;top:8px;left:8px;right:8px;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   padding:8px 10px 8px 14px;border-radius:14px;background:rgba(12,35,64,.88);color:#f4f0e8;

@@ -587,8 +587,8 @@ function cbDocHTML(course, pages){
         <b>Caddy Book · ${cbE(course.name||'')}</b>
         <button type="button" class="on" id="cb-bk" onclick="document.body.className='bk';this.classList.add('on');document.getElementById('cb-ro').classList.remove('on')">Booklet</button>
         <button type="button" id="cb-ro" onclick="document.body.className='ro';this.classList.add('on');document.getElementById('cb-bk').classList.remove('on')">In reading order</button>
-        <button type="button" onclick="window.print()">Print</button>
-        <p><b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. Cut each along both dashed lines into four cards, stack them in order — sheet 1 top-left, top-right, bottom-left, bottom-right, then sheet 2 … sheet 5 — and bind on the left (clip, ring or staple). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+        <p><b>PDF:</b> in the print window choose <b>Save as PDF</b> as the printer (on a phone: Share → Print, then share or save the preview); keep it at 100% so the greens stay to scale. <b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. Cut each along both dashed lines into four cards, stack them in order — sheet 1 top-left, top-right, bottom-left, bottom-right, then sheet 2 … sheet 5 — and bind on the left (clip, ring or staple). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
       </div>
       <div class="cb-set bk">${book}</div>
       <div class="cb-set ro">${order}</div>
@@ -605,9 +605,11 @@ function cbBookPages(course, pl, D){
 }
 /* ---------------- THE BUTTON ---------------- */
 /* Opened at once (a window opened later is a blocked pop-up), filled hole by hole — the miss plays
-   take a moment each — then written in full. */
-function cbPrintCaddyBook(){
-  const course=(typeof pmSetupCourse==='function')?pmSetupCourse():null;
+   take a moment each — then written in full. `course` defaults to the one set up in Play; with
+   {pdf:true} the print window opens by itself once the book is written (Save as PDF from there —
+   the browser's own PDF keeps the drawings as vectors, so the greens stay exactly to scale). */
+function cbPrintCaddyBook(courseArg, opts){
+  const course=(courseArg&&courseArg.holes)?courseArg:(typeof pmSetupCourse==='function')?pmSetupCourse():null;
   const pl=course&&(typeof pmPlans==='function')?pmPlans()[pmCourseKey(course)]:null;
   if(!course || !pl){ if(typeof toast==='function') toast('Plan this round first — the caddy book is made from the plan'); return; }
   const w=window.open('','_blank');
@@ -625,6 +627,7 @@ function cbPrintCaddyBook(){
       setTimeout(step, 0); return;
     }
     w.document.open(); w.document.write(cbDocHTML(course, cbBookPages(course, pl, D))); w.document.close(); w.focus();
+    if(opts&&opts.pdf) setTimeout(()=>{ try{ if(!w.closed) w.print(); }catch(_){} }, 400);
   };
   setTimeout(step, 50);
 }

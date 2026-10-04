@@ -234,7 +234,7 @@ function rdPriorityHTML(D, S){
   const worst=avg.slice().sort((a,b)=>a.v-b.v)[0];
   const tools={ ott:'the Driver combine (Games → Practice) and Shape Nine (Sim)',
                 app:'the Irons and Wedges combines (Games → Practice) and the Ladder Test (Sim)',
-                arg:'the Short Game tab’s setup model, then the Wedges combine from 10–40 yd',
+                arg:'the Short Game tab’s setup model, then the Wedges combine from 30–45 yd',
                 putt:'the Putting combine (Games → Practice)' };
   let detail='';
   if(worst.k==='app'){ const B=rdBand(S.filter(s=>s.cat==='app'), [[50,100,'50–100'],[100,150,'100–150'],[150,200,'150–200'],[200,9e9,'200+']], 'yd').filter(b=>b.n>=3).sort((a,b)=>a.sg-b.sg)[0]; if(B) detail=` Inside it, ${B.lbl} ${ydUnit()} costs the most: ${rdSg(B.sg)} a shot over ${B.n}.`; }
@@ -337,11 +337,11 @@ const RD_LEAKS = [
 /* what to do about each one, and where in the app to do it */
 const RD_DRILLS = {
   ott:      {drill:'Driver combine: twelve drives, all count, scored on a 420 yd hole. Then Shape Nine with the driver.', go:[['Driver combine','game:driver'],['Shape Nine','sim:shape']], measure:'combine score under par'},
-  app50:    {drill:'Wedges combine, 50–120 yd stations, then the Ladder Test on your partial swings.', go:[['Wedges combine','game:wedge'],['Ladder Test','sim:ladder']], measure:'ladder points and combine score'},
-  app100:   {drill:'Wedges combine top stations and the Irons combine 130–152 yd.', go:[['Wedges combine','game:wedge'],['Irons combine','game:irons']], measure:'proximity under the combine par'},
+  app50:    {drill:'Wedges combine, 50–85 yd stations, then the Ladder Test on your partial swings.', go:[['Wedges combine','game:wedge'],['Ladder Test','sim:ladder']], measure:'ladder points and combine score'},
+  app100:   {drill:'The Ladder Test on your full wedges (90–125 yd), then the Irons combine 130–152 yd.', go:[['Ladder Test','sim:ladder'],['Irons combine','game:irons']], measure:'proximity under the combine par'},
   app150:   {drill:'Irons combine: one ball to each station, 130–212 yd, proximity counted.', go:[['Irons combine','game:irons']], measure:'combine score under par'},
   app200:   {drill:'Irons combine long stations (182–212 yd) with the hybrids and long irons; middle of the green, not the pin.', go:[['Irons combine','game:irons']], measure:'greens hit from 200+'},
-  chip:     {drill:'Ten balls to each of three landing spots from fairway and rough; set up from the Short Game tab’s model first.', go:[['Short Game','page:shortgame'],['Wedges combine (10–40)','game:wedge']], measure:'up and down %'},
+  chip:     {drill:'Ten balls to each of three landing spots from fairway and rough; set up from the Short Game tab’s model first.', go:[['Short Game','page:shortgame'],['Wedges combine (30–45)','game:wedge']], measure:'up and down %'},
   sand:     {drill:'Bunker ladder: ten balls to 10, 20 and 30 ft; count those finishing inside 6 ft.', go:[['Short Game','page:shortgame']], measure:'inside 6 ft %'},
   puttShort:{drill:'Putting combine 3 and 6 ft stations, then 25 in a row from 4 ft (start again on a miss).', go:[['Putting combine','game:putt']], measure:'holed % inside 6 ft'},
   puttMid:  {drill:'Putting combine 9–18 ft stations, uphill and downhill.', go:[['Putting combine','game:putt'],['Putting tab','page:putting']], measure:'putts from 6–20 ft'},

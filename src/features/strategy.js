@@ -1679,6 +1679,20 @@ function stratPlanRound(){
   pmOpen(); pmPlanOpen(); pmPlanBuild();
 }
 
+/* THE CADDY BOOK from the Plan page: the book is made from this course's round plan, so with no
+   plan it offers to build one (Round plan) first; a plan made before the latest changes still
+   prints, with a nudge to rebuild. */
+function stratCaddyBook(){
+  const course=(STATE.courses||[])[window.stratSel.cIdx]; if(!course) return;
+  const pl=(typeof pmPlans==='function')?pmPlans()[pmCourseKey(course)]:null;
+  if(!pl){
+    if(confirm(`No round plan for ${course.name||'this course'} yet, and the caddy book is made from it. Build the plan now?`)) stratPlanRound();
+    return;
+  }
+  if(typeof pmPlanStamp==='function' && pmPlanStamp(course)!==pl.stamp) toast('This plan was made before your latest changes. Round plan → Rebuild for an up-to-date book');
+  cbPrintCaddyBook(course, {pdf:true});
+}
+
 /* ---- Which hole the overlay opens on ----
    Remembered as a course ID and a hole NUMBER, never as list indices: indices shift the
    moment a course is imported, pruned or deleted, and an index that silently points at a
@@ -2652,6 +2666,7 @@ function buildHoleOverlay(){
         <button type="button" class="ho-icon${cmpOn?' on':''}" onclick="stratToggleCompare()" title="${cmpOn?'Stop scoring your line against the optimal one':'Score your line against the optimal one'}" aria-label="Compare" aria-pressed="${cmpOn}">⇄</button>
         <button type="button" class="ho-icon" onclick="stratResetAim()" title="Reset this hole to your strategy preferences" aria-label="Reset">↺</button>
         <button type="button" class="ho-icon ho-mk-btn${S.edit?' on':''}" onclick="mkOpen(${S.edit?'null':"'notes'"})" title="Mark up this hole: notes, the tee, the shapes" aria-pressed="${!!S.edit}">✎</button>
+        <button type="button" class="ho-icon ho-book" onclick="stratCaddyBook()" title="The caddy book for this course, from its round plan: opens ready to print or Save as PDF" aria-label="Caddy book PDF">⎙${size.phone?'':' Book'}</button>
         <button type="button" class="ho-icon ho-plan" onclick="stratPlanRound()" title="Build the round plan for this course in Play, with the lines you have dragged">${size.phone?'Plan':'Round plan'}${(()=>{ const n=stratAimsCount(course); return n?` <b>${n}</b>`:''; })()}</button>
         ${size.phone?`<button type="button" class="ho-expand" onclick="stratToggleSheet()" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} details">${open?'▾':'▴'}</button>`:''}
       </div>
@@ -2829,6 +2844,7 @@ function stratDragInit(wrap){
   },{passive:false});
 }
 
+Object.assign(window, { stratCaddyBook });
 Object.assign(window, { stratScrollToTitle, stratMapSize, stratStepHole, stratLayers, stratToggleLayer, stratToggleSheet, STRAT_LAYERS, STRAT_PHONE_MAX,
   stratBenchMean, stratSkillKey, stratHcpNum,
   AIM_Z, AIM_W, AIM_CI90, AIM_LAT_SWEEP, AIM_LAT_STEP, AIM_NODES, aimSetNodes,
