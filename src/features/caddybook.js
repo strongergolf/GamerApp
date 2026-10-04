@@ -279,6 +279,9 @@ function cbHolePage(course, pl, d, pageNo){
           ${sec('Into the green', into)}
           ${d.par<=3&&d.oddsIn?cbOdds(d.oddsIn):''}
           ${d.par<=3?'':sec('If the tee shot goes wrong', miss)}
+          ${(()=>{ const M=(((STATE.play||{}).marks||{})[(course.id||course.name)+'|'+h.num]||[]).filter(m=>m.t==='ref');
+            if(!M.length || typeof mkRefFMB!=='function') return '';
+            return sec('Yardage marks <span class="cb-sec-s">F · M · B</span>', M.map(m=>{ const v=mkRefFMB(h,m); return `<div class="cb-l"><b>${cbE(m.s||'')}</b> ${v?`${v.f!=null?cbYd(v.f):'—'} · <b>${cbYd(v.m)}</b> · ${v.b!=null?cbYd(v.b):'—'}`:'<i>on the green</i>'}</div>`; }).join('')); })()}
           ${note?sec('Note', `<div class="cb-l cb-note">${cbE(note)}</div>`):''}
         </div>
       </div>
@@ -523,6 +526,7 @@ function cbDocHTML(course, pages){
     .cb-map{flex:0 0 1.5in;min-height:0}.cb-map svg{display:block;width:100%;height:100%}
     .cb-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
     .cb-sec-h{font-size:6pt;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#00853F;border-bottom:.5px solid #c0cedd;margin-bottom:1px}
+    .cb-sec-s{font-weight:400;letter-spacing:.04em;color:#8aa0b6}
     .cb-big{font-size:9.5pt}.cb-big b{font-size:12pt;font-weight:800}.cb-big i{font-style:normal;font-size:6.5pt;color:#3a5a7a}
     .cb-l{font-size:7.4pt}.cb-l i{font-style:normal;color:#3a5a7a}.cb-s{color:#3a5a7a}.cb-s b{color:#0C2340}
     .cb-note{font-style:italic}

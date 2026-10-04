@@ -2870,3 +2870,13 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 
 /* phone: the sheet's controls fit one row (the expand arrow was pushed off the edge) */
 .ho-phone .ho-steps-k{display:none}
+
+/* the mark-up bar beside the map: the banner's "span{min-width:150px}" was meant for its sentence
+   of text, and pushed Done off a phone's edge and the colour dots onto a line of their own */
+.mk-bar span{min-width:0}
+.mk-bar .mk-sp{flex:1}
+.mk-bar .mk-dots{flex:none;display:inline-flex;gap:4px}
+.mk-bar .mk-hint{flex:1;min-width:0}
+/* phone: the note tools as icons (their names are in the tooltips), so the colours fit on the row */
+.ho-phone .mk-bar .mk-l{display:none}
+.ho-phone .mk-bar .mk-b{min-width:38px;text-align:center}
