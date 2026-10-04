@@ -58,6 +58,8 @@ function envSyncSummary(){
   ENV_HOSTS.forEach(pfx=>{ const s=document.getElementById(pfx+'-sum'); if(s) s.innerHTML=html; });
 }
 function envRefreshDeps(){
+  /* the plan engine plays today's air (planCarryFactor): its club caches are for the old air */
+  if(typeof aimShapeReset==='function') aimShapeReset();
   buildLadder();
   if(typeof buildPartialsTable==='function') buildPartialsTable();
   if(typeof renderCalc==='function'){ const ys=document.getElementById('yard-slider'); renderCalc(ys?(parseInt(ys.value)||95):95); }
@@ -83,14 +85,14 @@ function onEnvInput(key,val){
    conditions the numbers were measured in". */
 function envRestoreDefault(){
   STATE.baseline={ tempF:STD_COND.tempF, altitudeFt:STD_COND.altitudeFt,
-                   humidity:STD_COND.humidity, pressureInHg:STD_COND.pressureInHg };
+                   humidity:STD_COND.humidity, pressureInHg:STD_COND.pressureInHg, adjust:!!window.adjustOn };
   STATE.densityK=0.65;
   saveState();
   buildEnvPanels(); envRefreshDeps();
   if(typeof toast==='function') toast('Conditions back to the reference day');
 }
 function onEnvToggle(on){
-  window.adjustOn=on;
+  window.adjustOn=on; saveState();
   ENV_HOSTS.forEach(pfx=>{ const el=document.getElementById(pfx+'-adj'); if(el) el.checked=on; });
   envSyncSummary(); envRefreshDeps();
 }

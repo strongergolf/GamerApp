@@ -10,7 +10,14 @@
    STATE + PERSISTENCE
    ============================================================ */
 const STORE_KEY = 'strongergolf_gamersbag_v1';
-window.adjustOn = false;
+/* "Adjust carries" (Stock Shots → Environmental Adjustment). Kept on STATE.baseline beside the
+   conditions it applies, so it survives a reload: a round plan and its caddy book are made for
+   today's air, and a toggle that quietly fell off on every load would make them read stale. */
+Object.defineProperty(window, 'adjustOn', {
+  configurable:true,
+  get(){ const S=window.STATE; return !!(S && S.baseline && S.baseline.adjust); },
+  set(v){ const S=window.STATE; if(S && S.baseline) S.baseline.adjust=!!v; }
+});
 
 function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
 

@@ -131,16 +131,16 @@ function aimLandingTilt(carryYd, curveYd, spinAxis){
 window.aimShapeCache = window.aimShapeCache || {};
 function aimClubShape(clubId){
   if(!clubId || typeof dplaneShape!=='function') return null;
-  const cache=window.aimShapeCache;
-  if(cache[clubId]!==undefined) return cache[clubId];
+  const cache=window.aimShapeCache, f=(typeof planCarryFactor==='function')?planCarryFactor():1, ck=clubId+(f===1?'':'|'+f.toFixed(4));
+  if(cache[ck]!==undefined) return cache[ck];
   const club=(STATE.clubs||[]).find(c=>c.id===clubId);
-  if(!club) return (cache[clubId]=null);
+  if(!club) return (cache[ck]=null);
   const d=(STATE.dplane||{})[clubId]||{};
   const p=(typeof perf==='function'&&perf(clubId))||{};
-  const carry=p.carry||p.total||150;
+  const carry=(p.carry||p.total||150)*f;
   const vFace=(d.vFace!=null)?d.vFace:(parseFloat(club.loft)||30);
   const sh=dplaneShape(d.hFace, d.hPath, vFace, d.aoa, carry);
-  return (cache[clubId]={ id:clubId, label:club.label, shape:sh.shape, curve:sh.curve,
+  return (cache[ck]={ id:clubId, label:club.label, shape:sh.shape, curve:sh.curve,
     spinAxis:sh.spinAxis, carry, tilt:aimLandingTilt(carry, sh.curve, sh.spinAxis) });
 }
 /* YOUR SIDE MISS, per club, measured on the course (play/patterns.js pmBiasApply): where this
@@ -337,10 +337,13 @@ function aimScore(hole, from, aim, hcp, posture, opt){
 
 /* Clubs that can be hit off the tee / from the turf, longest first, with the distance the
    ball FINISHES (total) and the carry that sizes the dispersion. */
+/* The bag as it plays TODAY (planCarryFactor): carry scaled by the air, roll as stock. */
 function aimClubs(){
+  const f=(typeof planCarryFactor==='function')?planCarryFactor():1;
   return (STATE.clubs||[]).filter(c=>c.type!=='putter').map(c=>{
     const p=perf(c.id)||{};
-    const carry=p.carry||p.total||0, total=p.total||p.carry||0;
+    const c0=p.carry||p.total||0, t0=p.total||p.carry||0;
+    const carry=c0*f, total=carry+Math.max(0, t0-c0);
     return {id:c.id,label:c.label,loft:c.loft,type:c.type,carry,total};
   }).filter(c=>c.total>0).sort((a,b)=>b.total-a.total);
 }
@@ -401,12 +404,15 @@ function approachLieCostYd(lie){
    yardage: the aim sweep asks for the same distances over and over. */
 window.aimShotNameCache = window.aimShotNameCache || {};
 function approachShotName(effYd){
-  const key=Math.round(effYd);
+  /* the Approach ladder is stock; in thinner air a number is played by the stock shot of
+     number ÷ factor (wedge roll is a yard or two, so it is not split out here) */
+  const f=(typeof planCarryFactor==='function')?planCarryFactor():1;
+  const key=Math.round(effYd)+(f===1?'':'|'+f.toFixed(4));
   const cache=window.aimShotNameCache;
   if(cache[key]) return cache[key];
   let out=null;
   if(typeof calcSuggestions==='function'){
-    const s=calcSuggestions(key);
+    const s=calcSuggestions(Math.round(effYd/f));
     if(s&&s.length){
       const sw=s[0].sw.key==='full'?'full':s[0].sw.key==='tq'?'¾':s[0].sw.key==='half'?'½':'⅓';
       out={ id:s[0].club.id, label:s[0].club.label, detail:sw+' swing', effort:s[0].effort };
@@ -1689,7 +1695,6 @@ function stratCaddyBook(){
     if(confirm(`No round plan for ${course.name||'this course'} yet, and the caddy book is made from it. Build the plan now?`)) stratPlanRound();
     return;
   }
-  if(typeof pmPlanStamp==='function' && pmPlanStamp(course)!==pl.stamp) toast('This plan was made before your latest changes. Round plan → Rebuild for an up-to-date book');
   cbPrintCaddyBook(course, {pdf:true});
 }
 

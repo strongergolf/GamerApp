@@ -121,6 +121,7 @@ function pmStart(){
                     tournament: tOn ? {on:true, lockedAt:Date.now(), history:[]} : null };
   const pl=pmPlans()[pmCourseKey(c)], usePlan=!!(document.getElementById('pm-plan-use')||{}).checked;
   if(pl && usePlan) pmState().round.plan=pmPlanFreeze(c, pl);
+  if(typeof aimShapeReset==='function') aimShapeReset();   /* in a round the engine plays stock (planCarryFactor) */
   window.pmPlanView=false; window.pmPlanJob=null;
   saveState(); window.pmView='map'; window.pmLockAsk=false; window.pmTarget=null;
   /* Ask for location HERE, on the Start tap, rather than behind a separate "Use GPS" button.
@@ -222,6 +223,7 @@ function pmFinish(){
   try{ r.planReview=r.plan?pmPlanReview(r):null; }catch(_){ r.planReview=null; }
   if(r.tournament) r.tournament.endedAt=r.endedAt;
   pmState().rounds.push(r); pmState().round=null; saveState();
+  if(typeof aimShapeReset==='function') aimShapeReset();
   if(typeof cfPinCacheClear==='function') cfPinCacheClear();
   if(t.played && window.psRound){
     Object.assign(window.psRound, { score:t.toPar, fir:t.fir, gir:t.gir, putts:t.puttHoles?t.putts:'',

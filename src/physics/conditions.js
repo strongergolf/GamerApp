@@ -206,6 +206,25 @@ function currentConditions(){
   const b = STATE.baseline || STD_COND;
   return { tempF:b.tempF, altitudeFt:b.altitudeFt, humidity:b.humidity, pressureInHg:b.pressureInHg };
 }
+/* THE PLAN'S AIR. The strategy engine — the Plan page, the round plan and the caddy book made
+   from it — plays today's conditions when "Adjust carries" is on: carry scales with the air,
+   roll does not (as adjTotal). Done before the round that is preparation, which Rule 4.3a allows
+   (information gathered before the round). Inside a live round nothing adjusts a distance
+   (play/core.js), so while one is open this is 1 and the round plays the frozen plan. */
+function planCarryFactor(){
+  if(!window.adjustOn) return 1;
+  if(typeof pmRound==='function' && pmRound()) return 1;
+  return carryFactor();
+}
+/* what the plan is made for, kept on it: {on, f, cond} */
+function planEnv(){ return { on:!!window.adjustOn, f:+planCarryFactor().toFixed(4), cond:currentConditions() }; }
+/* one line for it: "54 °F · 0 ft · carries −2.4%" or "stock yardages" */
+function planEnvTxt(env){
+  if(!env || !env.on) return 'stock yardages (conditions off)';
+  const c=env.cond||{}, pct=((env.f||1)-1)*100;
+  const t=`${toDisplay('temp', c.tempF, 0)} ${unitLabel('temp')} · ${toDisplay('altitude', c.altitudeFt, 0)} ${unitLabel('altitude')}`;
+  return Math.abs(pct)<0.05 ? `${t} · plays as stock` : `${t} · carries ${pct>0?'+':'−'}${Math.abs(pct).toFixed(1)}%`;
+}
 function num(id, fb){ const v = parseFloat(document.getElementById(id)?.value); return isNaN(v)?fb:v; }
 function adjCarry(stock){ return Math.round(stock * carryFactor()); }
 /* Env-adjusted TOTAL. Only the CARRY portion scales with air density; the roll-out
@@ -220,7 +239,7 @@ function adjTotal(stockCarry, stockTotal){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { STD_COND, adjCarry, adjTotal, airDensity, carryFactor, currentConditions, num, satVaporPressure,
+Object.assign(window, { planCarryFactor, planEnv, planEnvTxt, STD_COND, adjCarry, adjTotal, airDensity, carryFactor, currentConditions, num, satVaporPressure,
   UNIT_CONV, UNIT_GROUP, UNIT_SETTINGS, unitSys, unitSysFor, isMetric, unitDef, unitLabel,
   toDisplay, fromDisplay, setUnits, setUnitPref,
   ydNum, ydUnit, fmtYd, ftNum, ftUnit, fmtFt, FT_CM_CUTOFF_M, inNum, inUnit, fmtIn, mphNum, mphUnit, fmtMph, ozNum, ozUnit, fmtOz, fmtHeight });

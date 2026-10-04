@@ -419,27 +419,34 @@ function cbCover(course, pl, D){
       ${danger.length?`<div class="cb-danger"><b>Where the big numbers live</b>${danger.map(d=>`<span>${d.num} <i>double+ ${cbPc(d.oddsTee.dbl)}%</i></span>`).join('')}</div>`:''}
       <div class="cb-cover-fill"><span>Date <i></i></span><span>Tees <i></i></span><span>Target <i></i></span></div>
       <div class="cb-legal">Tournament-compliant: 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1). Notes written in it must be the player's or the caddie's.</div>
-      <div class="cb-cover-note">Made ${cbE(new Date(pl.madeAt).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}))}${pl.sheet?` · pins: ${cbE(pl.sheet)}`:' · pins: middle of each green'}. Every number is your plan on your own pattern; the odds and the misses are modelled from the expected-strokes data, not measured.</div>
+      <div class="cb-cover-note">Made ${cbE(new Date(pl.madeAt).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}))}${pl.sheet?` · pins: ${cbE(pl.sheet)}`:' · pins: middle of each green'} · ${cbE(typeof planEnvTxt==='function'?planEnvTxt(pl.env):'stock yardages')}. Every number is your plan on your own pattern; the odds and the misses are modelled from the expected-strokes data, not measured.</div>
     </div>`;
 }
 
 /* ---------------- YOUR NUMBERS ----------------
    What a caddie carries for the player: each club's carry and total, the part swings, the 86%
    left-right band and any side miss the plans allow for. From the bag as it stands. */
-function cbNumbers(){
+function cbNumbers(pl){
   const yu=(typeof ydUnit==='function')?ydUnit():'yd';
   const clubs=(STATE.clubs||[]).filter(c=>c.type!=='putter').map(c=>({c, p:(typeof perf==='function'?perf(c.id):{})||{}, pr:(STATE.partials||{})[c.id]||{}}))
     .filter(x=>x.p.total||x.p.carry).sort((a,b)=>(b.p.total||b.p.carry)-(a.p.total||a.p.carry));
   const fb={tq:0.92, half:0.78, third:0.62};
-  const part=(x,k)=>{ const t=x.pr[k]!=null?x.pr[k]:((x.p.total||x.p.carry)*fb[k]); return t?cbYd(t):'—'; };
+  /* in the air the PLAN was made for (pl.env, today's when it is current), so the page agrees with
+     every hole in the book: carry scales with the air, roll does not; a part swing keeps its
+     club's carry-to-total split */
+  const env=pl&&pl.env, f=(env&&env.on&&env.f)?env.f:1;
+  clubs.forEach(x=>{ const c=x.p.carry, t=x.p.total||c, ratio=(c&&t)?c/t:0.97;
+    x.a={ carry:c?c*f:c, total:t?(c?c*f:t*ratio*f)+Math.max(0,t-(c||t*ratio)):t,
+          part:k=>{ const T=x.pr[k]!=null?x.pr[k]:(t*fb[k]); return T?T*ratio*f+T*(1-ratio):null; } }; });
+  const part=(x,k)=>{ const t=x.a.part(k); return t?cbYd(t):'—'; };
   const AB=STATE.aimBias||{};
   const rows=clubs.map(x=>`<tr><td><b>${cbE(x.c.label)}</b>${x.c.loft?` <i>${cbE(String(x.c.loft).replace(/°/g,''))}°</i>`:''}</td>
-      <td>${x.p.carry?cbYd(x.p.carry):'—'}</td><td><b>${cbYd(x.p.total||x.p.carry)}</b></td>
+      <td>${x.a.carry?cbYd(x.a.carry):'—'}</td><td><b>${cbYd(x.a.total||x.a.carry)}</b></td>
       <td>${part(x,'tq')}</td><td>${part(x,'half')}</td><td>${part(x,'third')}</td>
-      <td>${x.p.carry&&typeof disp86==='function'?'±'+cbYd(disp86(x.p.carry)):'—'}</td>
+      <td>${x.a.carry&&typeof disp86==='function'?'±'+cbYd(disp86(x.a.carry)):'—'}</td>
       <td>${AB[x.c.id]&&Math.abs(AB[x.c.id].lat)>=1?`${cbYd(Math.abs(AB[x.c.id].lat))}${AB[x.c.id].lat>0?'R':'L'}`:''}</td></tr>`).join('');
   return `<div class="cb-page cb-nums">
-      <div class="cb-notes-h">Your numbers <span>${yu} · stock, standard conditions</span></div>
+      <div class="cb-notes-h">Your numbers <span>${yu} · ${env&&env.on?cbE(planEnvTxt(env)):'stock'}</span></div>
       <table class="cb-nt"><tr><th>Club</th><th>Carry</th><th>Total</th><th>¾</th><th>½</th><th>⅓</th><th>86% L/R</th><th>Miss</th></tr>${rows}</table>
       <div class="cb-cover-note">Part swings are totals. 86% L/R is the band that catches 86 of 100 full swings. Miss is the side miss your plans allow for.</div>
     </div>`;
@@ -597,7 +604,7 @@ function cbDocHTML(course, pages){
 
 /* the 40 pages: cover · your numbers | scorecard + notes · hole | green, 1 to 18 · back cover (open notes) */
 function cbBookPages(course, pl, D){
-  const P=[cbCover(course, pl, D), cbNumbers(), cbBack(course, D)];
+  const P=[cbCover(course, pl, D), cbNumbers(pl), cbBack(course, D)];
   D.forEach((d,k)=>{ P.push(cbHolePage(course, pl, d, k+2)); P.push(cbGreenPage(course, pl, d)); });
   while(P.length<CB_PAGES-1) P.push(cbNotes(P.length));
   P.push(cbBackCover());
@@ -612,6 +619,17 @@ function cbPrintCaddyBook(courseArg, opts){
   const course=(courseArg&&courseArg.holes)?courseArg:(typeof pmSetupCourse==='function')?pmSetupCourse():null;
   const pl=course&&(typeof pmPlans==='function')?pmPlans()[pmCourseKey(course)]:null;
   if(!course || !pl){ if(typeof toast==='function') toast('Plan this round first — the caddy book is made from the plan'); return; }
+  if(typeof pmPlanStamp==='function' && !(typeof pmRound==='function' && pmRound()) && pmPlanStamp(course)!==pl.stamp){
+    const fNow=(typeof planCarryFactor==='function')?planCarryFactor():1, fThen=(pl.env&&pl.env.f)||1;
+    const air=Math.abs(fNow-fThen)>0.0005 || !!(pl.env&&pl.env.on)!==!!window.adjustOn;
+    const why=air?`It was made for ${planEnvTxt(pl.env)}; today is ${planEnvTxt(planEnv())}.`:'Your clubs, pins, lines or preferences have changed since.';
+    if(confirm(`This plan is out of date. ${why}\n\nOK: rebuild the plan now (then tap Caddy book again).\nCancel: make the book from the plan as it is.`)){
+      const ci=(STATE.courses||[]).indexOf(course);
+      window.pmSetupSel=Object.assign({}, window.pmSetupSel||{}, {c:ci<0?0:ci});
+      pmOpen(); pmPlanOpen(); pmPlanBuild();
+      return;
+    }
+  }
   const w=window.open('','_blank');
   if(!w){ if(typeof toast==='function') toast('Allow pop-ups to open the caddy book'); return; }
   w.document.open(); w.document.write(`<!doctype html><title>Caddy Book</title><body style="font-family:Arial,sans-serif;padding:30px;color:#0C2340"><h2>Preparing your caddy book…</h2><p id="p">Hole 1</p></body>`); w.document.close();

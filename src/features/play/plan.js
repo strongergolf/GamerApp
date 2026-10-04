@@ -25,7 +25,8 @@ function pmSetupCourse(){ const cs=STATE.courses||[]; return cs[(window.pmSetupS
 /* Everything a plan depends on. A plan made before any of it changed says so. */
 function pmPlanStamp(c){
   const k=pmCourseKey(c), sh=(typeof cfActiveSheet==='function')?cfActiveSheet(k):null;
-  const bag=(typeof aimClubs==='function'?aimClubs():[]).map(x=>`${x.id}:${Math.round(x.carry)}/${Math.round(x.total)}`).join(',');
+  const bag=(STATE.clubs||[]).filter(x=>x.type!=='putter').map(x=>{ const p=(typeof perf==='function'?perf(x.id):{})||{}; return `${x.id}:${Math.round(p.carry||0)}/${Math.round(p.total||0)}`; }).join(',')
+    + `|air${window.adjustOn&&typeof carryFactor==='function'?carryFactor().toFixed(4):'off'}`;   /* the plan plays today's air (planCarryFactor) */
   return [k, (c.holes||[]).length, typeof stratPosture==='function'?stratPosture():'',
           typeof stratSkillKey==='function'?stratSkillKey():'', sh?sh.id+JSON.stringify(sh.pins||{})+'|next-shot':'-',   /* a pin sheet plan changed with the next-shot model; a middle-pin plan did not */
           JSON.stringify(STATE.strategy||{}), bag, pmAimsStamp(c), 'engine'+(window.STRAT_ENGINE||1),
@@ -164,6 +165,7 @@ function pmPlanBuild(){
     if(job.i>=job.n){
       const sh=(typeof cfActiveSheet==='function')?cfActiveSheet(key):null;
       pmPlans()[key]={ madeAt:Date.now(), courseName:c.name||'Course', stamp:pmPlanStamp(c),
+                       env:(typeof planEnv==='function')?planEnv():null,
                        sheet:sh?(sh.name||'Pin sheet'):null, posture:stratPosture(),
                        holes:job.holes, notes:(prev&&prev.notes)||{} };
       saveState(); window.pmPlanJob=null; buildPlay(); return;
@@ -252,7 +254,7 @@ function pmSetupPlanHTML(c){
   const t=pmPlanTotal(pl), stale=pmPlanStamp(c)!==pl.stamp, d=t.exp-t.par;
   return `<div class="pm-plancard">
       <div class="pm-plancard-h">Your plan <span>made ${pmWhen(pl.madeAt)}</span></div>
-      <p>${t.n} hole${t.n===1?'':'s'} · plays <b>${t.exp.toFixed(1)}</b> (${d>=0?'+':''}${d.toFixed(1)} vs par ${t.par})${pl.sheet?` · pins: ${escapeHtml(pl.sheet)}`:' · pins: middle of each green'}</p>
+      <p>${t.n} hole${t.n===1?'':'s'} · plays <b>${t.exp.toFixed(1)}</b> (${d>=0?'+':''}${d.toFixed(1)} vs par ${t.par})${pl.sheet?` · pins: ${escapeHtml(pl.sheet)}`:' · pins: middle of each green'}${typeof planEnvTxt==='function'?` · air: ${escapeHtml(planEnvTxt(pl.env))}`:''}</p>
       ${stale?`<p class="pm-warn">Made before your clubs, pins, preferences or lines changed. Rebuild it, or take it as it is.</p>`:''}
       <label class="pm-plan-use"><input type="checkbox" id="pm-plan-use" checked> Take this plan onto the course</label>
       <div class="pm-plan-row">
@@ -291,7 +293,7 @@ function pmPlanHTML(){
   }).join('');
   const d=t.exp-t.par;
   return `<div class="pm-setup pm-pv">${head}
-      <div class="pm-pv-sum"><b>${t.exp.toFixed(1)}</b><span>${d>=0?'+':''}${d.toFixed(1)} vs par ${t.par} · made ${pmWhen(pl.madeAt)}${pl.sheet?` · ${escapeHtml(pl.sheet)}`:''}</span></div>
+      <div class="pm-pv-sum"><b>${t.exp.toFixed(1)}</b><span>${d>=0?'+':''}${d.toFixed(1)} vs par ${t.par} · made ${pmWhen(pl.madeAt)}${pl.sheet?` · ${escapeHtml(pl.sheet)}`:''}${typeof planEnvTxt==='function'?` · ${escapeHtml(planEnvTxt(pl.env))}`:''}</span></div>
       <p class="pm-note">Pick a line for each hole and add what you want to remember. The numbers are expected strokes for the hole. <b>✎</b> opens the hole on the Plan page: drag your own shots there and they are saved as Your line (the model plays the rest of the hole from your last one); Rebuild to bring them in. At Start the plan is frozen onto the round, and nothing on the course works anything out again.</p>
       ${holes}
       <div class="pm-pv-done">
