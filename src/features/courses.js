@@ -515,6 +515,15 @@ function cfHazardSpan(hole, from, to, hz){
 }
 /* Every hazard the line of play crosses, nearest first. `to` defaults to the cut. */
 const CF_COVER_TYPES = { water:'penalty area', sand:'bunker', oob:'out of bounds' };
+/* THE COURSE'S YARDAGE MARKERS for a hole, in its field frame: hole.refs, kept as lat/lon so
+   they survive any redraw of the hole. They come from the course data — the shipped course
+   (course-refs.mjs adds a surveyed list) or OpenStreetMap when the course is mapped with them.
+   [{x, y, s}] — s the name printed beside it. */
+function cfHoleRefs(hole){
+  const R=hole&&hole.refs; if(!R||!R.length) return [];
+  return R.map(r=>{ if(r.x!=null&&r.y!=null) return {x:r.x, y:r.y, s:r.s||''};
+    const q=(hole.geo&&r.lat!=null)?cfLatLonToField(hole, r.lat, r.lon):null; return q?{x:q.x, y:q.y, s:r.s||''}:null; }).filter(Boolean);
+}
 function cfCoverNumbers(hole, from, to){
   const target=to||cfPin(hole);
   if(!hole||!from||!target) return [];
@@ -790,12 +799,18 @@ function osmTreeCircle(lat,lon,rM){
   return pts;
 }
 function osmParse(elements){
-  const f={holes:[],greens:[],fairways:[],tees:[],bunkers:[],water:[],trees:[]};
+  const f={holes:[],greens:[],fairways:[],tees:[],bunkers:[],water:[],trees:[],refs:[]};
   let treeNodes=0;
   (elements||[]).forEach(el=>{
     const t=el.tags; if(!t) return;
     const geo=el.geometry;
     const g=t.golf;
+    /* YARDAGE MARKERS, if the course is mapped with them: sprinkler heads and distance plates,
+       kept as points (lat/lon) and named by their ref, name or distance */
+    if(g && el.type==='node' && /^(sprinkler|sprinkler_head|distance_marker|yardage_marker|yardage)$/.test(g) && el.lat!=null){
+      f.refs.push({lat:el.lat, lon:el.lon, s:String(t.ref||t.name||t.distance||'').slice(0,12), hole:parseInt(t['golf:hole']||t.hole)||null});
+      return;
+    }
     if(g){
       if(!geo||!geo.length) return;
       /* the hole's handicap tag is its stroke index; a feature carrying a hole number (ref)
@@ -895,11 +910,18 @@ function osmBuildCourse(name, parsed, meta){
     return {geo:x.geo, hi: i>=0 ? i : osmNearestHoleIdx(osmCentroid(x.geo),parsed.holes,ref,which)}; });
   const A={greens:assign(parsed.greens,'end'),fairways:assign(parsed.fairways),tees:assign(parsed.tees,'start'),
     bunkers:assign(parsed.bunkers),water:assign(parsed.water),trees:assign(parsed.trees||[])};
+  /* a marker belongs to the hole it names, else the hole whose line it is nearest */
+  const refsBy=(parsed.refs||[]).map(r=>{ const i=byNum(r.hole); return {r, hi: i>=0 ? i : osmNearestHoleIdx({lat:r.lat, lon:r.lon}, parsed.holes, ref)}; });
   const pick=(arr,hi)=>arr.filter(x=>x.hi===hi).map(x=>x.geo);
-  const holes=parsed.holes.map((h,hi)=>osmBuildHole(h,{
-    greens:pick(A.greens,hi),fairways:pick(A.fairways,hi),tees:pick(A.tees,hi),
-    bunkers:pick(A.bunkers,hi),water:pick(A.water,hi),trees:pick(A.trees,hi)
-  },ref)).sort((a,b)=>(a.num||99)-(b.num||99));
+  const holes=parsed.holes.map((h,hi)=>{
+    const o=osmBuildHole(h,{
+      greens:pick(A.greens,hi),fairways:pick(A.fairways,hi),tees:pick(A.tees,hi),
+      bunkers:pick(A.bunkers,hi),water:pick(A.water,hi),trees:pick(A.trees,hi)
+    },ref);
+    const R=refsBy.filter(x=>x.hi===hi).map((x,k)=>({lat:x.r.lat, lon:x.r.lon, s:x.r.s||('S'+(k+1)), src:'osm'}));
+    if(R.length) o.refs=R;
+    return o;
+  }).sort((a,b)=>(a.num||99)-(b.num||99));
   const c={id:(meta&&meta.id)||cfUID(), name, source:'osm', attribution:'© OpenStreetMap contributors', holes};
   if(meta&&meta.osm) c.osm=meta.osm;
   c.mapAt=Date.now();
@@ -965,7 +987,7 @@ function cfOsmImport(){ window.osmTarget=null; return cfOsmSearch(); }
 /* Golf features INSIDE the course's own boundary, so a neighbouring course cannot leak in;
    a box around it only when the course has no boundary on the map (mapped as a point). */
 async function cfOsmFetch(x, set){
-  const body=a=>`(way[golf](${a});way[natural=wood](${a});way[landuse=forest](${a});way[natural=scrub](${a});way[natural=tree_row](${a});node[natural=tree](${a}););out geom;`;
+  const body=a=>`(way[golf](${a});node[golf~"^(sprinkler|sprinkler_head|distance_marker|yardage_marker|yardage)$"](${a});way[natural=wood](${a});way[landuse=forest](${a});way[natural=scrub](${a});way[natural=tree_row](${a});node[natural=tree](${a}););out geom;`;
   const sel = x.type==='R' ? `rel(${x.id})` : x.type==='W' ? `way(${x.id})` : null;
   const hasHoles=d=>(d.elements||[]).some(e=>e.tags&&e.tags.golf==='hole');
   if(sel){
@@ -1112,7 +1134,7 @@ Object.assign(window, {
   cfFieldToLatLon, cfLatLonToField, cfPointInPoly, cfDistPtSeg, cfDistToPoly,
   cfLieAt, cfShotLie, cfCarryLie, CF_TEE_TOL, cfSgLie, cfIsPenalty, cfIsRecovery, CF_LIE_LABEL, CF_LIE_ORDER, CF_RECOVERY_ADV, CF_TREES_NEAR_YD, CF_TREES_FULL_YD, CF_TREES_NEAR_FRAC,
   osmSpanM, osmTreeCircle, cfDistToHazardYd, cfHcp,
-  cfSegHit, cfSegPolyFirstHit, cfSegPolyAllHits, cfHazardSpan, cfCoverNumbers, CF_COVER_TYPES, cfRunwayYd, cfRunwayAdj, CF_RUNWAY_MAX,
+  cfSegHit, cfSegPolyFirstHit, cfSegPolyAllHits, cfHazardSpan, cfHoleRefs, cfCoverNumbers, CF_COVER_TYPES, cfRunwayYd, cfRunwayAdj, CF_RUNWAY_MAX,
   cfExpectedStrokes, cfShotContext,
   osmToMeters, osmCentroid, osmParse, osmNearestHoleIdx, osmBuildHole, osmBuildCourse, cfFetchJSON, cfOverpass, cfOsmImport, cfImportBox, OSM_FILLER, cfOsmBias, osmKm, cfOsmSearch, cfOsmFetch, cfOsmPick, cfOsmRefresh,
   CF_TEE_SETS, cfTeeBoxFor, cfSetTeeBoxOn, cfSetTeeBox, cfTeeSetYards, cfTeeBoxHTML, cfLoadPresets,

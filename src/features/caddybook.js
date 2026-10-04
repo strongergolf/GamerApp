@@ -279,7 +279,7 @@ function cbHolePage(course, pl, d, pageNo){
           ${sec('Into the green', into)}
           ${d.par<=3&&d.oddsIn?cbOdds(d.oddsIn):''}
           ${d.par<=3?'':sec('If the tee shot goes wrong', miss)}
-          ${(()=>{ const M=(((STATE.play||{}).marks||{})[(course.id||course.name)+'|'+h.num]||[]).filter(m=>m.t==='ref');
+          ${(()=>{ const M=(typeof cfHoleRefs==='function')?cfHoleRefs(h):[];
             if(!M.length || typeof mkRefFMB!=='function') return '';
             return sec('Yardage marks <span class="cb-sec-s">F · M · B</span>', M.map(m=>{ const v=mkRefFMB(h,m); return `<div class="cb-l"><b>${cbE(m.s||'')}</b> ${v?`${v.f!=null?cbYd(v.f):'—'} · <b>${cbYd(v.m)}</b> · ${v.b!=null?cbYd(v.b):'—'}`:'<i>on the green</i>'}</div>`; }).join('')); })()}
           ${note?sec('Note', `<div class="cb-l cb-note">${cbE(note)}</div>`):''}

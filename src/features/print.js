@@ -382,14 +382,15 @@ function prHoleSVG(c, h, pl){
   s+=`<rect x="${h.tee.x-3*u}" y="${h.tee.y-3*u}" width="${6*u}" height="${6*u}" fill="#0C2340"/>`;
   const pin=(typeof cfPin==='function'?cfPin(h):null)||h.pin;
   if(pin) s+=`<line x1="${pin.x}" y1="${pin.y}" x2="${pin.x}" y2="${pin.y-13*u}" stroke="#0C2340" stroke-width="${0.9*u}"/><polygon points="${pin.x},${pin.y-13*u} ${pin.x+7*u},${pin.y-10.5*u} ${pin.x},${pin.y-8*u}" fill="#d33"/>`;
+  /* the course's yardage markers (sprinkler heads, plates), with front · middle · back */
+  if(typeof cfHoleRefs==='function') cfHoleRefs(h).forEach(m=>{ const r=3.2*u, lab=(typeof mkRefTxt==='function')?mkRefTxt(h, m):(m.s||'');
+    s+=`<circle cx="${m.x}" cy="${m.y}" r="${r}" fill="#ffffff" stroke="#0C2340" stroke-width="${0.9*u}"/><circle cx="${m.x}" cy="${m.y}" r="${1.1*u}" fill="#0C2340"/>
+      <text x="${m.x+r*1.6}" y="${m.y}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${5.6*u}" fill="#0C2340" stroke="#ffffff" stroke-width="${1.6*u}" paint-order="stroke">${String(lab).replace(/</g,'&lt;')}</text>`; });
   /* the golfer's marks */
   const ink=col=>PR_INK[col]||col;
   M.forEach(m=>{
     if(m.t==='x'){ const r=4.5*u; s+=`<path d="M${m.x-r},${m.y-r}L${m.x+r},${m.y+r}M${m.x+r},${m.y-r}L${m.x-r},${m.y+r}" stroke="${ink(m.c)}" stroke-width="${1.8*u}" stroke-linecap="round"/>`; }
     else if(m.t==='line') s+=`<polyline points="${pts(m.pts)}" fill="none" stroke="${ink(m.c)}" stroke-width="${1.6*u}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    else if(m.t==='ref'){ const r=3.2*u, lab=(typeof mkRefTxt==='function')?mkRefTxt(h, m):(m.s||'');
-      s+=`<circle cx="${m.x}" cy="${m.y}" r="${r}" fill="#ffffff" stroke="#0C2340" stroke-width="${0.9*u}"/><circle cx="${m.x}" cy="${m.y}" r="${1.1*u}" fill="#0C2340"/>
-        <text x="${m.x+r*1.6}" y="${m.y}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${5.6*u}" fill="#0C2340" stroke="#ffffff" stroke-width="${1.6*u}" paint-order="stroke">${String(lab).replace(/</g,'&lt;')}</text>`; }
     else if(m.t==='text') s+=`<text x="${m.x}" y="${m.y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${7.5*u}" fill="${ink(m.c)}" stroke="#ffffff" stroke-width="${2*u}" paint-order="stroke">${String(m.s).replace(/</g,'&lt;')}</text>`;
   });
   return `<svg viewBox="${B.x} ${B.y} ${B.w} ${B.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;

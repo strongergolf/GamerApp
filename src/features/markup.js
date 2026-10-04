@@ -60,7 +60,6 @@ function mkBarHTML(hole){
         ${btn(T.note==='x',"mkSet('note','x')",'✕<span class="mk-l"> Miss</span>','A red X: never miss here')}
         ${btn(T.note==='line',"mkSet('note','line')",'〰<span class="mk-l"> Line</span>','Draw a line')}
         ${btn(T.note==='text',"mkSet('note','text')",'Aa<span class="mk-l"> Note</span>','Tap where the note goes')}
-        ${btn(T.note==='ref',"mkSet('note','ref')",'◎<span class="mk-l"> Yds</span>','A sprinkler head or yardage plate: its front / middle / back, here and in the caddy book')}
         ${btn(T.note==='erase',"mkSet('note','erase')",'⌫','Tap a mark to remove it')}
         ${(T.note==='x'||T.note==='line'||T.note==='text')?`<span class="mk-dots">${MK_COLORS.map(([c,l])=>`<button type="button" class="mk-dot${T.color===c?' on':''}" style="background:${c}" onclick="mkSet('color','${c}')" aria-label="${l}"></button>`).join('')}</span>`:''}
       </div>`;
@@ -77,7 +76,7 @@ function mkBarHTML(hole){
     const yours=hole.src&&hole.src.tee==='user';
     tools=`<div class="mk-row"><span class="mk-hint">Drag the tee to where you play from${yours?' · <b>yours</b>':''}</span>${yours?btn(false,'stratTeeReset()',"Map's tee"):''}</div>`;
   }
-  const hint = e==='notes' ? (T.note==='line'?'Drag to draw':T.note==='erase'?'Tap a mark to remove it':T.note==='ref'?'Tap a sprinkler head or plate on the photo':'Tap the map')
+  const hint = e==='notes' ? (T.note==='line'?'Drag to draw':T.note==='erase'?'Tap a mark to remove it':'Tap the map')
              : e==='shapes' ? (T.shape==='erase'?'Tap a shape to remove it':T.method==='wand'?'Tap inside it on the photo':'Tap points around it')
              : '';
   return `<div class="ho-banner mk-bar">
@@ -108,12 +107,6 @@ function mkPointer(phase, p){
     else if(T.note==='text'){
       const s=(prompt('Note for this spot:')||'').trim().slice(0,60); if(!s) return;
       mkAddMark(key, {t:'text', x:Math.round(p.x), y:Math.round(p.y), s, c:T.color});
-    } else if(T.note==='ref'){
-      /* a YARDAGE MARKER — a sprinkler head or a plate: its front / middle / back are worked out
-         from where it sits, wherever it is drawn, so they follow the green if its shape is fixed */
-      const n=mkMarks(key).filter(m=>m.t==='ref').length+1;
-      const s=(prompt('Name this marker (blank for S'+n+'):', '')||'').trim().slice(0,12) || ('S'+n);
-      mkAddMark(key, {t:'ref', x:Math.round(p.x), y:Math.round(p.y), s});
     } else if(T.note==='erase') mkEraseMark(key, p);
     buildHoleOverlay();
     return;
@@ -153,10 +146,16 @@ function mkEraseMark(key, p){
 }
 /* drawn on the Plan page and the Play map; k is the label scale (12px text = 30k units) */
 function mkMarksSVG(hole, k){
+  k=k>0?k:1;
+  /* the course's own yardage markers (hole.refs, from the course data) come first, notes or not */
+  const refs=(typeof cfHoleRefs==='function'?cfHoleRefs(hole):[]).map(r=>mkRefSVG(hole, r, k)).join('');
+  return refs + mkNotesSVG(hole, k);
+}
+function mkNotesSVG(hole, k){
   const c=(typeof cfCourseOf==='function')?cfCourseOf(hole):null; if(!c) return '';
   const L=(STATE.strategy&&STATE.strategy.layers)||{}; if(L.notes===false) return '';
   const M=((STATE.play||{}).marks||{})[(c.id||c.name)+'|'+(hole.num||0)]; if(!M||!M.length) return '';
-  k=k>0?k:1; const NS='vector-effect="non-scaling-stroke"';
+  const NS='vector-effect="non-scaling-stroke"';
   return `<g class="mk-marks">${M.map(m=>{
     if(m.t==='x'){ const r=22*k;
       return `<g stroke-linecap="round"><path d="M${m.x-r},${m.y-r}L${m.x+r},${m.y+r}M${m.x+r},${m.y-r}L${m.x-r},${m.y+r}" stroke="rgba(0,0,0,.45)" stroke-width="6" ${NS}/>
@@ -164,13 +163,14 @@ function mkMarksSVG(hole, k){
     if(m.t==='line'){ const pts=m.pts.map(q=>q.x+','+q.y).join(' ');
       return `<polyline points="${pts}" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" ${NS}/>
         <polyline points="${pts}" fill="none" stroke="${m.c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${NS}/>`; }
-    if(m.t==='ref') return mkRefSVG(hole, m, k);
     if(m.t==='text') return `<text x="${m.x}" y="${m.y}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,-apple-system,'Segoe UI',Arial,sans-serif" font-weight="800"
         font-size="${(32*k).toFixed(1)}" fill="${m.c}" stroke="rgba(0,0,0,.6)" stroke-width="${(7*k).toFixed(1)}" paint-order="stroke" stroke-linejoin="round">${escapeHtml(m.s)}</text>`;
     return '';
   }).join('')}</g>`;
 }
-/* a yardage marker: a ring, and its name with front · middle · back to the green */
+/* A YARDAGE MARKER from the course data (a sprinkler head or a plate — see cfHoleRefs): a ring,
+   and its name with front · middle · back to the green, worked out from where it sits so they
+   follow the green if its shape is fixed */
 function mkRefFMB(hole, m){
   const g=(typeof pmGreenNumbers==='function')?pmGreenNumbers(hole, {x:m.x, y:m.y}):null;
   return (g && !g.onGreen && g.mid!=null) ? {f:g.front, m:g.mid, b:g.back} : null;
@@ -329,6 +329,6 @@ function mkSimplify(pts, eps){
   return rdp(pts.slice(0,half+1)).slice(0,-1).concat(rdp(pts.slice(half).concat([pts[0]])).slice(0,-1));
 }
 
-Object.assign(window, { mkRefFMB, mkRefTxt, mkRefSVG, MK_COLORS, MK_SHAPES, MK_RADIUS_YD, MK_TOL, MK_LAT_YD, mkS, mkCur, mkKey, mkMarks, mkEditing, mkOpen, mkSet, mkSpread, mkBarHTML,
+Object.assign(window, { mkRefFMB, mkRefTxt, mkRefSVG, mkNotesSVG, MK_COLORS, MK_SHAPES, MK_RADIUS_YD, MK_TOL, MK_LAT_YD, mkS, mkCur, mkKey, mkMarks, mkEditing, mkOpen, mkSet, mkSpread, mkBarHTML,
   mkPointer, mkDraftPaint, mkAddMark, mkEraseMark, mkMarksSVG, mkDraftSVG, mkShapesSnapshot, mkShapesChanged, mkArea, mkAddShape, mkEraseShape,
   mkTraceFinish, mkTraceCancel, mkUndoLast, MK_IMG, mkLoadImg, mkWandAt, mkGrow, mkContour, mkSimplify });
