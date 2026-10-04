@@ -20,7 +20,10 @@
 // Everything is the plan you built (Play -> Plan this round) on your own pattern and the
 // expected-strokes data; the odds and the miss plays are modelled, and the cover says so.
 
-const CB_PAGES = 40, CB_CARDS = 20, CB_NOTES = 1;
+/* 40 pages of 4¼ × 5½ on 10 half-sheets (5 letter sheets, both sides, cut once across), folded and
+   nested into one saddle-stitched booklet (Mark, 2026-10-04: fold and staple, like a printed
+   yardage book; one cut a sheet is fine). CB_CARDS is the book's 20 leaves. */
+const CB_PAGES = 40, CB_CARDS = 20, CB_NOTES = 1, CB_HALVES = CB_PAGES/4;
 /* the scale limit: 3/8 in to 5 yd. The green map prints 3.69 in wide at most, so its frame is at
    least 3.69 / (0.375/5) = 49.2 yd across; 52 leaves room for a printer's rounding. */
 const CB_SCALE_IN_PER_5YD = 0.375, CB_GREEN_MIN_YD = 52;
@@ -487,18 +490,31 @@ function cbBackCover(){
    TR TL BR BL. Bound on the left, a spread is the back of one card and the front of the next:
    with the hole on an odd page and its green on the next even one, every hole opens as
    hole | green. */
+/* SADDLE-STITCH IMPOSITION. Each letter sheet is two half-sheets (top, bottom), cut apart across
+   the middle; each half folds down its centre into four pages, and the ten halves nest one inside
+   the next — sheet 1 top outermost, sheet 5 bottom in the middle — stapled on the fold.
+   Half k (0 = outermost) of an N-page book carries
+     outside: left N−1−2k, right 2k          inside: left 2k+1, right N−2−2k
+   so the outermost half is the back cover | cover outside and pages 1 | N−2 inside. The front of
+   a sheet is the halves' outsides; the back their insides, as seen after a long-edge flip (behind
+   the front's left page is the back's right). Pages carry their side in the spread (left page
+   odd, right page even) for the gutter and the page number. */
 function cbSheets(pages, booklet){
   const P=pages.slice(); while(P.length<CB_PAGES) P.push('<div class="cb-page"></div>');
-  const side=(q4)=>`<div class="cb-sheet">${q4.map(x=>`<div class="cb-q">${x}</div>`).join('')}<div class="cb-cut-v"></div><div class="cb-cut-h"></div></div>`;
+  const N=P.length;
+  const q=i=>`<div class="cb-q ${i%2?'cb-pl':'cb-pr'}">${P[i]}</div>`;
+  const side=(ix, front)=>`<div class="cb-sheet">${ix.map(q).join('')}
+      <div class="cb-fold" style="top:0"></div><div class="cb-fold" style="top:5.5in"></div>
+      <div class="cb-cut-h"><span>✂ cut</span></div>${front?'<div class="cb-fold-l">fold</div><div class="cb-fold-l" style="top:5.62in">fold</div>':''}</div>`;
   let out='';
   if(booklet){
-    for(let sh=0; sh<CB_CARDS/4; sh++){
-      const c=k=>4*sh+k;
-      out+=side([P[2*c(0)], P[2*c(1)], P[2*c(2)], P[2*c(3)]]);
-      out+=side([P[2*c(1)+1], P[2*c(0)+1], P[2*c(3)+1], P[2*c(2)+1]]);
+    for(let sh=0; sh<N/8; sh++){
+      const t=2*sh, b=2*sh+1;
+      out+=side([N-1-2*t, 2*t, N-1-2*b, 2*b], true);
+      out+=side([2*t+1, N-2-2*t, 2*b+1, N-2-2*b], false);
     }
   } else {
-    for(let k=0;k<P.length;k+=4) out+=side(P.slice(k,k+4));
+    for(let k=0;k<N;k+=4) out+=side([k,k+1,k+2,k+3].filter(i=>i<N), false);
   }
   return out;
 }
@@ -513,7 +529,11 @@ function cbDocHTML(course, pages){
     .cb-bar p{flex-basis:100%;font-size:11.5px;opacity:.85;line-height:1.4}
     .cb-set{display:none} body.bk .cb-set.bk, body.ro .cb-set.ro{display:block}
     .cb-sheet{position:relative;width:8.5in;height:11in;margin:14px auto;background:#fff;display:grid;grid-template-columns:4.25in 4.25in;grid-template-rows:5.5in 5.5in;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-    .cb-cut-v{position:absolute;left:4.25in;top:0;bottom:0;border-left:.5px dashed #c8d2dc}
+    /* the fold: a short tick at each edge of a half, never a line through the pages */
+    .cb-fold{position:absolute;left:4.25in;width:0;height:5.5in;pointer-events:none}
+    .cb-fold::before,.cb-fold::after{content:"";position:absolute;left:0;height:.14in;border-left:.6px solid #9fb0c2}
+    .cb-fold::before{top:0}.cb-fold::after{bottom:0}
+    .cb-fold-l{position:absolute;left:4.25in;top:.12in;transform:translateX(-50%);font-size:5pt;letter-spacing:.12em;text-transform:uppercase;color:#9fb0c2}
     .cb-gh{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #00853F;padding-bottom:3px}
     .cb-gnum{font-size:16pt;font-weight:800;line-height:1}.cb-gt{font-size:6pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#00853F}
     .cb-gs{font-size:7pt;color:#3a5a7a}.cb-gs b{color:#0C2340;font-size:8.5pt}
@@ -522,7 +542,8 @@ function cbDocHTML(course, pages){
     .cb-nogreen{display:flex;align-items:center;justify-content:center;height:100%;color:#8aa0b6;border:.5px dashed #c0cedd}
     .cb-gtxt{display:flex;gap:8px}.cb-gcol{flex:1;min-width:0}
     .cb-write-g{grid-template-columns:1.6fr 1fr 1fr}
-    .cb-cut-h{position:absolute;top:5.5in;left:0;right:0;border-top:.5px dashed #c8d2dc}
+    .cb-cut-h{position:absolute;top:5.5in;left:0;right:0;border-top:.5px dashed #9fb0c2}
+    .cb-cut-h span{position:absolute;left:.08in;top:-.07in;background:#fff;padding:0 3px;font-size:5.5pt;color:#9fb0c2}
     .cb-gpin{font-size:7pt;margin-top:2px}.cb-gpin i{font-style:normal;color:#3a5a7a}
     .cb-notes-h span{font-weight:400;letter-spacing:.02em;text-transform:none;color:#8aa0b6;margin-left:4px}
     .cb-nt{width:100%;border-collapse:collapse;font-size:7pt;text-align:center}
@@ -533,6 +554,9 @@ function cbDocHTML(course, pages){
     .cb-q{width:4.25in;height:5.5in;overflow:hidden}
     .cb-page{position:relative;width:100%;height:100%;padding:.3in .28in .26in;display:flex;flex-direction:column;font-size:7pt;line-height:1.3}
     .cb-pno{position:absolute;bottom:.12in;right:.28in;font-size:6pt;color:#8aa0b6}
+    /* the gutter: a little more room on the fold side; page numbers on the outside edge */
+    .cb-pl .cb-page{padding-right:.36in}.cb-pr .cb-page{padding-left:.36in}
+    .cb-pl .cb-pno{right:auto;left:.28in}
     .cb-mark{font-family:'Arial Narrow',Arial,sans-serif;font-weight:800;font-size:16pt;text-align:center}.cb-mark .s{color:#00853F}.cb-mark .g{color:#d96070}
     .cb-hh{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #00853F;padding-bottom:3px}
     .cb-num{font-size:22pt;font-weight:800;line-height:1}
@@ -595,7 +619,7 @@ function cbDocHTML(course, pages){
         <button type="button" class="on" id="cb-bk" onclick="document.body.className='bk';this.classList.add('on');document.getElementById('cb-ro').classList.remove('on')">Booklet</button>
         <button type="button" id="cb-ro" onclick="document.body.className='ro';this.classList.add('on');document.getElementById('cb-bk').classList.remove('on')">In reading order</button>
         <button type="button" onclick="window.print()">Print / Save as PDF</button>
-        <p><b>PDF:</b> in the print window choose <b>Save as PDF</b> as the printer (on a phone: Share → Print, then share or save the preview); keep it at 100% so the greens stay to scale. <b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. Cut each along both dashed lines into four cards, stack them in order — sheet 1 top-left, top-right, bottom-left, bottom-right, then sheet 2 … sheet 5 — and bind on the left (clip, ring or staple). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
+        <p><b>PDF:</b> in the print window choose <b>Save as PDF</b> as the printer (on a phone: Share → Print, then share or save the preview); keep it at 100% so the greens stay to scale. <b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. <b>Cut</b> each across the middle (the dashed line) into two halves. <b>Fold</b> each half down the centre, cover side out. <b>Nest</b> them: sheet 1 top half outside, sheet 1 bottom inside it, then sheet 2 top, sheet 2 bottom … sheet 5 bottom in the middle. <b>Staple</b> twice on the fold (a long-reach stapler, or close the book and staple just inside the fold). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
       </div>
       <div class="cb-set bk">${book}</div>
       <div class="cb-set ro">${order}</div>
@@ -650,5 +674,5 @@ function cbPrintCaddyBook(courseArg, opts){
   setTimeout(step, 50);
 }
 
-Object.assign(window, { cbBackCover, CB_CARDS, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
+Object.assign(window, { cbBackCover, CB_CARDS, CB_HALVES, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
   CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
