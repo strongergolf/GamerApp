@@ -455,10 +455,21 @@ function cbBack(course, D){
       <tr><td>${yu}</td>${S.map(d=>`<td>${d.yards?cbYd(d.yards):''}</td>`).join('')}<td>${S.reduce((x,d)=>x+(d.yards||0),0)?cbYd(S.reduce((x,d)=>x+(d.yards||0),0)):''}</td></tr>
       <tr><td>Plan</td>${S.map(d=>`<td>${d.exp!=null?d.exp.toFixed(1):''}</td>`).join('')}<td>${S.reduce((x,d)=>x+(d.exp||0),0).toFixed(1)}</td></tr>
       <tr class="cb-sc-w"><td>Score</td>${S.map(()=>'<td></td>').join('')}<td></td></tr></table>`; };
+  /* inside the front, opposite your numbers: the card, and lined notes under it */
   return `<div class="cb-page cb-back">
       <div class="cb-notes-h">Scorecard</div>
       ${nine(0,9,'Out')}${nine(9,18,'In')}
-      <div class="cb-found"><b>If found, please return to</b><div class="cb-line"></div><div class="cb-line"></div></div>
+      <div class="cb-notes-h" style="margin-top:4px">Notes</div>
+      ${Array.from({length:10},()=>'<div class="cb-line"></div>').join('')}
+    </div>`;
+}
+/* THE BACK COVER: open notes — a light dot grid for writing or sketching — with the "if found"
+   line and the mark at its foot */
+function cbBackCover(){
+  return `<div class="cb-page cb-backcover">
+      <div class="cb-notes-h">Notes</div>
+      <div class="cb-dots"></div>
+      <div class="cb-found"><b>If found, please return to</b><div class="cb-line"></div></div>
       ${CB_MARK}
     </div>`;
 }
@@ -558,6 +569,10 @@ function cbDocHTML(course, pages){
     .cb-sc td:first-child{text-align:left;font-weight:700;padding-left:3px}
     .cb-sc-w td{height:.22in}
     .cb-found{margin-top:auto;margin-bottom:8px;font-size:7pt}
+    .cb-backcover .cb-found{margin-top:6px;margin-bottom:4px}
+    .cb-backcover .cb-mark{font-size:12pt}
+    .cb-dots{flex:1;min-height:0;background-image:radial-gradient(circle, #b9c6d3 0.6px, transparent 0.8px);background-size:0.2in 0.2in;background-position:0 0;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;border-radius:3px}
     @media print{
       body{background:#fff}.cb-bar{display:none}
       .cb-sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}
@@ -580,12 +595,12 @@ function cbDocHTML(course, pages){
     </body></html>`;
 }
 
-/* the 40 pages: cover · your numbers | notes · hole | green, 1 to 18 · back cover */
+/* the 40 pages: cover · your numbers | scorecard + notes · hole | green, 1 to 18 · back cover (open notes) */
 function cbBookPages(course, pl, D){
-  const P=[cbCover(course, pl, D), cbNumbers(), cbNotes(0)];
+  const P=[cbCover(course, pl, D), cbNumbers(), cbBack(course, D)];
   D.forEach((d,k)=>{ P.push(cbHolePage(course, pl, d, k+2)); P.push(cbGreenPage(course, pl, d)); });
   while(P.length<CB_PAGES-1) P.push(cbNotes(P.length));
-  P.push(cbBack(course, D));
+  P.push(cbBackCover());
   return P;
 }
 /* ---------------- THE BUTTON ---------------- */
@@ -614,5 +629,5 @@ function cbPrintCaddyBook(){
   setTimeout(step, 50);
 }
 
-Object.assign(window, { CB_CARDS, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
+Object.assign(window, { cbBackCover, CB_CARDS, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
   CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
