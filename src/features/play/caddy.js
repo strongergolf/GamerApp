@@ -94,7 +94,7 @@ function pmCaddyTextHTML(h, P, nNow, rec, misses, o){
   const miss = (misses||[]).map(m=>{
     const head=`<b>${m.side[0].toUpperCase()+m.side.slice(1)}</b> <i>${pc(m.share)}% · ${escapeHtml(m.lie)}</i>`;
     if(m.txt) return `<div class="pc-l">${head}: ${escapeHtml(m.txt)}</div>`;
-    if(m.chip) return `<div class="pc-l">${head}: up and down <b>${pc(m.odds?(m.odds.par+m.odds.birdie+m.odds.eagle):0)}%</b></div>`;
+    if(m.chip) return `<div class="pc-l">${head}: up and down <b>${pc(m.ud!=null?m.ud:0)}%</b></div>`;
     return `<div class="pc-l">${head}: ${m.layup?'out to ':''}<b>${escapeHtml(m.club||'')}</b> ${m.yd?ydNum(m.yd):''} <i>${escapeHtml(m.target||'')}</i>${m.odds?` · par+ ${pc(m.odds.par+m.odds.birdie+m.odds.eagle)}%`:''}</div>`;
   }).join('');
   return `${fmb}${pinLine}

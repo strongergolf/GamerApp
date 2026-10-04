@@ -51,6 +51,23 @@ function cbHoleData(course, h, row){
   }
   d.approach=last; d.oddsIn=last.odds||null;
   d.misses=cbMisses(h, d);
+  /* THE CADDY VIEW from where the shot into the green is played (Play's Caddy tab, worked out
+     before the round): the alternatives to the planned shot, and that shot's misses around the
+     green. On a par 3 that spot is the tee. */
+  try{
+    const from=last.from, nIn=line.length;
+    const P=(typeof stratApproachPlan==='function')?stratApproachPlan(h, from, {hcp:PLAYER, nThis:nIn}):null;
+    if(P && !P.blocked && P.options){
+      const ypu=cfYardsPerUnit(h)||1, near=(a,b)=>a&&b&&Math.hypot(a.x-b.x,a.y-b.y)*ypu<3;
+      d.alts=P.options.filter(o=>!near(o.r.aim, last.aim)).map(o=>({ label:o.label, club:o.r.shot?o.r.shot.label:'', yd:o.r.playsYd||o.r.geoYd,
+        exp:nIn+o.r.mean, parPlus:(o.odds.par||0)+(o.odds.birdie||0)+(o.odds.eagle||0), target:o.r.vsPin }));
+      d.biasLat=(P.best&&P.best.sig&&+P.best.sig.biasLat)||0;
+      if(nIn>=2){
+        const r2=stratScoreShot(h, from, last.aim, null, {keep:true});
+        if(r2 && !r2.blocked) d.greenMisses=cbMisses(h, { r1:r2, line:[{from, aim:last.aim}], par, into:true, nThis:nIn });
+      }
+    }
+  }catch(e){ console.error(e); }
   return d;
 }
 /* THE LIKELIEST MISSES of the tee shot, and the play from each.
@@ -94,6 +111,9 @@ function cbMisses(h, d){
           /* around the green: the up-and-down, priced like any spot (stratOdds on one point) */
           const E=cfExpectedStrokes(h, pt, PLAYER, lie);
           const o=stratOdds(h, {samples:[{lie, w:1, e:E, dp:dp||0, pt}], cal:0, lieMix:{}}, d.nThis||1, par);
+          /* UP AND DOWN = down in two more from there, whatever the par (on a par 5 played in two
+             that is a birdie, not a par) */
+          const n0=d.nThis||1; m.ud=o?Object.entries(o.dist).filter(([sc])=>+sc<=n0+2).reduce((a,[,p])=>a+p,0):null;
           m.chip=true; m.dp=dp; m.odds=o;
         }
       }
@@ -149,6 +169,13 @@ function cbMixTxt(mix){
   const fw=(mix.fairway||0)+(mix.green||0), tr=(mix.trees||0)+(mix.water||0)+(mix.oob||0);
   return `Fwy <b>${cbPc(fw)}%</b> · rough ${cbPc(mix.rough||0)}% · sand ${cbPc(mix.sand||0)}%${tr>0.005?` · <b>trouble ${cbPc(tr)}%</b>`:''}`;
 }
+/* the alternatives to the planned shot into the green, and the side miss it allows for */
+function cbAltsHTML(d){
+  const A=(d.alts||[]).slice(0,3);
+  const bias=Math.abs(d.biasLat||0)>=1?`<div class="cb-l cb-s">Allows your ${cbYd(Math.abs(d.biasLat))} ${d.biasLat>0?'R':'L'} miss</div>`:'';
+  if(!A.length) return bias;
+  return `${bias}<div class="cb-alts">${A.map(a=>`<div class="cb-l cb-s"><b>${cbE(a.label)}</b> ${cbE(a.club)} ${cbYd(a.yd)} · ${a.exp.toFixed(2)} · par+ ${cbPc(a.parPlus)}%</div>`).join('')}</div>`;
+}
 function cbClub(s){ return (typeof pmPlanClubTxt==='function')?pmPlanClubTxt(s):(s.club||''); }
 function cbHolePage(course, pl, d, pageNo){
   const h=d.h, yu=(typeof ydUnit==='function')?ydUnit():'yd';
@@ -167,12 +194,20 @@ function cbHolePage(course, pl, d, pageNo){
       ${gn?`<div class="cb-fmb"><span>F <b>${gn.front!=null?cbYd(gn.front):'—'}</b></span><span>M <b>${gn.mid!=null?cbYd(gn.mid):'—'}</b></span><span>B <b>${gn.back!=null?cbYd(gn.back):'—'}</b></span>${gn.pin!=null?`<span>Pin <b>${cbYd(gn.pin)}</b></span>`:''}</div>`:''}
       <div class="cb-big"><b>${cbE(cbClub(ap))}</b> ${cbYd(ap.yd)} <i>${cbE(ap.aimTxt||'')}</i></div>
       ${(d.greenCovers||[]).map(c=>`<div class="cb-l cb-s">Carry <b>${cbYd(c.cover)}</b> over the ${cbE(c.label)}</div>`).join('')}
-      ${cbOdds(d.oddsIn)}` : '';
-  /* if it goes wrong */
+      ${cbOdds(d.oddsIn)}
+      ${cbAltsHTML(d)}` : '';
+  /* if it goes wrong: the tee shot's misses, then (par 4 / 5) the approach's, round the green */
+  const missLine=m=>{
+    const head=`<b>${m.side[0].toUpperCase()+m.side.slice(1)}</b> <i>${cbPc(m.share)}% · ${cbE(m.lie)}</i>`;
+    if(m.txt) return `<div class="cb-l">${head}: ${cbE(m.txt)}</div>`;
+    if(m.chip) return `<div class="cb-l">${head}: up and down <b>${cbPc(m.ud!=null?m.ud:0)}%</b></div>`;
+    return `<div class="cb-l">${head}: ${m.layup?'out to ':''}<b>${cbE(m.club||'')}</b> ${m.yd?cbYd(m.yd):''} <i>${cbE(m.target||'')}</i>${m.odds?` · par ${cbPc(m.odds.par+m.odds.birdie+m.odds.eagle)}%`:''}</div>`;
+  };
+  const around=(d.greenMisses||[]).map(missLine).join('');
   const miss=(d.misses||[]).map(m=>{
     const head=`<b>${m.side[0].toUpperCase()+m.side.slice(1)}</b> <i>${cbPc(m.share)}% · ${cbE(m.lie)}</i>`;
     if(m.txt) return `<div class="cb-l">${head}: ${cbE(m.txt)}</div>`;
-    if(m.chip) return `<div class="cb-l">${head}: up and down <b>${cbPc((m.odds&&(m.odds.par+m.odds.birdie+m.odds.eagle))||0)}%</b></div>`;
+    if(m.chip) return `<div class="cb-l">${head}: up and down <b>${cbPc(m.ud!=null?m.ud:0)}%</b></div>`;
     return `<div class="cb-l">${head}: ${m.layup?'out to ':''}<b>${cbE(m.club||'')}</b> ${m.yd?cbYd(m.yd):''} <i>${cbE(m.target||'')}</i>${m.odds?` · par ${cbPc(m.odds.par+m.odds.birdie+m.odds.eagle)}%`:''}</div>`;
   }).join('');
   return `<div class="cb-page cb-hole">
@@ -186,7 +221,9 @@ function cbHolePage(course, pl, d, pageNo){
           ${sec(d.par<=3?'Tee — into the green':'Tee', tee)}
           ${sec('Into the green', into)}
           ${d.par<=3&&d.oddsIn?cbOdds(d.oddsIn):''}
-          ${sec('If it goes wrong', miss)}
+          ${d.par<=3?cbAltsHTML(d):''}
+          ${sec(d.par<=3?'If it goes wrong':'If the tee shot goes wrong', miss)}
+          ${sec('Around the green', around)}
           ${note?sec('Note', `<div class="cb-l cb-note">${cbE(note)}</div>`):''}
         </div>
       </div>
@@ -283,6 +320,7 @@ function cbDocHTML(course, pages){
     .cb-big{font-size:9.5pt}.cb-big b{font-size:12pt;font-weight:800}.cb-big i{font-style:normal;font-size:6.5pt;color:#3a5a7a}
     .cb-l{font-size:7.4pt}.cb-l i{font-style:normal;color:#3a5a7a}.cb-s{color:#3a5a7a}.cb-s b{color:#0C2340}
     .cb-note{font-style:italic}
+    .cb-alts{margin-top:2px;padding-top:2px;border-top:.5px dashed #c0cedd}
     .cb-fmb{display:flex;gap:7px;font-size:6.5pt;color:#3a5a7a}.cb-fmb b{font-size:9pt;color:#0C2340}
     .cb-odds-bar{display:flex;height:4px;border-radius:2px;overflow:hidden;background:#e6edf4;margin:1px 0}
     .cb-odds-bar span{display:block;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -360,4 +398,4 @@ function cbPrintCaddyBook(){
   setTimeout(step, 50);
 }
 
-Object.assign(window, { CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
+Object.assign(window, { cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
