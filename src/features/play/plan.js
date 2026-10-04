@@ -153,16 +153,26 @@ function pmPlanExp(row){
 /* Solving a course is a few seconds of work on a phone, so it runs a hole at a time and says
    which hole it is on, rather than freezing the screen. */
 window.pmPlanJob = window.pmPlanJob || null;
+/* Keep the screen on while a plan or a caddy book is being worked out: a phone takes a minute,
+   and a phone that sleeps pauses the page. Its own lock, apart from Play's GPS one. */
+let PM_JOB_WAKE=null;
+async function pmJobWake(on){
+  try{
+    if(on && navigator.wakeLock && !PM_JOB_WAKE){ PM_JOB_WAKE=await navigator.wakeLock.request('screen'); PM_JOB_WAKE.addEventListener('release',()=>{ PM_JOB_WAKE=null; }); }
+    else if(!on && PM_JOB_WAKE){ const w=PM_JOB_WAKE; PM_JOB_WAKE=null; await w.release(); }
+  }catch(_){}
+}
 function pmPlanBuild(){
   if(pmRound()){ toast('The plan is frozen once a round starts'); return; }
   if(typeof optimiseShot!=='function'){ toast('The strategy engine is not loaded'); return; }
   const c=pmSetupCourse(); if(!c) return;
   const key=pmCourseKey(c), hs=c.holes||[], prev=pmPlans()[key];
   const job={key, i:0, n:hs.length, holes:{}};
-  window.pmPlanJob=job; window.pmPlanView=true; buildPlay();
+  window.pmPlanJob=job; window.pmPlanView=true; buildPlay(); pmJobWake(true);
   const step=()=>{
-    if(window.pmPlanJob!==job) return;
+    if(window.pmPlanJob!==job){ pmJobWake(false); return; }
     if(job.i>=job.n){
+      pmJobWake(false);
       const sh=(typeof cfActiveSheet==='function')?cfActiveSheet(key):null;
       pmPlans()[key]={ madeAt:Date.now(), courseName:c.name||'Course', stamp:pmPlanStamp(c),
                        env:(typeof planEnv==='function')?planEnv():null,
@@ -180,8 +190,8 @@ function pmPlanBuild(){
     else if(row.dragged && row.expMine!=null) row.pick='mine';
     job.holes[row.num]=row; job.i++;
     const pr=document.getElementById('pm-plan-prog');
-    if(pr) pr.textContent=`Planning hole ${job.i} of ${job.n}…`;
-    setTimeout(step, 0);
+    if(pr) pr.textContent=`Planning hole ${Math.min(job.i+1, job.n)} of ${job.n}…`;
+    setTimeout(step, 10);   /* a breath between holes, so a phone paints the progress */
   };
   setTimeout(step, 30);
 }
@@ -274,7 +284,7 @@ function pmPlanHTML(){
       <h2>Plan · ${escapeHtml(c?c.name||'Course':'')}</h2></div>`;
   if(window.pmPlanJob) return `<div class="pm-setup pm-pv">${head}
       <p class="pm-pv-prog" id="pm-plan-prog">Planning hole ${window.pmPlanJob.i+1} of ${window.pmPlanJob.n}…</p>
-      <p class="pm-note">Each hole is solved from the tee with your clubs, your dispersion and today's pins, then on to the green.</p></div>`;
+      <p class="pm-note">Each hole is solved from the tee with your clubs, your dispersion and today's pins, then on to the green. Keep this screen open; a phone can take a minute.</p></div>`;
   const pl=c&&pmPlans()[pmCourseKey(c)];
   if(!pl) return `<div class="pm-setup pm-pv">${head}<button type="button" class="btn btn-primary" onclick="pmPlanBuild()">Plan this round</button></div>`;
   const t=pmPlanTotal(pl), f=v=>v==null?'—':v.toFixed(2);
@@ -351,6 +361,7 @@ function pmPlanLogHTML(r){
   return `<div class="pm-plan-log">Plan made ${pmWhen(r.plan.madeAt)}, frozen at the start of the round (${pmWhen(r.plan.frozenAt)})${r.plan.stale?' · made before the clubs, pins or preferences last changed':''}.</div>`;
 }
 
+Object.assign(window, { pmJobWake });
 Object.assign(window, {
   pmAimsStamp, pmDraggedAims, pmPlanDrag,
   PM_PLAN_MAX_SHOTS, pmPlans, pmCourseKey, pmSetupCourse, pmPlanStamp, pmPlanAimTxt, pmPlanChain, pmPlanHole,

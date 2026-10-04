@@ -421,7 +421,7 @@ function cbCover(course, pl, D){
       </div>
       ${danger.length?`<div class="cb-danger"><b>Where the big numbers live</b>${danger.map(d=>`<span>${d.num} <i>double+ ${cbPc(d.oddsTee.dbl)}%</i></span>`).join('')}</div>`:''}
       <div class="cb-cover-fill"><span>Date <i></i></span><span>Tees <i></i></span><span>Target <i></i></span></div>
-      <div class="cb-legal">Tournament-compliant: 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1). Notes written in it must be the player's or the caddie's.</div>
+      <div class="cb-legal">${CB_RULES_NOTE}</div>
       <div class="cb-cover-note">Made ${cbE(new Date(pl.madeAt).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}))}${pl.sheet?` · pins: ${cbE(pl.sheet)}`:' · pins: middle of each green'} · ${cbE(typeof planEnvTxt==='function'?planEnvTxt(pl.env):'stock yardages')}. Every number is your plan on your own pattern; the odds and the misses are modelled from the expected-strokes data, not measured.</div>
     </div>`;
 }
@@ -475,11 +475,14 @@ function cbBack(course, D){
 }
 /* THE BACK COVER: open notes — a light dot grid for writing or sketching — with the "if found"
    line and the mark at its foot */
+/* the compliance statement printed on both covers (Mark, 2026-10-04) */
+const CB_RULES_NOTE = 'These materials have been prepared in compliance with the Rules of Golf (Rule 4.3, Interpretation 4.3a/1): pages 4¼ × 5½ in, every green at or under 3/8 in to 5 yd, no magnification. Anything written in it must be the player\u2019s or the caddie\u2019s.';
 function cbBackCover(){
   return `<div class="cb-page cb-backcover">
       <div class="cb-notes-h">Notes</div>
       <div class="cb-dots"></div>
       <div class="cb-found"><b>If found, please return to</b><div class="cb-line"></div></div>
+      <div class="cb-legal">${CB_RULES_NOTE}</div>
       ${CB_MARK}
     </div>`;
 }
@@ -505,7 +508,7 @@ function cbSheets(pages, booklet){
   const q=i=>`<div class="cb-q ${i%2?'cb-pl':'cb-pr'}">${P[i]}</div>`;
   const side=(ix, front)=>`<div class="cb-sheet">${ix.map(q).join('')}
       <div class="cb-fold" style="top:0"></div><div class="cb-fold" style="top:5.5in"></div>
-      <div class="cb-cut-h"><span>✂ cut</span></div>${front?'<div class="cb-fold-l">fold</div><div class="cb-fold-l" style="top:5.62in">fold</div>':''}</div>`;
+      <div class="cb-cut-h"><span>✂ cut</span></div>${front?'<div class="cb-fold-l">fold</div><div class="cb-fold-l" style="top:5.56in">fold</div>':''}</div>`;
   let out='';
   if(booklet){
     for(let sh=0; sh<N/8; sh++){
@@ -514,7 +517,7 @@ function cbSheets(pages, booklet){
       out+=side([2*t+1, N-2-2*t, 2*b+1, N-2-2*b], false);
     }
   } else {
-    for(let k=0;k<N;k+=4) out+=side([k,k+1,k+2,k+3].filter(i=>i<N), false);
+    for(let k=0;k<N;k+=4) out+=side([k,k+1,k+2,k+3].filter(i=>i<N), false).replace(/<div class="cb-(fold|cut-h)"[^>]*>(<span>[^<]*<\/span>)?<\/div>/g, '');
   }
   return out;
 }
@@ -529,11 +532,9 @@ function cbDocHTML(course, pages){
     .cb-bar p{flex-basis:100%;font-size:11.5px;opacity:.85;line-height:1.4}
     .cb-set{display:none} body.bk .cb-set.bk, body.ro .cb-set.ro{display:block}
     .cb-sheet{position:relative;width:8.5in;height:11in;margin:14px auto;background:#fff;display:grid;grid-template-columns:4.25in 4.25in;grid-template-rows:5.5in 5.5in;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-    /* the fold: a short tick at each edge of a half, never a line through the pages */
-    .cb-fold{position:absolute;left:4.25in;width:0;height:5.5in;pointer-events:none}
-    .cb-fold::before,.cb-fold::after{content:"";position:absolute;left:0;height:.14in;border-left:.6px solid #9fb0c2}
-    .cb-fold::before{top:0}.cb-fold::after{bottom:0}
-    .cb-fold-l{position:absolute;left:4.25in;top:.12in;transform:translateX(-50%);font-size:5pt;letter-spacing:.12em;text-transform:uppercase;color:#9fb0c2}
+    /* the fold: a dotted line down the centre of each half (it lands on the spine, between pages) */
+    .cb-fold{position:absolute;left:4.25in;width:0;height:5.5in;border-left:1px dotted #9fb0c2;pointer-events:none}
+    .cb-fold-l{position:absolute;left:4.25in;top:.06in;transform:translateX(-50%);background:#fff;padding:1px 3px;font-size:5pt;letter-spacing:.12em;text-transform:uppercase;color:#7f93a8}
     .cb-gh{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #00853F;padding-bottom:3px}
     .cb-gnum{font-size:16pt;font-weight:800;line-height:1}.cb-gt{font-size:6pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#00853F}
     .cb-gs{font-size:7pt;color:#3a5a7a}.cb-gs b{color:#0C2340;font-size:8.5pt}
@@ -542,8 +543,8 @@ function cbDocHTML(course, pages){
     .cb-nogreen{display:flex;align-items:center;justify-content:center;height:100%;color:#8aa0b6;border:.5px dashed #c0cedd}
     .cb-gtxt{display:flex;gap:8px}.cb-gcol{flex:1;min-width:0}
     .cb-write-g{grid-template-columns:1.6fr 1fr 1fr}
-    .cb-cut-h{position:absolute;top:5.5in;left:0;right:0;border-top:.5px dashed #9fb0c2}
-    .cb-cut-h span{position:absolute;left:.08in;top:-.07in;background:#fff;padding:0 3px;font-size:5.5pt;color:#9fb0c2}
+    .cb-cut-h{position:absolute;top:5.5in;left:0;right:0;border-top:1px dotted #9fb0c2}
+    .cb-cut-h span{position:absolute;left:.08in;top:-.07in;background:#fff;padding:0 3px;font-size:5.5pt;letter-spacing:.12em;text-transform:uppercase;color:#7f93a8}
     .cb-gpin{font-size:7pt;margin-top:2px}.cb-gpin i{font-style:normal;color:#3a5a7a}
     .cb-notes-h span{font-weight:400;letter-spacing:.02em;text-transform:none;color:#8aa0b6;margin-left:4px}
     .cb-nt{width:100%;border-collapse:collapse;font-size:7pt;text-align:center}
@@ -619,7 +620,7 @@ function cbDocHTML(course, pages){
         <button type="button" class="on" id="cb-bk" onclick="document.body.className='bk';this.classList.add('on');document.getElementById('cb-ro').classList.remove('on')">Booklet</button>
         <button type="button" id="cb-ro" onclick="document.body.className='ro';this.classList.add('on');document.getElementById('cb-bk').classList.remove('on')">In reading order</button>
         <button type="button" onclick="window.print()">Print / Save as PDF</button>
-        <p><b>PDF:</b> in the print window choose <b>Save as PDF</b> as the printer (on a phone: Share → Print, then share or save the preview); keep it at 100% so the greens stay to scale. <b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. <b>Cut</b> each across the middle (the dashed line) into two halves. <b>Fold</b> each half down the centre, cover side out. <b>Nest</b> them: sheet 1 top half outside, sheet 1 bottom inside it, then sheet 2 top, sheet 2 bottom … sheet 5 bottom in the middle. <b>Staple</b> twice on the fold (a long-reach stapler, or close the book and staple just inside the fold). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
+        <p><b>PDF:</b> in the print window choose <b>Save as PDF</b> as the printer (on a phone: Share → Print, then share or save the preview); keep it at 100% so the greens stay to scale. <b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. <b>Cut</b> each across the middle, on the dotted line marked ✂ cut, into two halves. <b>Fold</b> each half on the dotted line down its centre (marked fold), printed side out. <b>Nest</b> them: sheet 1 top half outside, sheet 1 bottom inside it, then sheet 2 top, sheet 2 bottom … sheet 5 bottom in the middle. <b>Staple</b> twice on the fold (a long-reach stapler, or close the book and staple just inside the fold). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Rules of Golf:</b> ${cbE(CB_RULES_NOTE)} <b>In reading order</b> shows the pages one after another, for checking.</p>
       </div>
       <div class="cb-set bk">${book}</div>
       <div class="cb-set ro">${order}</div>
@@ -654,25 +655,62 @@ function cbPrintCaddyBook(courseArg, opts){
       return;
     }
   }
+  /* PREPARED HERE, THEN OPENED. It used to open the window first and fill it from this page —
+     but a phone puts this page behind the new tab, and Android Chrome pauses a page it is not
+     showing, so the book never finished. Now the work runs here, in front, with the screen kept
+     awake; the finished book is opened in one go (straight away when the tap still counts as
+     the tap, else from an Open button). The finished book is kept until the plan changes. */
+  const key=JSON.stringify([pmCourseKey(course), pl.madeAt, pl.stamp, pl.notes||{}, Object.values(pl.holes||{}).map(r=>r.pick||''),
+                            (typeof ydUnit==='function')?ydUnit():'', CB_PAGES]);
+  const pdf=!!(opts&&opts.pdf);
+  if(window.cbReady && window.cbReady.key===key){ window.cbReady.pdf=pdf; return cbOpenBook(); }
+  const holes=(course.holes||[]).slice().sort((a,b)=>(a.num||0)-(b.num||0)).slice(0,18);
+  const job={key, i:0}; window.cbJob=job;
+  const name=cbE(course.name||'Course');
+  const prog=()=>cbOverlay(`<div class="cb-prep-h">Caddy book · ${name}</div>
+      <div class="cb-prep-bar"><span style="width:${Math.round(100*job.i/Math.max(1,holes.length))}%"></span></div>
+      <p>Preparing hole ${Math.min(job.i+1, holes.length)} of ${holes.length}… Keep this screen open; a phone can take a minute.</p>
+      <div class="cb-prep-row"><button type="button" class="btn" onclick="cbCancel()">Cancel</button></div>`);
+  prog(); if(typeof pmJobWake==='function') pmJobWake(true);
+  const D=[];
+  const step=()=>{
+    if(window.cbJob!==job) return;
+    if(job.i<holes.length){
+      const h=holes[job.i], row=pl.holes[h.num];
+      let d; try{ d=row?cbHoleData(course, h, row):{h, line:[], par:+h.par||4, num:h.num}; }catch(e){ console.error(e); d={h, line:[], par:+h.par||4, num:h.num}; }
+      D.push(d); job.i++; prog();
+      setTimeout(step, 10); return;
+    }
+    window.cbJob=null; if(typeof pmJobWake==='function') pmJobWake(false);
+    window.cbReady={key, pdf, html:cbDocHTML(course, cbBookPages(course, pl, D))};
+    /* still inside the tap's grace period (a desktop, usually): open it now; else ask for one more tap */
+    if(navigator.userActivation && navigator.userActivation.isActive) return cbOpenBook();
+    cbOverlay(`<div class="cb-prep-h">Caddy book · ${name}</div>
+      <p>Your caddy book is ready.${pdf?' It opens with the print window: print it, or choose <b>Save as PDF</b>.':''}</p>
+      <div class="cb-prep-row"><button type="button" class="btn btn-primary" onclick="cbOpenBook()">⎙ Open caddy book</button>
+        <button type="button" class="btn" onclick="cbOverlay()">Close</button></div>`);
+  };
+  setTimeout(step, 30);
+}
+/* the in-app card the book is prepared under; cbOverlay() with nothing closes it */
+function cbOverlay(html){
+  let o=document.getElementById('cb-prep');
+  if(!html){ if(o) o.remove(); return; }
+  if(!o){ o=document.createElement('div'); o.id='cb-prep'; o.className='cb-prep'; document.body.appendChild(o); }
+  o.innerHTML=`<div class="cb-prep-card" role="dialog" aria-label="Caddy book">${html}</div>`;
+}
+function cbCancel(){ window.cbJob=null; if(typeof pmJobWake==='function') pmJobWake(false); cbOverlay(); }
+/* open the finished book in a new tab, written whole; the print window is asked for from INSIDE
+   the book, so it does not depend on this page still running */
+function cbOpenBook(){
+  const R=window.cbReady; if(!R) return;
   const w=window.open('','_blank');
   if(!w){ if(typeof toast==='function') toast('Allow pop-ups to open the caddy book'); return; }
-  w.document.open(); w.document.write(`<!doctype html><title>Caddy Book</title><body style="font-family:Arial,sans-serif;padding:30px;color:#0C2340"><h2>Preparing your caddy book…</h2><p id="p">Hole 1</p></body>`); w.document.close();
-  const holes=(course.holes||[]).slice().sort((a,b)=>(a.num||0)-(b.num||0)).slice(0,18);
-  const D=[]; let i=0;
-  const step=()=>{
-    if(w.closed) return;
-    if(i<holes.length){
-      const h=holes[i], row=pl.holes[h.num];
-      let d; try{ d=row?cbHoleData(course, h, row):{h, line:[], par:+h.par||4, num:h.num}; }catch(e){ console.error(e); d={h, line:[], par:+h.par||4, num:h.num}; }
-      D.push(d); i++;
-      try{ const p=w.document.getElementById('p'); if(p) p.textContent=`Hole ${Math.min(i+1,holes.length)} of ${holes.length}`; }catch(_){}
-      setTimeout(step, 0); return;
-    }
-    w.document.open(); w.document.write(cbDocHTML(course, cbBookPages(course, pl, D))); w.document.close(); w.focus();
-    if(opts&&opts.pdf) setTimeout(()=>{ try{ if(!w.closed) w.print(); }catch(_){} }, 400);
-  };
-  setTimeout(step, 50);
+  const auto=R.pdf?'<script>addEventListener("load",function(){setTimeout(function(){window.print()},500)})<\/script>':'';
+  w.document.open(); w.document.write(R.html.replace('</body>', auto+'</body>')); w.document.close();
+  try{ w.focus(); }catch(_){}
+  cbOverlay();
 }
 
 Object.assign(window, { cbBackCover, CB_CARDS, CB_HALVES, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
-  CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
+  CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook, cbOverlay, cbCancel, cbOpenBook });

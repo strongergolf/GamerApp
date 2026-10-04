@@ -2886,3 +2886,12 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 /* phone: the note tools as icons (their names are in the tooltips), so the colours fit on the row */
 .ho-phone .mk-bar .mk-l{display:none}
 .ho-phone .mk-bar .mk-b{min-width:38px;text-align:center}
+
+/* the caddy book is prepared under this card (features/caddybook.js cbOverlay) */
+.cb-prep{position:fixed;inset:0;z-index:2100;background:rgba(12,35,64,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.cb-prep-card{width:100%;max-width:360px;background:var(--surface);color:var(--ink);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.3);
+  font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:.86rem;line-height:1.45}
+.cb-prep-h{font-weight:800;font-size:.95rem;margin-bottom:10px}
+.cb-prep-bar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden;margin-bottom:10px}
+.cb-prep-bar span{display:block;height:100%;background:var(--green);transition:width .2s}
+.cb-prep-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
