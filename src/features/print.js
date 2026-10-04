@@ -429,7 +429,10 @@ function printScoringProfile(fromPlan){
                : (typeof stratCurrent==='function' && stratCurrent()) ? stratCurrent().course : null;
   const w=window.open('','_blank');
   if(!w){ if(typeof toast==='function') toast('Allow pop-ups to print the profile'); return; }
-  w.document.open(); w.document.write(printCardHTML([prProfileSide(), prPlanSide(course)].concat(prBookSides(course)))); w.document.close();
+  /* No Yardage Book pages here any more: letter-size paper with images of the greens is over the
+     4 1/4 x 7 in limit for green-reading material in competition (Rules of Golf, Interpretation
+     4.3a/1). The caddy book (caddybook.js) carries the notes and marks, compliant. */
+  w.document.open(); w.document.write(printCardHTML([prProfileSide(), prPlanSide(course)])); w.document.close();
   w.focus();
   setTimeout(()=>{ try{ w.print(); }catch(e){} }, 350);
 }

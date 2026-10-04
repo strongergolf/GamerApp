@@ -1,13 +1,15 @@
 // features/caddybook.js — THE CADDY BOOK: the round plan as a pocket yardage book, on paper.
 //
-// Each hole is a STRIP: a quarter of a letter sheet for its GREEN close-up on top, and a quarter
-// for the whole HOLE below (4.25 x 11 in in all). Two holes to a side, so 5 sheets printed
-// double-sided give 20 strips: the cover, the 18 holes and the back cover (Mark, 2026-10-03).
-// Printed as a BOOKLET by default: each sheet is cut once, down the middle, the 10 strips
-// stacked in order and bound on the left, and the book opens to two holes side by side, each
-// green above its hole — 1|2, 3|4 ... 17|18 — between the covers. For that, every back side is
-// mirrored left-to-right (the printer flips the sheet on its long edge). A second layout prints
-// the same strips in reading order, for proofing.
+// ALWAYS TOURNAMENT-COMPLIANT (Mark, 2026-10-03). Rules of Golf, Interpretation 4.3a/1: any book
+// or paper with an image of a putting green may be no larger than 4 1/4 x 7 in, and any image of a
+// putting green no larger than 3/8 in to 5 yd (1:480). So the book is 4 1/4 x 5 1/2 in cards (a
+// quarter of a letter sheet), and every green close-up is held under the scale limit
+// (CB_GREEN_MIN_YD). Handwritten notes in it must be the player's or the caddie's.
+//
+// 40 pages on 20 cards, 5 letter sheets printed double-sided: the cover; your numbers | notes;
+// then each hole as a spread, THE HOLE on the left and ITS GREEN on the right, 1 to 18; the back
+// cover. Cut each sheet into quarters, stack the cards in order, bind on the left. Imposed for a
+// long-edge flip (every back side mirrored left-to-right). A reading-order layout for proofing.
 //
 // Each hole page: the diagram (the planned line, where the tee shot lands as your 86% pattern,
 // reach / carry numbers on the hazards from the tee, your notes); the tee shot (club, aim, where
@@ -18,7 +20,10 @@
 // Everything is the plan you built (Play -> Plan this round) on your own pattern and the
 // expected-strokes data; the odds and the miss plays are modelled, and the cover says so.
 
-const CB_PAGES = 24, CB_NOTES = 4, CB_STRIPS = 20;
+const CB_PAGES = 40, CB_CARDS = 20, CB_NOTES = 1;
+/* the scale limit: 3/8 in to 5 yd. The green map prints 3.69 in wide at most, so its frame is at
+   least 3.69 / (0.375/5) = 49.2 yd across; 52 leaves room for a printer's rounding. */
+const CB_SCALE_IN_PER_5YD = 0.375, CB_GREEN_MIN_YD = 52;
 const CB_MARK = `<div class="cb-mark"><span class="s">Stronger</span><span class="g">Golf</span></div>`;
 const cbE = s => String(s==null?'':s).replace(/[&<>"]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const cbYd = v => (typeof ydNum==='function') ? ydNum(v) : Math.round(v);
@@ -41,6 +46,7 @@ function cbHoleData(course, h, row){
     }
   }catch(e){ console.error(e); }
   d.teeCovers=(cfCoverNumbers(h, s1.from, s1.aim)||[]).filter(c=>c.cover>8 && !c.inside).slice(0,3);
+  if(par>=4){ try{ d.fwWidth=cbFairwayWidth(h, s1.from, s1.aim); d.runOut=cbRunOut(h, s1.from, s1.aim); }catch(e){ console.error(e); } }
   /* from the landing spot: the shot into the green starts where the line's last shot starts */
   const last=line[line.length-1];
   if(line.length>=2){
@@ -127,6 +133,36 @@ function cbMisses(h, d){
   return out;
 }
 
+
+/* ---------------- FAIRWAY WIDTH AND RUN-OUT, at the tee shot's landing spot ----------------
+   WIDTH: across the line of the shot, through the aim, the stretch of fairway the aim sits in (or
+   the nearest one), and how much of it lies each side of the aim — "28 wide at 300, 8 left /
+   20 right". RUN-OUT: along the line beyond the aim, where the ball runs out of fairway, and the
+   first bunker or water it would run into — "290 R/O". Both from the map, 1 yd at a time. */
+function cbInFairway(h, q){ return [h.fairway].concat(h.fairways||[]).some(P=>P&&P.length>2&&cfPointInPoly(q,P)); }
+function cbFairwayWidth(h, from, aim){
+  const ypu=cfYardsPerUnit(h)||1, L=Math.hypot(aim.x-from.x, aim.y-from.y)||1;
+  const vx=(aim.x-from.x)/L, vy=(aim.y-from.y)/L, ux=-vy, uy=vx;
+  const runs=[]; let cur=null;
+  for(let t=-70;t<=70;t++){
+    const q={x:aim.x+ux*t/ypu, y:aim.y+uy*t/ypu}, inn=cbInFairway(h,q);
+    if(inn){ if(!cur) cur={a:t,b:t}; else cur.b=t; } else if(cur){ runs.push(cur); cur=null; }
+  }
+  if(cur) runs.push(cur);
+  if(!runs.length) return null;
+  const r=runs.find(r=>r.a<=0&&r.b>=0) || runs.slice().sort((a,b)=>Math.min(Math.abs(a.a),Math.abs(a.b))-Math.min(Math.abs(b.a),Math.abs(b.b)))[0];
+  return { wide:r.b-r.a, left:Math.max(0,-r.a), right:Math.max(0,r.b), atYd:L*ypu, inside:r.a<=0&&r.b>=0 };
+}
+function cbRunOut(h, from, aim){
+  const ypu=cfYardsPerUnit(h)||1, L=Math.hypot(aim.x-from.x, aim.y-from.y)||1, D=L*ypu;
+  const vx=(aim.x-from.x)/L, vy=(aim.y-from.y)/L;
+  let fwEnd=null;
+  if(cbInFairway(h, aim)) for(let t=1;t<=80;t++){ const q={x:aim.x+vx*t/ypu, y:aim.y+vy*t/ypu}; if(!cbInFairway(h,q)){ fwEnd=D+t; break; } }
+  const ext={x:aim.x+vx*80/ypu, y:aim.y+vy*80/ypu};
+  const hz=(cfCoverNumbers(h, from, ext)||[]).filter(c=>c.starts>=D-15).sort((a,b)=>a.starts-b.starts)[0]||null;
+  return { fwEnd, hazard:hz?{label:hz.label, at:hz.starts}:null };
+}
+
 /* ---------------- THE DIAGRAM ---------------- */
 function cbHoleSVG(course, h, pl, d){
   let svg=(typeof prHoleSVG==='function')?prHoleSVG(course, h, pl):'';
@@ -153,6 +189,23 @@ function cbHoleSVG(course, h, pl, d){
     if(near<120 || near>far || toGreen<40) return;      /* greenside ones are in the text, from the landing spot */
     o+=`<text x="${c.x}" y="${c.y}" text-anchor="middle" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-size="${6.4*u}" font-weight="700" fill="#0C2340" stroke="#ffffff" stroke-width="${1.8*u}" paint-order="stroke">${cbYd(near)}/${cbYd(cov)}</text>`;
   });
+  /* DISTANCE ARCS from the tee, every 25 yd through the driving zone, across the corridor of the
+     line (labelled at the left end) — and YARDAGE LINES to the middle of the green, 100 / 150
+     (and 200 on a par 5), across the fairway short of the green (labelled at the right end) */
+  const arc=(c, R, dir, half, col, lab, labLeft)=>{
+    const a0=Math.atan2(dir.y, dir.x), sp=Math.asin(Math.min(1, half/R));
+    let pts=[]; for(let k=-10;k<=10;k++){ const a=a0+sp*k/10; pts.push(`${(c.x+Math.cos(a)*R/ypu).toFixed(1)},${(c.y+Math.sin(a)*R/ypu).toFixed(1)}`); }
+    const e=pts[labLeft?0:pts.length-1].split(',').map(Number);
+    return `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${0.6*u}" stroke-dasharray="${1.6*u},${1.4*u}" opacity=".85"/>
+      <text x="${e[0]+(labLeft?-2:2)*u}" y="${e[1]+2*u}" text-anchor="${labLeft?'end':'start'}" font-family="Arial,Helvetica,sans-serif" font-size="${5.6*u}" font-weight="700" fill="${col}" stroke="#ffffff" stroke-width="${1.4*u}" paint-order="stroke">${lab}</text>`;
+  };
+  const holeLen=mid?Math.hypot(mid.x-T.x, mid.y-T.y)*ypu:0;
+  if(d.par>=4 && mid){
+    const dirT={x:(s1.aim.x-T.x), y:(s1.aim.y-T.y)}, longest=((typeof aimClubs==='function'?aimClubs()[0]:null)||{}).total||300;
+    for(let R=200; R<=Math.min(longest+10, holeLen-40); R+=25) o+=arc(T, R, dirT, 35, '#5a6f86', cbYd(R), true);
+    const dirG={x:(T.x-mid.x), y:(T.y-mid.y)};
+    [100,150].concat(d.par>=5?[200]:[]).forEach(R=>{ if(R<holeLen-30) o+=arc(mid, R, dirG, 30, '#00853F', cbYd(R), false); });
+  }
   /* the yardages at each aim: from where it is played, and what is left to the middle */
   d.line.forEach((s,i)=>{ if(i===d.line.length-1 && d.line.length>1) return;
     const left=mid?Math.hypot(mid.x-s.aim.x, mid.y-s.aim.y)*ypu:null;
@@ -190,6 +243,8 @@ function cbHolePage(course, pl, d, pageNo){
   const tee = s1 ? `<div class="cb-big"><b>${cbE(cbClub(s1))}</b> ${cbYd(s1.yd)}</div>
       <div class="cb-l">${cbE(s1.aimTxt||'')}</div>
       ${d.teeMix&&d.par>3?`<div class="cb-l cb-s">${cbMixTxt(d.teeMix)}</div>`:''}
+      ${d.fwWidth?`<div class="cb-l cb-s">Fairway <b>${cbYd(d.fwWidth.wide)}</b> wide at ${cbYd(d.fwWidth.atYd)}${d.fwWidth.inside?` <i>(${cbYd(d.fwWidth.left)} L · ${cbYd(d.fwWidth.right)} R of the aim)</i>`:' <i>(the aim is off it)</i>'}</div>`:''}
+      ${d.runOut&&(d.runOut.fwEnd||d.runOut.hazard)?`<div class="cb-l cb-s">R/O ${[d.runOut.fwEnd?`fairway ends <b>${cbYd(d.runOut.fwEnd)}</b>`:'', d.runOut.hazard?`${cbE(d.runOut.hazard.label)} at <b>${cbYd(d.runOut.hazard.at)}</b>`:''].filter(Boolean).join(' · ')}</div>`:''}
       ${(d.teeCovers||[]).map(c=>`<div class="cb-l cb-s">Carry <b>${cbYd(c.cover)}</b> to clear the ${cbE(c.label)} <i>(${cbYd(c.starts)} to reach)</i></div>`).join('')}` : '';
   /* the shot into the green */
   const gn=d.gn, ap=d.approach;
@@ -244,6 +299,9 @@ function cbGreenSVG(course, h, d){
   const m=CB_GREEN_PAD_YD/ypu; x0-=m; x1+=m; y0-=m; y1+=m;
   let w=x1-x0, hh=y1-y0; const want=CB_GREEN_W/CB_GREEN_H;
   if(w/hh>want){ const nh=w/want; y0-=(nh-hh)/2; hh=nh; } else { const nw=hh*want; x0-=(nw-w)/2; w=nw; }
+  /* THE SCALE LIMIT: never closer than CB_GREEN_MIN_YD across, however small the green */
+  const minW=CB_GREEN_MIN_YD/ypu;
+  if(w<minW){ const k=minW/w, cx=x0+w/2, cy=y0+hh/2; w*=k; hh*=k; x0=cx-w/2; y0=cy-hh/2; }
   const B={x:x0, y:y0, w, h:hh}, u=B.w/CB_GREEN_W;
   const pts=P=>P.map(q=>q.x+','+q.y).join(' ');
   const poly=(P,fill,stroke,sw,dash)=>(P&&P.length>2)?`<polygon points="${pts(P)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw*u}"${dash?` stroke-dasharray="${3*u},${2*u}"`:''}/>`:'';
@@ -322,16 +380,21 @@ function cbGreenPage(course, pl, d){
   const around=((d.par<=3||d.line.length===1)?d.misses:d.greenMisses)||[];
   const sec=(t,b)=>b?`<div class="cb-sec"><div class="cb-sec-h">${t}</div>${b}</div>`:'';
   const carries=(d.greenCovers||[]).map(c=>`<div class="cb-l cb-s">Carry <b>${cbYd(c.cover)}</b> over the ${cbE(c.label)}</div>`).join('');
+  /* the day's pin, as a pin sheet gives it — paces on, and from the nearer side */
+  const key=course.id||course.name, sheet=(typeof cfActiveSheet==='function')?cfActiveSheet(key):null;
+  const cut=sheet&&(sheet.pins||{})[String(h.num)], pp=cut&&typeof cfPinPaces==='function'?cfPinPaces(h):null;
+  const pinTxt = pp ? `<b>${cbYd(pp.fromFront)}</b> on · <b>${cbYd(Math.min(pp.fromLeft, pp.fromRight))}</b> from ${pp.fromLeft<=pp.fromRight?'left':'right'} <i>(${cbYd(pp.depth)} deep there)</i>` : '';
   return `<div class="cb-page cb-green">
       <div class="cb-gh"><span class="cb-gnum">${h.num}</span><span class="cb-gt">Green</span>
         ${sz?`<span class="cb-gs"><b>${cbYd(sz.deep)}</b> deep · <b>${cbYd(sz.wide)}</b> wide</span>`:''}
         ${d.gn&&!d.gn.onGreen?`<span class="cb-gfmb">F <b>${d.gn.front!=null?cbYd(d.gn.front):'—'}</b> M <b>${cbYd(d.gn.mid)}</b> B <b>${d.gn.back!=null?cbYd(d.gn.back):'—'}</b></span>`:''}</div>
+      ${pinTxt?`<div class="cb-gpin">Pin ${pinTxt}${sheet&&sheet.name?` · ${cbE(sheet.name)}`:''}</div>`:''}
       <div class="cb-gmap">${cbGreenSVG(course, h, d)}</div>
       <div class="cb-gtxt">
         <div class="cb-gcol">${sec('Coming in', `${carries}${cbAltsHTML(d)}`)}</div>
         <div class="cb-gcol">${sec('Around the green', around.map(missLine).join(''))}</div>
       </div>
-      <div class="cb-write cb-write-g"><span>Pin <i></i> on <i></i> from L/R</span><span>Club in <i></i></span><span>Putts <i></i></span></div>
+      <div class="cb-write cb-write-g">${pinTxt?'':'<span>Pin <i></i> on <i></i> from L/R</span>'}<span>Club in <i></i></span><span>Putts <i></i></span></div>
     </div>`;
 }
 function cbCover(course, pl, D){
@@ -352,7 +415,30 @@ function cbCover(course, pl, D){
       </div>
       ${danger.length?`<div class="cb-danger"><b>Where the big numbers live</b>${danger.map(d=>`<span>${d.num} <i>double+ ${cbPc(d.oddsTee.dbl)}%</i></span>`).join('')}</div>`:''}
       <div class="cb-cover-fill"><span>Date <i></i></span><span>Tees <i></i></span><span>Target <i></i></span></div>
+      <div class="cb-legal">Tournament-compliant: 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1). Notes written in it must be the player's or the caddie's.</div>
       <div class="cb-cover-note">Made ${cbE(new Date(pl.madeAt).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}))}${pl.sheet?` · pins: ${cbE(pl.sheet)}`:' · pins: middle of each green'}. Every number is your plan on your own pattern; the odds and the misses are modelled from the expected-strokes data, not measured.</div>
+    </div>`;
+}
+
+/* ---------------- YOUR NUMBERS ----------------
+   What a caddie carries for the player: each club's carry and total, the part swings, the 86%
+   left-right band and any side miss the plans allow for. From the bag as it stands. */
+function cbNumbers(){
+  const yu=(typeof ydUnit==='function')?ydUnit():'yd';
+  const clubs=(STATE.clubs||[]).filter(c=>c.type!=='putter').map(c=>({c, p:(typeof perf==='function'?perf(c.id):{})||{}, pr:(STATE.partials||{})[c.id]||{}}))
+    .filter(x=>x.p.total||x.p.carry).sort((a,b)=>(b.p.total||b.p.carry)-(a.p.total||a.p.carry));
+  const fb={tq:0.92, half:0.78, third:0.62};
+  const part=(x,k)=>{ const t=x.pr[k]!=null?x.pr[k]:((x.p.total||x.p.carry)*fb[k]); return t?cbYd(t):'—'; };
+  const AB=STATE.aimBias||{};
+  const rows=clubs.map(x=>`<tr><td><b>${cbE(x.c.label)}</b>${x.c.loft?` <i>${cbE(String(x.c.loft).replace(/°/g,''))}°</i>`:''}</td>
+      <td>${x.p.carry?cbYd(x.p.carry):'—'}</td><td><b>${cbYd(x.p.total||x.p.carry)}</b></td>
+      <td>${part(x,'tq')}</td><td>${part(x,'half')}</td><td>${part(x,'third')}</td>
+      <td>${x.p.carry&&typeof disp86==='function'?'±'+cbYd(disp86(x.p.carry)):'—'}</td>
+      <td>${AB[x.c.id]&&Math.abs(AB[x.c.id].lat)>=1?`${cbYd(Math.abs(AB[x.c.id].lat))}${AB[x.c.id].lat>0?'R':'L'}`:''}</td></tr>`).join('');
+  return `<div class="cb-page cb-nums">
+      <div class="cb-notes-h">Your numbers <span>${yu} · stock, standard conditions</span></div>
+      <table class="cb-nt"><tr><th>Club</th><th>Carry</th><th>Total</th><th>¾</th><th>½</th><th>⅓</th><th>86% L/R</th><th>Miss</th></tr>${rows}</table>
+      <div class="cb-cover-note">Part swings are totals. 86% L/R is the band that catches 86 of 100 full swings. Miss is the side miss your plans allow for.</div>
     </div>`;
 }
 function cbNotes(i){
@@ -374,23 +460,24 @@ function cbBack(course, D){
     </div>`;
 }
 
-/* ---------------- IMPOSITION: two holes a side, a strip each ----------------
-   A strip is {top, bottom} — the green over the hole, the cover over notes, the scorecard over
-   notes. Strip c of the stack (10 of them): front = slot 2c, back = slot 2c+1. Sheet j holds
-   strips 2j (left) and 2j+1 (right). Flipped on its long edge, the back of the left strip prints
-   on the right, so the back side lists them right-to-left. */
-function cbSheets(slots, booklet){
-  const S=slots.slice(); while(S.length<CB_STRIPS) S.push({top:'<div class="cb-page"></div>', bottom:'<div class="cb-page"></div>'});
-  const side=(L,R)=>`<div class="cb-sheet"><div class="cb-q">${L.top}</div><div class="cb-q">${R.top}</div><div class="cb-q">${L.bottom}</div><div class="cb-q">${R.bottom}</div><div class="cb-cut-v"></div></div>`;
+/* ---------------- IMPOSITION: four cards a side, cut and stacked ----------------
+   Card c (20 of them): front = page 2c, back = page 2c+1. Sheet s holds cards 4s..4s+3 as TL TR
+   BL BR. Flipped on its long edge, TL's back prints behind TR, so a back side lists the backs as
+   TR TL BR BL. Bound on the left, a spread is the back of one card and the front of the next:
+   with the hole on an odd page and its green on the next even one, every hole opens as
+   hole | green. */
+function cbSheets(pages, booklet){
+  const P=pages.slice(); while(P.length<CB_PAGES) P.push('<div class="cb-page"></div>');
+  const side=(q4)=>`<div class="cb-sheet">${q4.map(x=>`<div class="cb-q">${x}</div>`).join('')}<div class="cb-cut-v"></div><div class="cb-cut-h"></div></div>`;
   let out='';
   if(booklet){
-    for(let j=0;j<CB_STRIPS/4;j++){
-      const l=2*j, r=2*j+1;
-      out+=side(S[2*l], S[2*r]);
-      out+=side(S[2*r+1], S[2*l+1]);
+    for(let sh=0; sh<CB_CARDS/4; sh++){
+      const c=k=>4*sh+k;
+      out+=side([P[2*c(0)], P[2*c(1)], P[2*c(2)], P[2*c(3)]]);
+      out+=side([P[2*c(1)+1], P[2*c(0)+1], P[2*c(3)+1], P[2*c(2)+1]]);
     }
   } else {
-    for(let i=0;i<S.length;i+=2) out+=side(S[i], S[i+1]);
+    for(let k=0;k<P.length;k+=4) out+=side(P.slice(k,k+4));
   }
   return out;
 }
@@ -414,6 +501,14 @@ function cbDocHTML(course, pages){
     .cb-nogreen{display:flex;align-items:center;justify-content:center;height:100%;color:#8aa0b6;border:.5px dashed #c0cedd}
     .cb-gtxt{display:flex;gap:8px}.cb-gcol{flex:1;min-width:0}
     .cb-write-g{grid-template-columns:1.6fr 1fr 1fr}
+    .cb-cut-h{position:absolute;top:5.5in;left:0;right:0;border-top:.5px dashed #c8d2dc}
+    .cb-gpin{font-size:7pt;margin-top:2px}.cb-gpin i{font-style:normal;color:#3a5a7a}
+    .cb-notes-h span{font-weight:400;letter-spacing:.02em;text-transform:none;color:#8aa0b6;margin-left:4px}
+    .cb-nt{width:100%;border-collapse:collapse;font-size:7pt;text-align:center}
+    .cb-nt th{background:#0C2340;color:#fff;padding:2px 1px;font-weight:700;font-size:6pt}
+    .cb-nt td{border-bottom:.5px solid #dde5ee;padding:2.5px 1px}.cb-nt td:first-child{text-align:left}
+    .cb-nt i{font-style:normal;color:#8aa0b6;font-size:5.5pt}
+    .cb-legal{font-size:5.4pt;color:#8aa0b6;margin-top:6px;line-height:1.35}
     .cb-q{width:4.25in;height:5.5in;overflow:hidden}
     .cb-page{position:relative;width:100%;height:100%;padding:.3in .28in .26in;display:flex;flex-direction:column;font-size:7pt;line-height:1.3}
     .cb-pno{position:absolute;bottom:.12in;right:.28in;font-size:6pt;color:#8aa0b6}
@@ -463,7 +558,10 @@ function cbDocHTML(course, pages){
       body{background:#fff}.cb-bar{display:none}
       .cb-sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}
     }`;
-  const book=cbSheets(pages, true), order=cbSheets(pages, false);
+  /* each layout gets its own clip-path ids: a clip defined inside the hidden layout does not apply,
+     and both layouts carry the same pages */
+  const ids=(html, tag)=>html.replace(/id="(cb[gf]\d+)"/g, `id="$1${tag}"`).replace(/url\(#(cb[gf]\d+)\)/g, `url(#$1${tag})`);
+  const book=ids(cbSheets(pages, true), 'b'), order=ids(cbSheets(pages, false), 'r');
   return `<!doctype html><html><head><meta charset="utf-8"><title>Caddy Book — ${cbE(course.name||'')}</title><style>${css}</style></head>
     <body class="bk">
       <div class="cb-bar">
@@ -471,20 +569,20 @@ function cbDocHTML(course, pages){
         <button type="button" class="on" id="cb-bk" onclick="document.body.className='bk';this.classList.add('on');document.getElementById('cb-ro').classList.remove('on')">Booklet</button>
         <button type="button" id="cb-ro" onclick="document.body.className='ro';this.classList.add('on');document.getElementById('cb-bk').classList.remove('on')">In reading order</button>
         <button type="button" onclick="window.print()">Print</button>
-        <p><b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. Cut each once, down the dashed line, into two strips; stack the strips in order — sheet 1 left, sheet 1 right, sheet 2 left … sheet 5 right — and bind on the left (clip, ring or staple). Each strip is a hole: its green on top, the whole hole below. The book opens to two holes side by side, 1|2 … 17|18, between the covers. <b>In reading order</b> shows the same strips one after another, for checking.</p>
+        <p><b>Booklet:</b> print double-sided, <b>flip on long edge</b>, letter paper, scale 100% (not "fit"). Five sheets. Cut each along both dashed lines into four cards, stack them in order — sheet 1 top-left, top-right, bottom-left, bottom-right, then sheet 2 … sheet 5 — and bind on the left (clip, ring or staple). It opens to your numbers, then every hole as a spread: the hole on the left, its green on the right. <b>Tournament-compliant:</b> 4¼ × 5½ in, greens at or under 3/8 in to 5 yd (Rules of Golf, Interpretation 4.3a/1); anything you write in it must be your own or your caddie's. <b>In reading order</b> shows the pages one after another, for checking.</p>
       </div>
       <div class="cb-set bk">${book}</div>
       <div class="cb-set ro">${order}</div>
     </body></html>`;
 }
 
-/* the 20 strips: the cover over notes, each hole's green over the hole, the scorecard over notes */
-function cbSlots(course, pl, D){
-  const slots=[{top:cbCover(course, pl, D), bottom:cbNotes(0)}];
-  D.forEach((d,k)=>slots.push({top:cbGreenPage(course, pl, d), bottom:cbHolePage(course, pl, d, k+2)}));
-  while(slots.length<CB_STRIPS-1) slots.push({top:cbNotes(slots.length), bottom:cbNotes(slots.length)});
-  slots.push({top:cbBack(course, D), bottom:cbNotes(1)});
-  return slots;
+/* the 40 pages: cover · your numbers | notes · hole | green, 1 to 18 · back cover */
+function cbBookPages(course, pl, D){
+  const P=[cbCover(course, pl, D), cbNumbers(), cbNotes(0)];
+  D.forEach((d,k)=>{ P.push(cbHolePage(course, pl, d, k+2)); P.push(cbGreenPage(course, pl, d)); });
+  while(P.length<CB_PAGES-1) P.push(cbNotes(P.length));
+  P.push(cbBack(course, D));
+  return P;
 }
 /* ---------------- THE BUTTON ---------------- */
 /* Opened at once (a window opened later is a blocked pop-up), filled hole by hole — the miss plays
@@ -507,9 +605,10 @@ function cbPrintCaddyBook(){
       try{ const p=w.document.getElementById('p'); if(p) p.textContent=`Hole ${Math.min(i+1,holes.length)} of ${holes.length}`; }catch(_){}
       setTimeout(step, 0); return;
     }
-    w.document.open(); w.document.write(cbDocHTML(course, cbSlots(course, pl, D))); w.document.close(); w.focus();
+    w.document.open(); w.document.write(cbDocHTML(course, cbBookPages(course, pl, D))); w.document.close(); w.focus();
   };
   setTimeout(step, 50);
 }
 
-Object.assign(window, { CB_STRIPS, CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbSlots, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
+Object.assign(window, { CB_CARDS, CB_SCALE_IN_PER_5YD, CB_GREEN_MIN_YD, cbInFairway, cbFairwayWidth, cbRunOut, cbNumbers, cbBookPages,
+  CB_GREEN_W, CB_GREEN_H, CB_GREEN_PAD_YD, cbGreenSVG, cbGreenSize, cbGreenPage, cbAltsHTML, CB_PAGES, CB_NOTES, cbHoleData, cbMisses, cbHoleSVG, CB_ODDS, cbOdds, cbMixTxt, cbClub, cbHolePage, cbCover, cbNotes, cbBack, cbSheets, cbDocHTML, cbPrintCaddyBook });
