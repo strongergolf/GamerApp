@@ -346,8 +346,14 @@ function pmSyncButtons(){
   /* and Home's Play door, which is the same door */
   if(typeof buildHome==='function') buildHome();
 }
+/* SUNLIGHT MODE: Play in pure black on white, heavier and larger, for reading a phone in bright
+   sun. Display only — nothing is worked out differently — so it is fine in a tournament round.
+   A standing choice, kept on STATE.play.sun. */
+function pmSun(){ return !!pmState().sun; }
+function pmToggleSun(){ pmState().sun=!pmSun(); saveState(); buildPlay(); }
 function buildPlay(){
   const el=document.getElementById('play-mode'); if(!el) return;
+  el.classList.toggle('pm-sun', pmSun());
   const r=pmRound();
   if(!r){ el.classList.remove('pm-tourn'); el.innerHTML = window.pmPlanView ? pmPlanHTML() : pmSetupHTML(); return; }
   const hs=pmHoles(), h=pmHole();
@@ -364,6 +370,7 @@ function buildPlay(){
         <div class="pm-hole-s">${escapeHtml(r.courseName)}${t.played?` · <b>${pmFmtToPar(t.toPar)}</b> thru ${t.played}`:''}${pmAutoBadge(h)}</div>
       </div>
       <button type="button" class="pm-arrow" onclick="pmStep(1)" aria-label="Next hole">›</button>
+      <button type="button" class="pm-arrow pm-sun-btn${pmSun()?' on':''}" onclick="pmToggleSun()" aria-pressed="${pmSun()}" aria-label="Sunlight mode" title="Sunlight mode: black on white, larger numbers">☀</button>
     </div>
     ${T?`<div class="pm-badge">Tournament · distances only, no adjustments</div>`:''}
     ${T&&window.pmUnlockStep?pmUnlockHTML():(T&&window.pmLockAsk?pmLockHTML():'')}
@@ -420,6 +427,8 @@ function pmSetupHTML(note){
       <label class="pm-tourn-opt"><input type="checkbox" id="pm-tourn" onchange="pmSetupSet()"${sel.tourn?' checked':''}>
         <span><b>Tournament round</b>Distances only, with nothing adjusted for elevation, slope, wind or weather.
         The rest of the app is locked until the round is finished or discarded.</span></label>
+      <label class="pm-tourn-opt"><input type="checkbox" onchange="pmToggleSun()"${pmSun()?' checked':''}>
+        <span><b>Sunlight mode</b>Black on white with larger numbers, for reading in bright sun. Switch it any time with ☀ at the top of the round.</span></label>
       <button type="button" class="btn btn-primary pm-go" onclick="pmStart()">Start round</button>
       <p class="pm-note">Distances, the hole map, your scorecard and the plan you made before you teed off. Nothing on the course works anything out from where your ball is, so it stays inside what the Rules allow. Your round is saved as you go and survives the phone locking.</p>
     </div>`;
@@ -566,6 +575,7 @@ function pmBoot(){
   pmSyncButtons();
 }
 
+Object.assign(window, { pmSun, pmToggleSun });
 Object.assign(window, {
   PM_RESUME_HOURS, PM_NEAR_HOLE_YD, PM_GPS_MAX_ERR_M, pmState, pmRound, pmCourse, pmHoles, pmHole, pmHoleNum,
   pmEntry, pmTouch, pmTourn, pmLockDismiss, pmIsOpen, pmOpen, pmClose, pmWake, pmStart, pmGo, pmStep,

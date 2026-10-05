@@ -2895,3 +2895,31 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .cb-prep-bar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden;margin-bottom:10px}
 .cb-prep-bar span{display:block;height:100%;background:var(--green);transition:width .2s}
 .cb-prep-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* SUNLIGHT MODE (play/core.js pmToggleSun): pure black on white, heavier and larger, for a phone
+   in bright sun. Scoped to Play by redefining the colour tokens on .pm, so it wins over either theme. */
+.pm-sun-btn{flex:0 0 38px;font-size:1.15rem}
+.pm-sun-btn.on{background:#fff;color:#000;border-color:#fff}
+.pm.pm-sun{--bg:#fff;--bg2:#eceff2;--surface:#fff;--surface2:#f2f4f6;--ink:#000;--ink2:#000;--muted:#1d2630;
+  --border:#3a4552;--border2:#1d2630;--green:#00692f;--green-pale:#d9f0e2;background:#fff;color:#000}
+.pm.pm-sun .pm-top{background:#000}
+.pm.pm-sun .pm-hole-t{font-size:1.45rem}
+.pm.pm-sun .pm-hole-s{font-size:.74rem;opacity:1;font-weight:700}
+.pm.pm-sun .pm-tabs{border-top:2px solid #000}
+.pm.pm-sun .pm-tab{color:#1d2630;font-size:.78rem;font-weight:800}
+.pm.pm-sun .pm-tab.on{color:#000;box-shadow:inset 0 3px 0 #000}
+.pm.pm-sun .pm-fmb span{font-size:.8rem;color:#000}
+.pm.pm-sun .pm-fmb b{font-size:2.7rem}
+.pm.pm-sun .pm-fmb .pm-mid b{font-size:4.2rem}
+.pm.pm-sun .pm-pin,.pm.pm-sun .pm-src,.pm.pm-sun .pm-gps-btn{font-size:.82rem;font-weight:700;color:#000}
+.pm.pm-sun .pm-pin b{font-size:1.2rem}
+.pm.pm-sun .pm-cover{font-size:.95rem}.pm.pm-sun .pm-cover b{font-size:1.1rem}
+.pm.pm-sun .pm-note{font-size:.86rem;color:#000}
+.pm.pm-sun .pm-card-row{font-size:1rem;font-weight:700}
+.pm.pm-sun .pm-step-l{color:#000}
+.pm.pm-sun .pm-step-v{font-size:2.1rem}
+.pm.pm-sun .pm-stepper button,.pm.pm-sun .pm-seg,.pm.pm-sun .pm-chip{border-width:2px}
+.pm.pm-sun .pc-fmb{font-size:.86rem;color:#000}.pm.pm-sun .pc-fmb b{font-size:1.4rem}
+.pm.pm-sun .pc-club{font-size:2.3rem}
+.pm.pm-sun .pc-s,.pm.pm-sun .pc-l,.pm.pm-sun .pc-alt,.pm.pm-sun .pc-pin,.pm.pm-sun .pc-ball{font-size:.9rem;color:#000}
+.pm.pm-sun .pc-s i,.pm.pm-sun .pc-l i,.pm.pm-sun .pc-alt i,.pm.pm-sun .pc-ball i,.pm.pm-sun .pc-hm,.pm.pm-sun .pc-shot{color:#1d2630}

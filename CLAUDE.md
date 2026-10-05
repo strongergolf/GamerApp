@@ -11,7 +11,7 @@ Pursue **exact quantification and explicit cause-and-effect** as far as possible
 
 ## What this app is
 
-A client-side single-page web app: launch-monitor-grounded yardages, shot selection tools, a strokes-gained tracker, and a multi-level swing-diagnosis framework. No backend yet — all state persists to `localStorage`. The whole thing runs offline.
+A client-side single-page web app: launch-monitor-grounded yardages, shot selection tools, a strokes-gained tracker, and a multi-level swing-diagnosis framework. No backend yet — all state persists to `localStorage`. The whole thing runs offline: `public/sw.js` (a service worker, registered in production only from `main.js`) caches the app's own files so it opens with no signal, and `public/manifest.webmanifest` makes it installable. It never caches other sites (Esri imagery may not be stored; Supabase/OSM go to the network). Test it with `npm run build && npm run preview`, then stop the server and reload.
 
 ## Running it
 

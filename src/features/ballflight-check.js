@@ -122,13 +122,16 @@ function buildBallFlightCheck(){
   const fmtGap=g=>`${g>0?'+':''}${g.toFixed(1)}`;
   const lever=(r,l)=>{
     if(l.val==null) return `<span class="bfc-lever dead">${l.label} — no value fits</span>`;
-    const d=l.val-l.cur, ds=`${d>0?'+':''}${d.toFixed(l.dp)}`;
-    const shown=l.dp?l.val.toFixed(l.dp):Math.round(l.val).toLocaleString();
+    /* ball speed is held in mph and shown in the player's speed unit (the lever applies mph) */
+    const spd=l.unit==='mph', cv=v=>spd&&typeof toDisplay==='function'?toDisplay('speed', v):v;
+    const d=cv(l.val)-cv(l.cur), ds=`${d>0?'+':''}${d.toFixed(l.dp)}`;
+    const shown=l.dp?cv(l.val).toFixed(l.dp):Math.round(cv(l.val)).toLocaleString();
+    const unit=spd&&typeof mphUnit==='function'?mphUnit():l.unit;
     return `<button type="button" class="bfc-lever${l.ok?'':' unlikely'}"
       onclick="bfcApply('${r.c.id}','${l.key}',${l.val})"
       title="${l.ok?'Apply this':'Outside what this club plausibly does — it is arithmetic, not a finding'}">
       <span class="bfc-lever-k">${l.label}</span>
-      <span class="bfc-lever-v">${shown}<i>${l.unit}</i></span>
+      <span class="bfc-lever-v">${shown}<i>${unit}</i></span>
       <span class="bfc-lever-d">${ds}</span></button>`;
   };
   const body=rows.map(r=>{
