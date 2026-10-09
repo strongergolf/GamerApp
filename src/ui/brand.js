@@ -115,7 +115,7 @@ function saValue(v){
 }
 function saCell(c){
   return `<span class="sa-cell${c.dim?' dim':''}${c.key?' sa-key':''}"${c.title?` title="${escapeHtml(c.title)}"`:''}>
-      <span class="sa-k">${c.k}</span>
+      ${c.k?`<span class="sa-k">${c.k}</span>`:''}
       <span class="sa-v">${saValue(c.v)}</span>
     </span>`;
 }

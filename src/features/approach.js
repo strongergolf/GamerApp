@@ -382,9 +382,9 @@ function renderCalc(target){
       /* Whole-shot, not one stage: same land angle the trajectory drawing uses, so the
          strip and the picture agree \u2014 and it lines up with Stock Shots, which shows Land too. */
       extra:[
-        {k:'Land', v:`${Math.round((p.land||45)*(stm.landMult||1))}\u00b0`, dim:true},
+        /* the landing angle is drawn on the trajectory picture; this row keeps what you plan with (Mark) */
         {k:'L/R 86%', v:(typeof disp86==='function'&&estCarry>0)?`\u00b1${ydNum(disp86(estCarry),1)} ${ydUnit()}`:null, dim:true},
-        {k:'Lands', v:checkDesc, dim:true}
+        {k:'', v:checkDesc, dim:true}   /* the description says it all: no label (Mark) */
       ]
     }) : '';
     return `<div class="calc-result-card ${selected?'best':''}" onclick="selectApproachResult(${i})" style="cursor:pointer">
