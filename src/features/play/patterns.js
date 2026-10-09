@@ -591,7 +591,18 @@ function renderDispStd(){
     <p class="gen-note">Why the standard is wider than the old curve: that curve is a clean pattern with no mishits, tighter than even the Tour's real one. Fitted to the scoring data, a ${hTxt}'s pattern is ${std.toFixed(2)}× it (the Tour 1.30×, scratch 1.48×, a 10 1.78×), and the driver curve's fairways-hit rate agrees. Your own shots then move it, each source counting by its shots, the standard as ${DISP_STD_PRIOR_DOF} of them.</p>
     <div class="btn-row">
       ${changed?`<button class="btn btn-primary" onclick="pmDispStdApply()">${on?'Update with my latest shots':`Use the standard ${hTxt} pattern${ownN?', updated by my shots':''}`}</button>`:'<span class="gen-note" style="margin:0">The model is up to date.</span>'}
-    </div>`;
+      ${on?`<button class="btn" onclick="pmDispStdOff()" title="The old curves: a clean pattern with no mishits, tighter than the Tour's">Use the clean curve instead</button>`:''}
+    </div>
+    <p class="gen-note">The standard is <b>on by default</b>: with no shots of your own measured it is the pattern for your index, and your course and TrackMan shots take over as they come in.</p>`;
+}
+/* the standard is the default; this is the way back to the clean curves (times STATE.dispCal) */
+function pmDispStdOff(){
+  const D=STATE.dispersion=STATE.dispersion||{};
+  const P=pmState(); (P.dispLog=P.dispLog||[]).push({ kind:'std', at:Date.now(), beforeStd:D.std||null,
+    beforeSources:JSON.parse(JSON.stringify(STATE.dispCalSources||{})), before:Object.assign({}, pmDispCal()) });
+  D.std={ on:false, at:Date.now() };
+  pmDispChanged('Dispersion: back to the clean curve');
+  renderDispStd();
 }
 function pmDispStdApply(){
   const S2=window.pmDispStdNext||STATE.dispCalSources||{};
@@ -603,7 +614,7 @@ function pmDispStdApply(){
   pmDispChanged('Dispersion: the standard for your index, updated by your shots');
   renderDispStd();
 }
-Object.assign(window, { pmDispFactorOf, renderDispStd, pmDispStdApply, PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
+Object.assign(window, { pmDispFactorOf, renderDispStd, pmDispStdApply, pmDispStdOff, PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
   PM_DIST_MIN_N, PM_DIST_MATCH_YD, pmDistShots, pmMedian, pmQuart, pmDistClub, pmDistLog, pmDistApply,
   pmDistUndo, pmDistCardHTML, PM_MAP_ERR_YD, PM_DISP_MIN_DOF, pmPtErrYd, pmShotTarget, pmDispClub,
   pmDispPool, pmDispCal, PM_DISP_SRC, PM_DISP_SRC_LBL, PM_DISP_MODES, pmDispSources, pmDispMode,

@@ -2923,3 +2923,8 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .pm.pm-sun .pc-club{font-size:2.3rem}
 .pm.pm-sun .pc-s,.pm.pm-sun .pc-l,.pm.pm-sun .pc-alt,.pm.pm-sun .pc-pin,.pm.pm-sun .pc-ball{font-size:.9rem;color:#000}
 .pm.pm-sun .pc-s i,.pm.pm-sun .pc-l i,.pm.pm-sun .pc-alt i,.pm.pm-sun .pc-ball i,.pm.pm-sun .pc-hm,.pm.pm-sun .pc-shot{color:#1d2630}
+
+/* Approach & Short Game (Mark, 2026-10-09): the Impact / Launch / Flight columns read centred */
+.calc-result-card .sa-stage,.calc-result-card .sa-stage-name{text-align:center}
+.calc-result-card .sa-cell{align-items:center}
+.calc-result-card .sa-stage:first-child{padding-left:10px}

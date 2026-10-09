@@ -859,7 +859,9 @@ function shotZ(r, ctx){
    and cached per hole until anything changes. Interpolation uses only nodes in the SAME lie as
    the sample, so a fairway ball next to the trees is not charged for the trees. */
 /* bumped when the optimiser's answer changes, so plans made by an older engine say so */
-const STRAT_ENGINE = 6;     /* 6: the expected-strokes table re-anchored as the Tour (+6), not scratch.
+const STRAT_ENGINE = 7;     /* 7: the standard pattern for your index is on by default, and irons/wedges lean
+                                long-left/short-right through face–loft coupling (dispersion.js STRIKE_CORR). */
+                                /* 6: the expected-strokes table re-anchored as the Tour (+6), not scratch.
                                5: your side miss per club; club aims on an arc, wider for doglegs; off-corridor ground plays as trees */
 const STRAT_V_STEP_YD = 6;
 let STRAT_V = new WeakMap();

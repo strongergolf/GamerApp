@@ -51,7 +51,14 @@ function getDispersionBase(carry){
 const DISP_STD_TOUR = 1.30, DISP_STD_SLOPE = 0.023, DISP_STD_PRIOR_DOF = 30;
 function dispStdFactor(hcp){ const h=Math.max(-8, Math.min(36, +hcp||0)); return DISP_STD_TOUR*(1+DISP_STD_SLOPE*(h+6)); }
 function dispPlayerHcp(){ const pf=(typeof STATE!=='undefined'&&STATE&&STATE.profile)||{}; return typeof parseHcp==='function'?parseHcp(pf.handicap||0):0; }
-function dispStdOn(){ return !!(typeof STATE!=='undefined'&&STATE&&STATE.dispersion&&STATE.dispersion.std); }
+/* ON BY DEFAULT (Mark, 2026-10-09: "in the absence of actual dispersion data"). The standard for
+   your index is the prior, so with nothing measured the model is the standard pattern, and your
+   own shots take over as they come in (dispBlend). Only an explicit {on:false} — Settings → My
+   Data, "Use the clean curve" — turns it off. */
+function dispStdOn(){
+  const D=(typeof STATE!=='undefined'&&STATE&&STATE.dispersion)||{};
+  return !(D.std===false || (D.std && D.std.on===false));
+}
 /* the standard blended with your own sources, for one axis ('lat' | 'dep') */
 function dispBlend(k, sources, mode){
   const std=dispStdFactor(dispPlayerHcp()), S=sources||{}, m=mode||'combine';
@@ -138,14 +145,32 @@ function depth86(carry){ return Math.round(getDepthDispersion(carry)*0.90*10)/10
 
    PRESUMED, and editable in Locker Room → My App. ρ is the one number here a golfer can
    actually measure: track shots, regress lateral miss on distance miss, and the slope is it.
-   ρ = 0 gives an upright pattern with no lean at all, which is the right answer for anyone
-   who has no evidence of one. */
-const STRIKE_CORR = { wood:0.35, hybrid:0.28, iron:0.18, wedge:0.08, putter:0 };
+   ρ = 0 gives an upright pattern with no lean at all.
+
+   TWO MECHANISMS, NOT ONE (2026-10-09). Gear effect, above, is the driver's. The other is the
+   FACE: turning the face about a shaft that leans at the lie angle changes the loft it presents —
+   by cos(lie) ≈ 0.47° per degree for a 62° lie, whatever the club — so a closed face is also a
+   delofted one (lower launch, less spin, a touch more ball speed: further), and an open face adds
+   loft (shorter). Measured with the app's own flight model (ballFlight + dpSolve), one degree of
+   face closed, path held:
+        driver   carry −0.8 yd for 24 yd left  → ≈ 0      (the lean is all gear effect)
+        F/H/U    ≈ +0.1 yd per yd left          → ρ ≈ 0.12
+        5–9i     0.2–0.4 yd per yd left         → ρ ≈ 0.15–0.25
+        wedges   0.36–0.42 yd per yd left       → ρ ≈ 0.25–0.31
+   (ρ = long-per-left × the face's share of the lateral miss, 0.6, × σlat/σdep, at the standard
+   +2 pattern.) So the lean is weakest where the old table had it strongest only for the driver;
+   for irons and wedges the face coupling dominates, and the old 0.18 / 0.08 — gear effect alone
+   — understated it 2–3×. Golfers know the result as "long left, short right". Covariances add,
+   so the defaults are the sum, rounded: */
+const STRIKE_CORR = { wood:0.35, hybrid:0.30, iron:0.28, wedge:0.30, putter:0 };
+/* The previous defaults. A value saved in the editor that is EXACTLY one of these was the old
+   default carried along, not a choice — it reads as unset so the new default applies. */
+const STRIKE_CORR_2026_08 = { wood:0.35, hybrid:0.28, iron:0.18, wedge:0.08 };
 const DISP_TILT_MAX = 24;          // deg — a near-circular pattern would otherwise swing wildly
 function strikeCorr(type){
   const s=(window.STATE&&STATE.dispersion&&STATE.dispersion.strikeCorr)||{};
   const v=s[type];
-  if(typeof v==='number'&&isFinite(v)) return Math.max(-0.9, Math.min(0.9, v));
+  if(typeof v==='number'&&isFinite(v) && v!==STRIKE_CORR_2026_08[type]) return Math.max(-0.9, Math.min(0.9, v));
   return STRIKE_CORR[type]!=null ? STRIKE_CORR[type] : 0.2;
 }
 /* Lean of the landing pattern in degrees, POSITIVE = long-and-left (the right-handed
@@ -170,6 +195,6 @@ function perf(id){ return STATE.performance[id] || {}; }
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { DISP_STD_TOUR, DISP_STD_SLOPE, DISP_STD_PRIOR_DOF, dispStdFactor, dispPlayerHcp, dispStdOn, dispBlend, dispCalFactor,
+Object.assign(window, { STRIKE_CORR_2026_08, DISP_STD_TOUR, DISP_STD_SLOPE, DISP_STD_PRIOR_DOF, dispStdFactor, dispPlayerHcp, dispStdOn, dispBlend, dispCalFactor,
   getDispersionBase, getDepthDispersionBase, MAX_CARRY, getDispersion, disp86, getDepthDispersion, depth86, perf, typeHex, typeLabel,
   STRIKE_CORR, DISP_TILT_MAX, strikeCorr, dispTilt, dispTiltFor });
