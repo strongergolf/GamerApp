@@ -2937,16 +2937,15 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 /* ---- HOME, 2026-10-17 (features/home.js): the hero arc, the bag ladder, the four ways in ---- */
 .hm4{display:flex;flex-direction:column;gap:18px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
 .hm4 button{font-family:inherit;color:inherit;text-align:left;cursor:pointer}
-.hm4-hero{position:relative;min-height:190px;padding:6px 2px 0;overflow:hidden}
-.hm4-hello{position:relative;z-index:1;max-width:58%}
+.hm4-hello{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 18px;padding:4px 2px 0}
 .hm4-greet{font-size:1.75rem;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .hm4-date{margin-top:3px;font-size:.82rem;color:var(--muted)}
-.hm4-tag{margin-top:10px;font-family:'Arial Narrow',Arial,sans-serif;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
-.hm4-chips{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}
+.hm4-tag{margin-left:12px;font-family:'Arial Narrow',Arial,sans-serif;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
+.hm4-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .hm4-chip{border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:5px 12px;font-size:.74rem;color:var(--ink2)}
 .hm4-chip:hover{border-color:var(--border2)}
 .hm4-chip b{color:var(--ink)}
-.hm4-arc{position:absolute;right:0;bottom:0;width:72%;height:auto;max-height:180px;overflow:visible}
+.hm4-arc{display:block;width:100%;height:auto;overflow:visible}
 .hm4-ground{stroke:var(--border2);stroke-width:1}
 .hm4-flight{fill:none;stroke:var(--fc);stroke-width:2.4;stroke-linecap:round}
 .hm4-roll{stroke:var(--fc);stroke-width:2;stroke-dasharray:3 4;opacity:.85}
@@ -2978,10 +2977,34 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm4-ways b{font-size:.95rem;font-weight:800}
 .hm4-ways span{font-size:.72rem;line-height:1.35;color:var(--muted)}
 @media(max-width:719px){
-  .hm4-hero{min-height:0;padding-bottom:4px}
-  .hm4-hello{max-width:none}
-  .hm4-arc{position:relative;width:100%;margin-top:6px}
   .hm4-ways{grid-template-columns:repeat(2,minmax(0,1fr))}
   /* the drawing scales down to the phone's width: its words scale back up */
   .hm4-club-t{font-size:15px}
+}
+
+/* ---- HOME, two columns (2026-10-17 later): left is you, right is what to do ---- */
+.hm5{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:start}
+.hm5-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hm5-acts{display:flex;flex-direction:column;gap:10px}
+.hm5-acts .hm2-play{min-height:200px}
+.hm4-flights{padding:10px 12px 6px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.hm4-trends{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hm4-trend{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.hm4-trend:hover{border-color:var(--border2)}
+.hm4-trend-k{font-size:.62rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--green)}
+.hm4-trend-v{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.hm4-trend-v i{display:block;font-style:normal;font-size:.68rem;font-weight:500;letter-spacing:0;color:var(--muted)}
+.hm4-spark{display:block;width:100%;height:34px;margin:4px 0 2px;overflow:visible}
+.hm4-spark polyline{fill:none;stroke:var(--green);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.hm4-spark circle{fill:var(--green)}
+.hm4-trend-d{font-size:.74rem;font-weight:700;color:var(--muted)}
+.hm4-trend-d.up{color:var(--green)} .hm4-trend-d.down{color:var(--gold)}
+.hm4-trend-d i{font-style:normal;font-weight:500;color:var(--muted)}
+.hm4-trend-none{font-size:.76rem;line-height:1.4;color:var(--muted);margin-top:4px}
+@media(max-width:719px){
+  /* a phone: one column, interleaved — the flights, then the buttons, then the rest */
+  .hm5{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .hm5-col{display:contents}
+  .hm5-flight{order:1} .hm5-acts{order:2} .hm5-bag{order:3} .hm5-idxs{order:4} .hm5-trends{order:5} .hm5-next{order:6}
+  .hm4-chips{justify-content:flex-start}
 }
