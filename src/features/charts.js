@@ -16,10 +16,12 @@ function buildSGDiamond(){
      ATG bottom-right, PUTT bottom-left. There is no standard placement for the shape itself;
      this one reads like the page and walks the hole (Mark, 2026-10-18). Angles: 0 = right, y down. */
   const axes=[
-    {cat:'ott', label:'Off Tee', color:'#1a5aaa', angle:225},
-    {cat:'app', label:'Approach', color:'#00853F', angle:-45},
-    {cat:'atg', label:'Around Green', color:'#d96070', angle:45},
-    {cat:'putt',label:'Putting',  color:'#6b7280', angle:135},
+    /* coloured as Home's flights are, by the club that plays each (Mark, 2026-10-18): the driver's
+       pink, the irons' blue, the wedges' green — and putting in ink (black, light in dark mode) */
+    {cat:'ott', label:'Off Tee', color:'var(--c-wood)', angle:225},
+    {cat:'app', label:'Approach', color:'var(--c-iron)', angle:-45},
+    {cat:'atg', label:'Around Green', color:'var(--c-wedge)', angle:45},
+    {cat:'putt',label:'Putting',  color:'var(--ink)', angle:135},
   ];
   const angOf=cat=>axes.find(a=>a.cat===cat).angle;
   /* SG range: −3 to +2; map to 0–R radius */
