@@ -1,11 +1,16 @@
 // features/home.js — HOME: where the app opens, and what the logo goes back to.
 //
-// A landing page, not a dashboard. Two columns (stacked on a phone, the buttons first):
+// A landing page, not a dashboard (2026-10-17: Mark asked for more of the brand, a little engaging,
+// still simple, and a way in to everything):
+//   hero   the greeting, the tagline, and your longest club drawn as the StrongerGolf arc with its
+//          carry and total as it plays today; chips for today's air and your last round
+//   then two columns (stacked on a phone, the buttons first):
 //   left   the greeting and the date; your two indexes — the official Handicap Index, cited to
 //          where it comes from (Golf Canada, GHIN...), and a Sim Index (TrackMan Handicap...),
 //          shown here and set in Golfer Profile; one line saying what comes next
 //   right  Play golf, Plan a round, Play Sim Golf
-// The rest of the app is the nav above. Everything else lives one tap further in, where it was.
+//   left also: your bag at a glance — every club at its carry, one tap to Stock Shots
+//   foot   the four sections, a line each (Shots, Strategy, Games, Learning)
 //
 //   NEXT is a single line, chosen in this order:
 //     setup        a new player missing the basics (Index, clubs, a mapped course)
@@ -131,6 +136,100 @@ function hmIdxCard(k){
     </div>`;
 }
 
+/* ---------------- THE HERO: who you are, and your longest shot drawn to scale ----------------
+   The brand in one picture: the StrongerGolf arc — the same shape as the logo's, which is the
+   app's locked trajectory (peak ~72% of the way, long lazy climb, steep fall) — drawn as YOUR
+   longest club, labelled with its carry and total as it plays today (aimClubs: with "Adjust
+   carries" on, the air is in it, and the chip under the greeting says so). Drawn once per visit
+   (window.hmDrawn), so a re-render does not replay it. */
+function hmLongest(){
+  const C=(typeof aimClubs==='function')?aimClubs():[];
+  if(C.length) return C[0];
+  const ids=(STATE.clubs||[]).filter(c=>c.type!=='putter').map(c=>({c, p:perf(c.id)})).filter(x=>x.p.total||x.p.carry)
+    .sort((x,y)=>(y.p.total||y.p.carry)-(x.p.total||x.p.carry));
+  return ids[0]?{label:ids[0].c.label, type:ids[0].c.type, carry:ids[0].p.carry||ids[0].p.total, total:ids[0].p.total||ids[0].p.carry}:null;
+}
+function hmArcSVG(){
+  const L=hmLongest(); if(!L||!(L.total>0)) return '';
+  /* a phone gets a narrower canvas, so the flight keeps its height instead of flattening */
+  const W=(window.innerWidth||800)<720?420:640, G=132, X0=22, span=W-X0-30, tot=L.total, car=Math.min(L.carry||tot, tot);
+  const xs=v=>X0+span*v/(tot*1.02), xc=xs(car), xt=xs(tot), S=xc-X0, K=118;
+  /* the logo's arc: control points at 70% and 78% of the carry, rising 0.42 and 1.33 of K */
+  const path=`M ${X0},${G} C ${(X0+0.70*S).toFixed(1)},${(G-0.42*K).toFixed(1)} ${(X0+0.78*S).toFixed(1)},${(G-1.33*K).toFixed(1)} ${xc.toFixed(1)},${G}`;
+  const name=(L.label==='D')?'Driver':L.label;
+  return `<svg class="hm4-arc" viewBox="0 0 ${W} 150" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+      <line class="hm4-ground" x1="0" y1="${G}" x2="${W}" y2="${G}"/>
+      <path class="hm4-flight" d="${path}" pathLength="1"/>
+      <line class="hm4-roll" x1="${xc.toFixed(1)}" y1="${G}" x2="${xt.toFixed(1)}" y2="${G}"/>
+      <circle class="hm4-tee" cx="${X0}" cy="${G}" r="3.2"/>
+      <circle class="hm4-land" cx="${xc.toFixed(1)}" cy="${G}" r="4.2"/>
+      <circle class="hm4-ball" cx="${xt.toFixed(1)}" cy="${G}" r="5"/>
+      <g class="hm4-lbl">
+        <text x="${(xc-30).toFixed(1)}" y="${G-38}" text-anchor="end" class="hm4-small">carry</text>
+        <text x="${(xc-30).toFixed(1)}" y="${G-11}" text-anchor="end" class="hm4-big">${ydNum(car)}</text>
+        <text x="${(xt+6).toFixed(1)}" y="${G+17}" text-anchor="end"><tspan class="hm4-mid">${ydNum(tot)}</tspan><tspan class="hm4-small" dx="5">total ${ydUnit()}</tspan></text>
+        <text x="${X0+4}" y="${G+15}" class="hm4-small">${escapeHtml(name)}</text>
+      </g>
+    </svg>`;
+}
+function hmHeroHTML(){
+  const chips=[];
+  if(window.adjustOn && typeof planEnvTxt==='function')
+    chips.push(`<button type="button" class="hm4-chip" onclick="hmGo('play','bag')" title="Stock Shots → Environmental Adjustment">Today's air · ${escapeHtml(planEnvTxt(planEnv()))}</button>`);
+  const R=hmRounds(), last=R[R.length-1];
+  if(last && last.totals && last.totals.played){
+    const t=last.totals, when=new Date(last.startedAt||Date.now()).toLocaleDateString([], {month:'short', day:'numeric'});
+    chips.push(`<button type="button" class="hm4-chip" onclick="hmPost('all')">Last round · ${escapeHtml(last.courseName||'')} · <b>${t.strokes}</b> (${pmFmtToPar(t.strokes-t.par)}${t.played<18?` thru ${t.played}`:''}) · ${when}</button>`);
+  }
+  const anim = window.hmDrawn ? '' : ' hm4-anim'; window.hmDrawn=true;
+  return `<section class="hm4-hero${anim}">
+      <div class="hm4-hello">
+        <div class="hm4-greet">${hmGreeting()}</div>
+        <div class="hm4-date">${new Date().toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</div>
+        <div class="hm4-tag">Club, Shot &amp; Swing Data</div>
+        ${chips.length?`<div class="hm4-chips">${chips.join('')}</div>`:''}
+      </div>
+      ${hmArcSVG()}
+    </section>`;
+}
+
+/* ---------------- YOUR BAG, AT A GLANCE ----------------
+   Every club as a dot at its carry on one line, coloured by type, as it plays today. One tap to
+   Stock Shots. Labels alternate above and below where clubs sit close (the wedges). */
+function hmBagHTML(){
+  const C=((typeof aimClubs==='function')?aimClubs():[]).filter(c=>c.carry>0).sort((a,b)=>a.carry-b.carry);
+  if(!C.length) return '';
+  const W=400, X0=12, X1=W-12, step=50, top=Math.ceil((C[C.length-1].carry+8)/step)*step;
+  const x=v=>X0+(X1-X0)*v/top;
+  let ticks=''; for(let v=0; v<=top; v+=step) ticks+=`<line x1="${x(v).toFixed(1)}" y1="31" x2="${x(v).toFixed(1)}" y2="35" class="hm4-tick"/><text x="${x(v).toFixed(1)}" y="47" text-anchor="middle" class="hm4-ax">${ydNum(v)}</text>`;
+  let lastX=-99, up=true;
+  const dots=C.map(c=>{ const cx=x(c.carry); up = (cx-lastX<16) ? !up : true; lastX=cx;
+    return `<circle cx="${cx.toFixed(1)}" cy="31" r="4.6" fill="${typeHex(c.type)}"><title>${escapeHtml(c.label)} · ${ydNum(c.carry)} carry</title></circle>
+      <text x="${cx.toFixed(1)}" y="${up?21:47}" text-anchor="middle" class="hm4-club" fill="${typeHex(c.type)}">${escapeHtml(c.label)}</text>`; }).join('');
+  return `<button type="button" class="hm4-bag" onclick="hmGo('play','bag')">
+      <span class="hm4-bag-h"><b>Your bag</b><span>carry, ${ydUnit()}${window.adjustOn?' · today':''}</span><span class="hm2-chev" aria-hidden="true">›</span></span>
+      <svg viewBox="0 0 ${W} 52" aria-label="Carry distance of each club">
+        <line x1="${X0}" y1="31" x2="${X1}" y2="31" class="hm4-axis"/>${ticks}${dots}
+      </svg>
+    </button>`;
+}
+
+/* ---------------- THE WAY IN: the four sections, said in a line each ---------------- */
+const HM_WAYS = [
+  { g:'play',     t:'Shots',    d:'Your numbers: full swing, approach, short game, putting',
+    i:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>' },
+  { g:'gameplan', t:'Strategy', d:'Plan every hole, then review the round',
+    i:'<path d="M7 21V4"/><path d="M7 4l10 4-10 4"/><path d="M4 21h8"/>' },
+  { g:'games',    t:'Games',    d:'Twelve-shot combines and on-course formats',
+    i:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/>' },
+  { g:'diagnose', t:'Learning', d:'The Chain: from score back to the swing',
+    i:'<path d="M10 14a4 4 0 0 1 0-5.6l2-2a4 4 0 0 1 5.6 5.6l-1 1"/><path d="M14 10a4 4 0 0 1 0 5.6l-2 2a4 4 0 0 1-5.6-5.6l1-1"/>' }
+];
+function hmWaysHTML(){
+  return `<nav class="hm4-ways" aria-label="Sections">${HM_WAYS.map(w=>`<button type="button" onclick="showGroup('${w.g}');window.scrollTo&&window.scrollTo(0,0)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${w.i}</svg><b>${w.t}</b><span>${w.d}</span></button>`).join('')}</nav>`;
+}
+
 /* ---------------- THE PAGE ---------------- */
 function buildHome(){
   const w=document.getElementById('home-wrap'); if(!w) return;
@@ -166,13 +265,18 @@ function buildHome(){
       <span class="hm2-next-k">${next.k}</span>
       <span class="hm2-next-t">${escapeHtml(next.t)}${next.sub?`<small>${escapeHtml(next.sub)}</small>`:''}</span>
       <span class="hm2-chev" aria-hidden="true">›</span></button>` : '';
-  w.innerHTML=`<div class="hm3">
-      <div class="hm3-hello">${hmGreeting()}<span>${new Date().toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}</span></div>
-      <div class="hm3-idxs">${hmIdxCard('live')}${hmIdxCard('sim')}</div>
-      <div class="hm3-next">${nextHTML}</div>
-      <div class="hm3-acts">${play}${plan}${sim}</div>
+  let bag=''; if(!locked){ try{ bag=hmBagHTML(); }catch(e){ console.error(e); } }
+  w.innerHTML=`<div class="hm4">
+      ${hmHeroHTML()}
+      <div class="hm3">
+        <div class="hm3-idxs">${hmIdxCard('live')}${hmIdxCard('sim')}</div>
+        <div class="hm3-bag">${bag}</div>
+        <div class="hm3-next">${nextHTML}</div>
+        <div class="hm3-acts">${play}${plan}${sim}</div>
+      </div>
+      ${locked?'':hmWaysHTML()}
     </div>`;
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcSVG, hmHeroHTML, hmBagHTML, HM_WAYS, hmWaysHTML });
