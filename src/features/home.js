@@ -127,12 +127,15 @@ function hmIdxCard(k){
   let est='';
   if(live){ try{ const E=rdIndexEst(); if(E && E.est!=null){ const f=E.est<0?`+${Math.abs(E.est).toFixed(1)}`:E.est.toFixed(1);
     est=`<div class="hm3-idx-est">App estimate <b>${f}</b> · from ${E.n} round${E.n===1?'':'s'} in Play</div>`; } }catch(_){} }
+  /* the Handicap Index card, once set, opens the drop-down: scoring average, index trend, All rounds */
+  const tog = live && v;
   return `<div class="hm3-idx${live?' live':' sim'}">
-      <div class="hm3-idx-main">
+      <${tog?`button type="button" class="hm3-idx-main hm3-idx-tog${window.hmIdxOpen?' open':''}" onclick="hmIdxToggle()" aria-expanded="${!!window.hmIdxOpen}"`:'div class="hm3-idx-main"'}>
+      ${tog?'<span class="hm3-idx-caret" aria-hidden="true">▾</span>':''}
         <span class="hm3-idx-k">${title}</span>
         ${v?`<span class="hm3-idx-v">${escapeHtml(hmIdxNorm(v)||v)}</span><span class="hm3-idx-src">${escapeHtml(cite||'Golfer Profile')}</span>`
            :`<span class="hm3-idx-none">Not set</span><button type="button" class="hm3-idx-set" onclick="hmGo('setup','profile')">Set it in Golfer Profile ›</button>`}
-      </div>
+      </${tog?'button':'div'}>
       ${est}
     </div>`;
 }
@@ -309,7 +312,28 @@ function hmSgTile(){
       <span class="hm4-diamond">${svg}</span>
     </button>`;
 }
-function hmTrendsHTML(){ return `<div class="hm4-trends">${hmTrendTile('score')}${hmSgTile()}</div>`; }
+/* THE HANDICAP DROP-DOWN (Mark, 2026-10-18: scoring average off Home, under the Handicap Index
+   instead): your scoring average and its line, your index over time (STATE.hcpHistory, the
+   snapshots Golfer Profile keeps), and the way to the full picture — Post-Round → All rounds. */
+function hmIdxToggle(){ window.hmIdxOpen=!window.hmIdxOpen; buildHome(); }
+function hmIdxPanelHTML(){
+  if(!window.hmIdxOpen) return '';
+  const H=(STATE.hcpHistory||[]).slice().sort((a,b)=>a.date<b.date?-1:1)
+    .map(h=>({date:h.date, v:(typeof parseHcp==='function')?parseHcp(h.hcp):parseFloat(h.hcp)})).filter(h=>isFinite(h.v)).slice(-12);
+  const fmtH=v=>v<0?`+${Math.abs(v).toFixed(1)}`:v.toFixed(1);
+  const fmtD=d=>new Date(d+'T12:00').toLocaleDateString([], {month:'short', day:'numeric', year:'2-digit'});
+  const idx = H.length>=2
+    ? `<div class="hm4-trend hm4-idxtrend"><span class="hm4-trend-k">Index trend</span>
+        <span class="hm4-trend-v">${fmtH(H[H.length-1].v)}<i>from ${fmtH(H[0].v)} on ${fmtD(H[0].date)} · ${H.length} updates</i></span>
+        ${hmSpark(H.map(h=>h.v), true)}</div>`
+    : `<div class="hm4-trend empty hm4-idxtrend"><span class="hm4-trend-k">Index trend</span><span class="hm4-trend-none">Each time you update your index in Golfer Profile it is kept here, so the line builds as it changes.</span></div>`;
+  return `<div class="hm4-idxpanel">
+      ${hmTrendTile('score')}
+      ${idx}
+      <button type="button" class="hm4-idxlink" onclick="hmPost('all')">All rounds: scores, strokes gained, your index estimate<span class="hm2-chev" aria-hidden="true">›</span></button>
+    </div>`;
+}
+function hmTrendsHTML(){ return `<div class="hm4-trends">${hmSgTile()}</div>`; }
 
 /* ---------------- THE PAGE ---------------- */
 function buildHome(){
@@ -358,6 +382,7 @@ function buildHome(){
           <div class="hm5-flight">${hmFlightHTML()}</div>
           <div class="hm5-bag">${bag}</div>
           <div class="hm5-idxs hm3-idxs">${hmIdxCard('live')}${hmIdxCard('sim')}</div>
+          ${window.hmIdxOpen&&!locked?`<div class="hm5-idxp">${hmIdxPanelHTML()}</div>`:''}
           <div class="hm5-trends">${trends}</div>
         </div>
         <div class="hm5-col hm5-r">
@@ -369,4 +394,4 @@ function buildHome(){
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxPanelHTML });

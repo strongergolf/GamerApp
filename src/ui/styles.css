@@ -3018,3 +3018,15 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm4-trend:not(.hm4-sg):not(.empty) .hm4-trend-v{grid-area:v}
 .hm4-trend:not(.hm4-sg):not(.empty) .hm4-spark{grid-area:spark;height:44px}
 .hm4-trend:not(.hm4-sg):not(.empty) .hm4-trend-d{grid-area:d}
+/* the Handicap Index card opens a drop-down under the two cards */
+.hm3-idx-tog{text-align:left;cursor:pointer!important;font:inherit;color:inherit}
+.hm3-idx-tog:hover{border-color:var(--border2)}
+.hm3-idx-caret{position:absolute;top:12px;right:14px;font-size:.8rem;color:var(--muted);transition:transform .15s}
+.hm3-idx-tog.open{border-color:var(--green)}
+.hm3-idx-tog.open .hm3-idx-caret{transform:rotate(180deg);color:var(--green)}
+.hm4-idxpanel{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--green);border-radius:16px;background:var(--bg2)}
+.hm4-idxtrend:not(.empty){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"k k" "v spark";column-gap:18px;align-items:center}
+.hm4-idxtrend .hm4-trend-k{grid-area:k} .hm4-idxtrend .hm4-trend-v{grid-area:v} .hm4-idxtrend .hm4-spark{grid-area:spark;height:40px}
+.hm4-idxlink{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:transparent;font-size:.82rem;font-weight:700;color:var(--green)!important}
+.hm4-idxlink:hover{background:var(--surface)}
+@media(max-width:719px){ .hm5-idxp{order:4} }   /* a phone's interleaved order: straight after the cards */
