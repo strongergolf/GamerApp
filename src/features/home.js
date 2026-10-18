@@ -290,7 +290,26 @@ function hmTrendTile(kind){
       ${delta}
     </button>`;
 }
-function hmTrendsHTML(){ return `<div class="hm4-trends">${hmTrendTile('score')}${hmTrendTile('sg')}</div>`; }
+/* STROKES GAINED is the player's star profile — the SG diamond from Learning → 1 Score
+   (charts.js buildSGDiamond: per-category averages per 18, the goal ring, hand-logged rounds
+   dashed), drawn to fit the tile. The headline is the four summed, per round. (Mark, 2026-10-18) */
+function hmSgTile(){
+  const S=(typeof sgLead==='function')?sgLead():{lead:[]};
+  const bench=(S.lead[0]&&S.lead[0].bench)||((typeof esCmp==='function')?esCmp().short:'');
+  const tot=S.lead.map(r=>['ott','app','atg','putt'].reduce((a,k)=>a+(r[k]||0),0));
+  const avg=tot.length?tot.reduce((a,b)=>a+b,0)/tot.length:null;
+  let svg=''; try{ svg=(typeof buildSGDiamond==='function')?buildSGDiamond():''; }catch(e){ console.error(e); }
+  svg=svg.replace(/\swidth="\d+"\sheight="\d+"/, '');                 /* let the tile size it */
+  svg=svg.replace('viewBox="0 0 260 260"', 'viewBox="12 16 236 244"')       /* trim the spare margin */
+         .replace(/<text[^>]*>Log rounds with SG data to populate<\/text>/, '');   /* the tile says it */
+  return `<button type="button" class="hm4-trend hm4-sg" onclick="hmPost('all')">
+      <span class="hm4-trend-k">Strokes gained</span>
+      ${avg!=null?`<span class="hm4-trend-v">${avg>=0?'+':''}${avg.toFixed(1)}<i>per round${bench?` vs ${bench}`:''} · last ${tot.length} round${tot.length===1?'':'s'}</i></span>`
+                 :`<span class="hm4-trend-none">Log your shots in Play and this fills in, category by category.</span>`}
+      <span class="hm4-diamond">${svg}</span>
+    </button>`;
+}
+function hmTrendsHTML(){ return `<div class="hm4-trends">${hmTrendTile('score')}${hmSgTile()}</div>`; }
 
 /* ---------------- THE PAGE ---------------- */
 function buildHome(){
@@ -350,4 +369,4 @@ function buildHome(){
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmTrendsHTML });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML });

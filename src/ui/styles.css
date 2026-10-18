@@ -2988,7 +2988,7 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm5-acts{display:flex;flex-direction:column;gap:10px}
 .hm5-acts .hm2-play{min-height:200px}
 .hm4-flights{padding:10px 12px 6px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-.hm4-trends{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hm4-trends{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .hm4-trend{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .hm4-trend:hover{border-color:var(--border2)}
 .hm4-trend-k{font-size:.62rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--green)}
@@ -3008,3 +3008,13 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
   .hm5-flight{order:1} .hm5-acts{order:2} .hm5-bag{order:3} .hm5-idxs{order:4} .hm5-trends{order:5} .hm5-next{order:6}
   .hm4-chips{justify-content:flex-start}
 }
+/* the strokes-gained tile is the SG diamond (the player's star profile) */
+.hm4-sg{align-items:stretch}
+.hm4-diamond{display:block;width:100%;max-width:260px;margin:-4px auto -6px}
+.hm4-diamond svg{display:block;width:100%;height:auto}
+/* scoring average, full width: the number on the left, its line beside it */
+.hm4-trend:not(.hm4-sg):not(.empty){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"k k" "v spark" "d spark";column-gap:18px;align-items:center}
+.hm4-trend:not(.hm4-sg):not(.empty) .hm4-trend-k{grid-area:k}
+.hm4-trend:not(.hm4-sg):not(.empty) .hm4-trend-v{grid-area:v}
+.hm4-trend:not(.hm4-sg):not(.empty) .hm4-spark{grid-area:spark;height:44px}
+.hm4-trend:not(.hm4-sg):not(.empty) .hm4-trend-d{grid-area:d}
