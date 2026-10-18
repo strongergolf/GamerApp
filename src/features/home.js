@@ -149,27 +149,54 @@ function hmLongest(){
     .sort((x,y)=>(y.p.total||y.p.carry)-(x.p.total||x.p.carry));
   return ids[0]?{label:ids[0].c.label, type:ids[0].c.type, carry:ids[0].p.carry||ids[0].p.total, total:ids[0].p.total||ids[0].p.carry}:null;
 }
+/* THREE FLIGHTS on one distance scale (Mark, 2026-10-17): your longest club, your 7-iron and your
+   highest-lofted wedge — the span of the bag in one picture. No numbers: the flight and the roll.
+   Heights are your own apexes (perf.ht, else the flight model's) on ONE shared vertical scale, so
+   the three stand in true proportion to each other (exaggerated against distance, as every
+   trajectory drawing is). The shape is the logo's arc for the driver — peak late, long climb,
+   steep fall — and grows more symmetric and steeper with loft, as a wedge's does. */
+function hmArcClubs(){
+  const C=(typeof aimClubs==='function')?aimClubs():[]; if(!C.length) return [];
+  const loft=c=>parseFloat(c.loft)||0;
+  const long=C[0];
+  const seven=C.find(c=>c.label==='7') || C.filter(c=>c.type==='iron').sort((a,b)=>Math.abs(loft(a)-34)-Math.abs(loft(b)-34))[0];
+  const high=C.slice().sort((a,b)=>loft(b)-loft(a))[0];
+  const out=[]; [long, seven, high].forEach(c=>{ if(c && !out.includes(c)) out.push(c); });
+  return out.map(c=>{
+    const p=(typeof perf==='function'?perf(c.id):{})||{};
+    let apex=+p.ht||0;
+    if(!(apex>0) && typeof ballFlight==='function' && p.bspd){ const f=ballFlight(p.bspd,p.launch,p.spin); apex=f?f.apexFt:0; }
+    return {c, apex:apex||Math.max(40, 120-loft(c)), loft:loft(c)};
+  });
+}
 function hmArcSVG(){
-  const L=hmLongest(); if(!L||!(L.total>0)) return '';
-  /* a phone gets a narrower canvas, so the flight keeps its height instead of flattening */
-  const W=(window.innerWidth||800)<720?420:640, G=132, X0=22, span=W-X0-30, tot=L.total, car=Math.min(L.carry||tot, tot);
-  const xs=v=>X0+span*v/(tot*1.02), xc=xs(car), xt=xs(tot), S=xc-X0, K=118;
-  /* the logo's arc: control points at 70% and 78% of the carry, rising 0.42 and 1.33 of K */
-  const path=`M ${X0},${G} C ${(X0+0.70*S).toFixed(1)},${(G-0.42*K).toFixed(1)} ${(X0+0.78*S).toFixed(1)},${(G-1.33*K).toFixed(1)} ${xc.toFixed(1)},${G}`;
-  const name=(L.label==='D')?'Driver':L.label;
-  return `<svg class="hm4-arc" viewBox="0 0 ${W} 150" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+  const F=hmArcClubs(); if(!F.length) return '';
+  /* a phone gets a narrower canvas, so the flights keep their height instead of flattening */
+  const W=(window.innerWidth||800)<720?420:640, G=132, X0=22, span=W-X0-30;
+  const maxTot=Math.max(...F.map(f=>f.c.total||f.c.carry)), maxApex=Math.max(...F.map(f=>f.apex));
+  const xs=v=>X0+span*v/(maxTot*1.02), pxFt=96/maxApex;
+  const body=F.map((f,i)=>{
+    const car=Math.min(f.c.carry||f.c.total, f.c.total||f.c.carry), tot=Math.max(car, f.c.total||car);
+    const xc=xs(car), xt=xs(tot), S=xc-X0, w=Math.max(0, Math.min(1, (f.loft-10)/50));
+    const c1x=0.70-0.25*w, c2x=0.78-0.18*w, c1y=0.42+0.5*w, c2y=1.33;
+    /* scale the rise so the drawn peak IS this club's apex */
+    let pk=0; for(let t=0;t<=1;t+=0.01){ const y=3*(1-t)*(1-t)*t*c1y+3*(1-t)*t*t*c2y; if(y>pk) pk=y; }
+    const K=f.apex*pxFt/pk;
+    const d=`M ${X0},${G} C ${(X0+c1x*S).toFixed(1)},${(G-c1y*K).toFixed(1)} ${(X0+c2x*S).toFixed(1)},${(G-c2y*K).toFixed(1)} ${xc.toFixed(1)},${G}`;
+    const del=(0.15+0.35*i).toFixed(2), del2=(0.15+0.35*i+1.35).toFixed(2), t=f.c.type||'iron';
+    return `<g class="hm4-fl hm4-t-${t}">
+        <path class="hm4-flight" d="${d}" pathLength="1" style="animation-delay:${del}s"/>
+        <g class="hm4-after" style="animation-delay:${del2}s">
+          ${xt-xc>1?`<line class="hm4-roll" x1="${xc.toFixed(1)}" y1="${G}" x2="${xt.toFixed(1)}" y2="${G}"/>`:''}
+          <circle class="hm4-ball" cx="${xt.toFixed(1)}" cy="${G}" r="4.2"/>
+          <text x="${xt.toFixed(1)}" y="${G+16}" text-anchor="middle" class="hm4-club-t">${escapeHtml(f.c.label)}</text>
+        </g>
+      </g>`;
+  }).join('');
+  return `<svg class="hm4-arc" viewBox="0 0 ${W} 150" preserveAspectRatio="xMaxYMax meet" aria-label="Your driver, 7-iron and highest-lofted wedge in flight">
       <line class="hm4-ground" x1="0" y1="${G}" x2="${W}" y2="${G}"/>
-      <path class="hm4-flight" d="${path}" pathLength="1"/>
-      <line class="hm4-roll" x1="${xc.toFixed(1)}" y1="${G}" x2="${xt.toFixed(1)}" y2="${G}"/>
       <circle class="hm4-tee" cx="${X0}" cy="${G}" r="3.2"/>
-      <circle class="hm4-land" cx="${xc.toFixed(1)}" cy="${G}" r="4.2"/>
-      <circle class="hm4-ball" cx="${xt.toFixed(1)}" cy="${G}" r="5"/>
-      <g class="hm4-lbl">
-        <text x="${(xc-30).toFixed(1)}" y="${G-38}" text-anchor="end" class="hm4-small">carry</text>
-        <text x="${(xc-30).toFixed(1)}" y="${G-11}" text-anchor="end" class="hm4-big">${ydNum(car)}</text>
-        <text x="${(xt+6).toFixed(1)}" y="${G+17}" text-anchor="end"><tspan class="hm4-mid">${ydNum(tot)}</tspan><tspan class="hm4-small" dx="5">total ${ydUnit()}</tspan></text>
-        <text x="${X0+4}" y="${G+15}" class="hm4-small">${escapeHtml(name)}</text>
-      </g>
+      ${body}
     </svg>`;
 }
 function hmHeroHTML(){
@@ -279,4 +306,4 @@ function buildHome(){
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcSVG, hmHeroHTML, hmBagHTML, HM_WAYS, hmWaysHTML });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHeroHTML, hmBagHTML, HM_WAYS, hmWaysHTML });

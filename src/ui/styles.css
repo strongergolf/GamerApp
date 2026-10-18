@@ -2948,20 +2948,18 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm4-chip b{color:var(--ink)}
 .hm4-arc{position:absolute;right:0;bottom:0;width:72%;height:auto;max-height:180px;overflow:visible}
 .hm4-ground{stroke:var(--border2);stroke-width:1}
-.hm4-flight{fill:none;stroke:var(--gold);stroke-width:2.6;stroke-linecap:round}
-.hm4-roll{stroke:var(--gold);stroke-width:2;stroke-dasharray:3 4;opacity:.8}
+.hm4-flight{fill:none;stroke:var(--fc);stroke-width:2.4;stroke-linecap:round}
+.hm4-roll{stroke:var(--fc);stroke-width:2;stroke-dasharray:3 4;opacity:.85}
 .hm4-tee{fill:var(--muted)}
-.hm4-land{fill:none;stroke:var(--green);stroke-width:2}
-.hm4-ball{fill:#fff;stroke:var(--ink);stroke-width:1.4}
-.hm4-big{font-size:26px;font-weight:800;fill:var(--ink);letter-spacing:-.02em}
-.hm4-mid{font-size:17px;font-weight:700;fill:var(--ink2)}
-.hm4-small{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;fill:var(--muted)}
-/* drawn once a visit: the flight, then the roll, then the numbers */
-.hm4-anim .hm4-flight{stroke-dasharray:1;stroke-dashoffset:1;animation:hm4-draw 1.5s cubic-bezier(.25,.6,.35,1) .15s forwards}
-.hm4-anim .hm4-roll,.hm4-anim .hm4-ball,.hm4-anim .hm4-land,.hm4-anim .hm4-lbl{opacity:0;animation:hm4-in .45s ease-out 1.55s forwards}
+.hm4-ball{fill:var(--surface);stroke:var(--fc);stroke-width:1.8}
+.hm4-club-t{font-size:11px;font-weight:800;fill:var(--fc)}
+.hm4-t-wood{--fc:var(--c-wood)} .hm4-t-iron{--fc:var(--c-iron)} .hm4-t-wedge{--fc:var(--c-wedge)}
+/* drawn once a visit, one club after another: each flight, then its roll and ball */
+.hm4-anim .hm4-flight{stroke-dasharray:1;stroke-dashoffset:1;animation:hm4-draw 1.3s cubic-bezier(.25,.6,.35,1) forwards}
+.hm4-anim .hm4-after{opacity:0;animation:hm4-in .4s ease-out forwards}
 @keyframes hm4-draw{to{stroke-dashoffset:0}}
 @keyframes hm4-in{to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.hm4-anim .hm4-flight{animation:none;stroke-dashoffset:0}.hm4-anim .hm4-roll,.hm4-anim .hm4-ball,.hm4-anim .hm4-land,.hm4-anim .hm4-lbl{animation:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.hm4-anim .hm4-flight{animation:none;stroke-dashoffset:0}.hm4-anim .hm4-after{animation:none;opacity:1}}
 .hm3-bag{grid-area:bag}
 .hm4-bag{display:flex;flex-direction:column;gap:2px;width:100%;padding:12px 14px 8px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .hm4-bag:hover{border-color:var(--border2)}
@@ -2985,5 +2983,5 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
   .hm4-arc{position:relative;width:100%;margin-top:6px}
   .hm4-ways{grid-template-columns:repeat(2,minmax(0,1fr))}
   /* the drawing scales down to the phone's width: its words scale back up */
-  .hm4-big{font-size:30px}.hm4-mid{font-size:20px}.hm4-small{font-size:12px}
+  .hm4-club-t{font-size:15px}
 }
