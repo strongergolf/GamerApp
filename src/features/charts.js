@@ -11,13 +11,17 @@ function buildSGDiamond(){
   const avg=cat=>{const vals=rs.map(r=>r[cat]).filter(v=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
   const avgO=cat=>{const vals=S.other.map(r=>r[cat]).filter(v=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
   const W=260,cx=W/2,cy=W/2,R=90;
-  /* 4 axes at 45° steps: OTT top-right, APP bottom-right, ATG bottom-left, PUTT top-left */
+  /* 4 axes, clockwise from top-left in the order a hole is played — the strokes-gained
+     categories' own order (Broadie; the PGA Tour lists them so): OTT top-left, APP top-right,
+     ATG bottom-right, PUTT bottom-left. There is no standard placement for the shape itself;
+     this one reads like the page and walks the hole (Mark, 2026-10-18). Angles: 0 = right, y down. */
   const axes=[
-    {cat:'ott', label:'Off Tee', color:'#1a5aaa', angle:-45},
-    {cat:'app', label:'Approach', color:'#00853F', angle:45},
-    {cat:'atg', label:'Around Green', color:'#d96070', angle:135},
-    {cat:'putt',label:'Putting',  color:'#6b7280', angle:225},
+    {cat:'ott', label:'Off Tee', color:'#1a5aaa', angle:225},
+    {cat:'app', label:'Approach', color:'#00853F', angle:-45},
+    {cat:'atg', label:'Around Green', color:'#d96070', angle:45},
+    {cat:'putt',label:'Putting',  color:'#6b7280', angle:135},
   ];
+  const angOf=cat=>axes.find(a=>a.cat===cat).angle;
   /* SG range: −3 to +2; map to 0–R radius */
   const sgToR=v=>Math.min(R,Math.max(4,((v+3)/5)*R));
   const toXY=(angle,r)=>{
@@ -51,7 +55,7 @@ function buildSGDiamond(){
     const gr=cat=>sgToR(Math.max(-3,Math.min(2,+goalVals[cat]||0)));
     const gpts=axes.map(a=>{const [x,y]=toXY(a.angle,gr(a.cat));return `${x.toFixed(1)},${y.toFixed(1)}`;}).join(' ');
     goalPolygon=`<polygon points="${gpts}" fill="none" stroke="var(--green)" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.9"/>`;
-    const [glx,gly]=toXY(135,gr('atg'));
+    const [glx,gly]=toXY(angOf('atg'),gr('atg'));
     goalLabel=`<text x="${glx.toFixed(1)}" y="${(gly+10).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="6.5" fill="var(--green)" opacity="0.9" font-weight="700">goal</text>`;
   }
   /* Data polygon */
@@ -80,7 +84,7 @@ function buildSGDiamond(){
     const anchor=a.angle>90&&a.angle<270?'end':a.angle===90||a.angle===270?'middle':'start';
     return `<text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="8" fill="${a.color}" font-weight="600">${a.label}</text>`;
   }).join('');
-  /* Grid value labels on the OTT axis */
+  /* Grid value labels along the top-right axis */
   const gridLabels=gridVals.map(v=>{
     const r=sgToR(v);
     const [x,y]=toXY(-45,r);
