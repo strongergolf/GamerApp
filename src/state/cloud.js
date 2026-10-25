@@ -90,6 +90,7 @@ const SG_COLLECTIONS = [
   ['hcpHistory',     x=>JSON.stringify(x)],
   ['lmSessions',     x=>JSON.stringify(x)],
   ['scoring.rounds', x=>JSON.stringify(x)],
+  ['scores',         x=>x.id],        /* scores added by hand on Your Stats → Scores (stats.js) */
   ['courses',        x=>x.id||x.name]
 ];
 const SG_MAPS = [ ['play.plans', v=>(v&&v.madeAt)||0] ];

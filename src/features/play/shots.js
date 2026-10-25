@@ -256,6 +256,7 @@ function pmCxHTML(sh, i){
     </div>`;
 }
 
+Object.assign(window, { pmShotPt });
 Object.assign(window, {
   PM_LIES, PM_LIE_NAME, PM_ARG_YD, pmCurEntry, pmShots, pmShotsSync, pmShotAuto, pmShotsChanged,
   pmShotAdding, PM_AIM_FROM_YD, pmAutoAim, pmMarkBall, pmShotAddOnMap, pmShotPlace, pmShotPlaceDone, pmShotAim, pmShotAimHere,

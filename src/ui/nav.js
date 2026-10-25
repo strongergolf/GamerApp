@@ -25,7 +25,13 @@ const GROUPS={
     {id:'chain',    label:'Learning'}
   ],
   /* YOUR STATS: one page for now; Mark designs it out later */
-  stats:[{id:'stats', label:'Your Stats'}],
+  /* YOUR STATS (2026-10-25): four pages, features/stats.js */
+  stats:[
+    {id:'stats',     label:'Strokes Gained'},
+    {id:'tradstats', label:'Traditional Stats'},
+    {id:'scores',    label:'Scores'},
+    {id:'analytics', label:'Analytics'}
+  ],
   /* Strategy (was Gameplan) follows the round arc, one sub-tab per phase — Hole Overlay
      leads because it's the tool actually used, not a reference section. (Was labelled
      "Strategy" itself before the main tab took that name — renamed to avoid the dupe.) */
@@ -50,7 +56,7 @@ const GROUPS={
      got?" in two places and made a swap a trip between them. */
   /* YOUR CLUBS (2026-10-25): My Clubs on its own — the gamers and the backups. Settings (the
      gear) keeps the rest, and Help & FAQ, where the app's explainers live. */
-  clubs:[{id:'specs', label:'My Clubs'}],
+  clubs:[{id:'specs', label:'Current Gamers'}, {id:'backups', label:'Backups & Others'}],
   setup:[
     {id:'profile',  label:'Golfer Profile'},
     /* My Courses moved here from Strategy (2026-10-03): courses are set up once, like clubs;
@@ -103,8 +109,13 @@ function showPage(id,tab){
      changed on another tab — so rebuild it on show rather than serving a stale render */
   /* Home reads the rounds, the plans and the practice plan, any of which may have changed */
   if(id==='home'&&typeof buildHome==='function') buildHome();
+  /* Add a Club / Edit Golf Ball / the club data buttons belong to whichever Your Clubs page is open */
+  if(id==='specs'||id==='backups'){ const A=document.getElementById('clubs-admin'); if(A&&pg&&A.parentElement!==pg) pg.appendChild(A); }
   if(id==='golfhome'&&typeof buildGolfHome==='function') buildGolfHome();
   if(id==='stats'&&typeof buildStats==='function') buildStats();
+  if(id==='tradstats'&&typeof buildTradStats==='function') buildTradStats();
+  if(id==='scores'&&typeof buildScores==='function') buildScores();
+  if(id==='analytics'&&typeof buildAnalytics==='function') buildAnalytics();
   if(id==='routines'&&typeof buildRoutines==='function') buildRoutines();
   /* the debriefs fill themselves from Play, so they are drawn fresh each time */
   if(id==='postshot'&&typeof buildPostShot==='function') buildPostShot();
@@ -152,6 +163,9 @@ function refreshAll(){
   if(typeof buildHome==='function') buildHome();
   if(typeof buildGolfHome==='function') buildGolfHome();
   if(typeof buildStats==='function') buildStats();
+  if(typeof buildTradStats==='function') buildTradStats();
+  if(typeof buildScores==='function') buildScores();
+  if(typeof buildAnalytics==='function') buildAnalytics();
   if(typeof buildRoutines==='function') buildRoutines();
   buildSpecs();
   if(typeof buildBackups==='function') buildBackups();

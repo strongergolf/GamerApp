@@ -323,7 +323,7 @@ function hmTrendsHTML(){ return `<div class="hm4-trends">${hmSgTile()}</div>`; }
 
 /* THE TWO ICONS, in the logo's three colours (Mark, 2026-10-25):
    PLAY      the three flights — driver from far back, iron from mid-range, wedge from close — all finishing at the flag
-   PRACTICE  a target: driver pink outside, iron blue, wedge green, the ink bull */
+   PRACTICE  a target, coloured like a dartboard's rings: green outside, blue, pink inside, the ink bull */
 const HM_ICON_PLAY = `<svg class="hm6-icon" viewBox="0 0 64 48" aria-hidden="true">
     <line x1="2" y1="42" x2="62" y2="42" class="hm6-i-ground"/>
     <path d="M2 42 C 26 34 34 8 47 41" class="hm6-i-f hm4-t-wood"/>
@@ -334,15 +334,50 @@ const HM_ICON_PLAY = `<svg class="hm6-icon" viewBox="0 0 64 48" aria-hidden="tru
     <ellipse cx="52" cy="42" rx="4" ry="1.6" class="hm6-i-cup"/>
   </svg>`;
 const HM_ICON_PRACTICE = `<svg class="hm6-icon" viewBox="0 0 48 48" aria-hidden="true">
-    <circle cx="24" cy="24" r="20" class="hm6-i-ring hm4-t-wood"/>
+    <circle cx="24" cy="24" r="20" class="hm6-i-ring hm4-t-wedge"/>
     <circle cx="24" cy="24" r="13.5" class="hm6-i-ring hm4-t-iron"/>
-    <circle cx="24" cy="24" r="7" class="hm6-i-ring hm4-t-wedge"/>
+    <circle cx="24" cy="24" r="7" class="hm6-i-ring hm4-t-wood"/>
     <circle cx="24" cy="24" r="2.6" class="hm6-i-bull"/>
   </svg>`;
 /* jump to a section of Help & FAQ: around | faq | numbers | glossary | rules */
 function helpGo(sec){
   showGroupPage('setup','help');
   setTimeout(()=>{ const el=document.getElementById('help-'+sec); if(el) el.scrollIntoView({block:'start'}); }, 0);
+}
+
+/* THE GREETING, with the player in it as a switch (Mark, 2026-10-25): "Good morning, Mark ▾" —
+   one tap lists the players on this device; picking one reloads as them (storage.js psSwitch). */
+function hmHelloWhoHTML(){
+  const h=new Date().getHours(), part=h<5?'evening':h<12?'morning':h<18?'afternoon':'evening';
+  const P=(typeof psProfiles==='function')?psProfiles():[], cur=(typeof psActive==='function')?psActive():'default';
+  const nm=hmFirstName() || ((typeof psActiveName==='function')?psActiveName():'') || 'golfer';
+  const menu=window.hmWhoOpen?`<div class="hm6-who-menu" role="menu">
+      ${P.map(p=>`<button type="button" role="menuitem" class="${p.id===cur?'on':''}" onclick="${p.id===cur?'hmWhoToggle()':`psSwitch('${p.id}')`}">${escapeHtml(psNameOf(p))}${p.id===cur?' <i>✓</i>':''}</button>`).join('')}
+      <button type="button" role="menuitem" class="add" onclick="hmWhoToggle();psNewProfile()">+ Add a player</button>
+    </div>`:'';
+  return `<div class="hm6-hello">Good ${part}, <span class="hm6-who-wrap"><button type="button" class="hm6-who" onclick="hmWhoToggle()" aria-haspopup="menu" aria-expanded="${!!window.hmWhoOpen}" title="Switch player">${escapeHtml(nm)}<span class="hm6-who-caret" aria-hidden="true">▾</span></button>${menu}</span></div>`;
+}
+function hmWhoToggle(){ window.hmWhoOpen=!window.hmWhoOpen; buildHome(); }
+/* THE FOOTER: one quiet line — is my data safe, where's help, which version. Backup age is the
+   point of it (Mark: data lives on the phone): cloud sync when it is on, else the last backup
+   file, flagged once it is over two weeks old or never made. */
+function hmFooterHTML(){
+  const ago=t=>{ const d=(Date.now()-t)/864e5; return d<1/24?'just now':d<1?`${Math.round(d*24)} h ago`:d<2?'yesterday':`${Math.round(d)} days ago`; };
+  let safe, warn=false;
+  const C=window.sgCloud;
+  if(C && C.status==='synced' && C.lastSync) safe=`Cloud synced ${ago(C.lastSync)}`;
+  else {
+    let t=0; try{ t=+localStorage.getItem('sg_backup:'+((typeof psActive==='function')?psActive():'default'))||0; }catch(_){}
+    safe = t ? `Backed up ${ago(t)}` : 'Not backed up yet';
+    warn = !t || (Date.now()-t)>14*864e5;
+  }
+  const ver=(typeof __APP_VER__!=='undefined')?__APP_VER__:'';
+  return `<footer class="hm6-foot">
+      <button type="button" class="${warn?'warn':''}" onclick="hmGo('setup','reference')" title="App & Data Settings → Backup">${warn?'⚠ ':''}${safe}</button>
+      <span aria-hidden="true">·</span>
+      <button type="button" onclick="helpGo('around')">Help &amp; FAQ</button>
+      ${ver?`<span aria-hidden="true">·</span><span class="hm6-ver">v${ver}</span>`:''}
+    </footer>`;
 }
 
 /* YOUR CLUBS: every club as a bar, its height its carry as it plays today, coloured by type */
@@ -369,7 +404,7 @@ function hmStarSVG(){
 function hmScoreLine(k){
   const P=STATE.profile||{}, live=k==='live';
   const v=String(live?(P.handicap||''):(P.simIndex||'')).trim(), src=live?(P.hcpService||''):(P.simSrc||'');
-  return `<button type="button" class="hm6-score" onclick="${live?"hmPost('all')":'simOpen()'}">
+  return `<button type="button" class="hm6-score" onclick="scGo('${live?'golfcanada':'trackman'}')">
       <span class="hm6-score-k">${live?'Handicap':'Sim'}<br>Index</span>
       <span class="hm6-score-v${v?'':' none'}">${v?escapeHtml(hmIdxNorm(v)||v):'Not set'}</span>
       <span class="hm6-score-s">${escapeHtml(src || (live?'Your rounds':'Sim golf'))} ›</span></button>`;
@@ -391,7 +426,7 @@ function buildHome(){
   let clubs='', star=''; try{ clubs=hmClubsSVG(); }catch(e){} try{ star=hmStarSVG(); }catch(e){}
   const air = window.adjustOn && typeof planEnvTxt==='function' ? escapeHtml(planEnvTxt(planEnv()).replace(/^.*· /,'')) : '';
   w.innerHTML=`<div class="hm6-wrap">
-      <div class="hm6-hello">${hmGreeting()}</div>
+      ${hmHelloWhoHTML()}
       <div class="hm6">
         <button type="button" class="hm6-b" onclick="hmGo('play','bag')">
           <span class="hm6-vis">${flights}</span>
@@ -407,10 +442,11 @@ function buildHome(){
           <span class="hm6-scorecols">${hmScoreLine('live')}${hmScoreLine('sim')}</span>
         </div>
         ${play}
-        <button type="button" class="hm6-b hm6-prac" onclick="showGroup('games');window.scrollTo&&window.scrollTo(0,0)">
+        <button type="button" class="hm6-b hm6-prac" onclick="showGroup('games');window.scrollTo&&window.scrollTo(0,0)" data-last>
           <span class="hm6-ico">${HM_ICON_PRACTICE}</span>
           <span class="hm6-t">Practice Golf</span><span class="hm6-s">Games · Combines · Routines · Learning</span></button>
       </div>
+      ${hmFooterHTML()}
     </div>`;
 }
 
@@ -451,21 +487,6 @@ function buildGolfHome(){
     </div>`;
 }
 
-/* ---------------- YOUR STATS (a first version; Mark will design it later) ---------------- */
-function buildStats(){
-  const w=document.getElementById('stats-wrap'); if(!w) return;
-  let sg='', score='', idx='';
-  try{ sg=hmSgTile(); }catch(e){ console.error(e); }
-  try{ score=hmTrendTile('score'); }catch(e){ console.error(e); }
-  try{ idx=hmIdxTrendHTML(); }catch(e){ console.error(e); }
-  w.innerHTML=`<div class="st-grid">
-      <div class="st-col">${sg}</div>
-      <div class="st-col">${score}${idx}
-        <button type="button" class="hm4-idxlink" onclick="hmPost('all')">All rounds: every score, strokes gained by part of the game, your index estimate<span class="hm2-chev" aria-hidden="true">›</span></button>
-      </div>
-    </div>`;
-}
-
 /* ---------------- PRACTICE GOLF → Routines: the practice plan, on a page of its own ---------------- */
 function buildRoutines(){
   const w=document.getElementById('routines-wrap'); if(!w) return;
@@ -475,4 +496,4 @@ function buildRoutines(){
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxTrendHTML, hmClubsSVG, hmStarSVG, hmScoreLine, buildGolfHome, buildStats, buildRoutines, HM_ICON_PLAY, HM_ICON_PRACTICE, helpGo });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxTrendHTML, hmClubsSVG, hmStarSVG, hmScoreLine, hmHelloWhoHTML, hmWhoToggle, hmFooterHTML, buildGolfHome, buildRoutines, HM_ICON_PLAY, HM_ICON_PRACTICE, helpGo });

@@ -521,5 +521,5 @@ function rdDashboardHTML(){
     </div>`;
 }
 
-Object.assign(window, { rdPlanRefresh, rdPlanHTML, rdSd, rdDecisionHTML, rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
+Object.assign(window, { RD_WHS_TABLE, rdPlanRefresh, rdPlanHTML, rdSd, rdDecisionHTML, rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
   rdSetView, rdSwitchHTML, rdF, rdSetF, rdAll, rdRounds, rdRound, rdTrendSVG, rdExport, rdDashboardHTML, RD_WHS_TABLE });

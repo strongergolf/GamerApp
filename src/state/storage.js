@@ -263,6 +263,7 @@ async function psExportPlayers(ids){
   for(const p of P){ const d=await psDocOf(p.id); if(d) players.push({id:p.id, name:psNameOf(p), data:d}); }
   const name = players.length===1 ? `strongergolf-${psSlug(players[0].name)}-${psDay(Date.now())}.json` : `strongergolf-all-players-${psDay(Date.now())}.json`;
   psDownload(name, JSON.stringify(psEnvelope(players), null, 1), 'application/json');
+  players.forEach(p=>{ try{ localStorage.setItem('sg_backup:'+p.id, String(Date.now())); }catch(_){} });
 }
 /* TrackMan shots, every session, as one sheet */
 function psExportTrackman(){

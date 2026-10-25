@@ -49,6 +49,9 @@
 <div id="page-home" class="page active"><div id="home-wrap"></div></div>
 <div id="page-golfhome" class="page"><div id="golfhome-wrap"></div></div>
 <div id="page-stats" class="page"><div id="stats-wrap"></div></div>
+<div id="page-tradstats" class="page"><div id="tradstats-wrap"></div></div>
+<div id="page-scores" class="page"><div id="scores-wrap"></div></div>
+<div id="page-analytics" class="page"><div id="analytics-wrap"></div></div>
 <div id="page-routines" class="page">
   <p class="intro-note">Practice built from your rounds: every part of your game weighed by what it costs you a round, your practice time shared out in that proportion, then measured again in the rounds after.</p>
   <div id="routines-wrap"></div>
@@ -157,12 +160,14 @@
     <div id="bfc-wrap" style="margin-top:10px"></div>
   </details>
 
-  <!-- The rest of the collection: same rows, same columns, one section down. -->
-  <div id="backups-wrap" style="margin-top:22px"></div>
 
   <!-- Running total + Apply while a bag change is being marked up (buildSpecs → bagEditBar) -->
   <div id="bag-edit-bar" class="bag-edit-bar"></div>
 
+  <!-- EQUIPMENT ADMIN (Add a Club, Edit Golf Ball, the catalogue and backup buttons): one block,
+       moved by showPage onto whichever Your Clubs page is open — Current Gamers or Backups &
+       Others — so both have it without two copies of its fields (2026-10-25). -->
+  <div id="clubs-admin">
   <!-- Equipment admin — creating a club and describing the ball. Below the clubs themselves
        because it is the rarest thing done here, and the reason it is on this page at all is
        that a new club joins the list directly above it. -->
@@ -217,6 +222,13 @@
       <button class="print-btn" onclick="triggerImportFile()" title="Restore from a JSON backup (confirms &amp; backs up first)">⬆ Restore</button>
     </span>
   </div>
+  </div>
+</div>
+
+<!-- BACKUPS & OTHERS (Your Clubs, 2026-10-25): every club you own that is not in the bag. A backup
+     swaps into the bag from here; the equipment admin joins it when this page is open. -->
+<div id="page-backups" class="page">
+  <div id="backups-wrap"></div>
 </div>
 
 <!-- GAMEPLAN — the round arc, one sub-tab per phase. The Hole Overlay leads: it is the
@@ -288,9 +300,9 @@
       <p>Home is six doors. The logo at the top always brings you back; the <b>⚙</b> beside it is Settings.</p>
       <ul>
         <li><b>Your Shots</b> — stock shots, approaches, short game, putting: what each club does, and what to hit from any number.</li>
-        <li><b>Your Clubs</b> — your gamers and your backups, with their specs.</li>
-        <li><b>Your Stats</b> — traditional stats, strokes gained, analytics.</li>
-        <li><b>Your Scores</b> — your Handicap Index (opens your rounds) and your Sim Index (opens Sim Golf).</li>
+        <li><b>Your Clubs</b> — <b>Current Gamers</b> (the fourteen in the bag) and <b>Backups &amp; Others</b> (the rest), with their specs; Add a Club and Edit Golf Ball are on both.</li>
+        <li><b>Your Stats</b> — <b>Strokes Gained</b> · <b>Traditional Stats</b> · <b>Scores</b> · <b>Analytics</b>.</li>
+        <li><b>Your Scores</b> — your Handicap Index and your Sim Index; each opens the scores behind it on Your Stats → Scores, with a link to Golf Canada or TrackMan.</li>
         <li><b>Play Golf</b> — <b>Play</b> (start or resume a round, plan one, print the caddy book, Sim Golf, on-course games), then the round in order: <b>Plan</b> · <b>Pre-Shot</b> · <b>Post-Shot</b> · <b>Post-Round</b>.</li>
         <li><b>Practice Golf</b> — <b>Combines</b> (twelve-shot games), <b>Routines</b> (a practice plan built from your rounds), <b>Learning</b> (The Chain, from score back to the swing).</li>
         <li><b>Settings</b> — Golfer Profile · Golf Courses · App &amp; Data Settings · Help &amp; FAQ.</li>
@@ -319,6 +331,8 @@
         <p>Yes, within the Rules. Tick <b>Tournament round</b> when you start: distances only, nothing adjusted, the rest of the app locked until you finish. The printed caddy book is made to the Rules' size and scale limits. See <a href="#" onclick="helpGo('rules');return false">Rules of Golf</a>.</p></details>
       <details class="help-q"><summary>Handicap Index or Sim Index?</summary>
         <p>The <b>Handicap Index</b> is your official one (Golf Canada, GHIN…) and the one the whole app reads. The <b>Sim Index</b> (TrackMan and the like) is kept beside it for reference; nothing in the model uses it. Both are set in <b>Golfer Profile</b>.</p></details>
+      <details class="help-q"><summary>Why aren't my Golf Canada scores here already?</summary>
+        <p>Golf Canada and TrackMan keep the official records and let no app read them. Rounds you play in Play arrive by themselves; add the rest on <b>Your Stats → Scores</b> (the adjusted gross, with the course rating and slope), and the app keeps its own copy for its stats and models.</p></details>
     </section>
 
     <section class="help-sec" id="help-numbers">
