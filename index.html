@@ -11,37 +11,34 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>StrongerGolf — Player's App</title>
+  <title>StrongerGolf — Player's Home</title>
   <link rel="stylesheet" href="/src/ui/styles.css">
 </head>
 <body>
 
 <div class="header">
   <div class="header-brand hm-home-link" role="button" tabindex="0" aria-label="Home" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()">
-    <!-- StrongerGolf brand arc — Fwy trajectory shape, peak at ~75% -->
-    <svg class="brand-arc" viewBox="0 0 220 30" xmlns="http://www.w3.org/2000/svg">
-      <path d="M 8,26 C 151,16 166,-6 212,26"
-            fill="none" stroke="#F4C2C2" stroke-width="2.4" stroke-linecap="round" opacity="0.88"/>
-    </svg>
+    <!-- THE STRONGERGOLF LOGO (2026-10-24): three flights — driver, 7-iron, lob wedge — over the
+         wordmark. Drawn by sgLogoMarkSVG (ui/brand.js) into #brand-mark at boot. -->
+    <div class="brand-mark" id="brand-mark" aria-hidden="true"></div>
     <div class="brand-wordmark"><span class="brand-stronger">Stronger</span><span class="brand-golf">Golf</span></div>
   </div>
-  <div class="header-app-name hm-home-link" onclick="goHome()">Player's App</div>
+  <div class="header-app-name hm-home-link" onclick="goHome()">Player's Home</div>
   <!-- PLAY GOLF NOW: the one door into on-course mode. Becomes "● Hole 7 · +2" while a round is
        open, so the way back in is also the reminder that a round is running. -->
   <!-- PLAY SIM GOLF sits beside it: TrackMan sessions into the model, and games for the bay. -->
   <div class="hdr-modes">
     <button type="button" class="pm-launch sim-launch" data-sim-btn onclick="simOpen()" aria-label="Play sim golf">⛳ Sim</button>
     <button type="button" class="pm-launch" data-pm-btn onclick="pmOpen()" aria-label="Play golf now">▶ Play</button>
+    <!-- SETTINGS: the gear (the main nav row is gone — Home's six buttons are the way in) -->
+    <button type="button" class="hdr-gear" onclick="showGroup('setup');window.scrollTo&&window.scrollTo(0,0)" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
   </div>
 </div>
 
-<nav class="nav-groups">
-  <div class="ngroup" data-group="play" onclick="showGroup('play',this)">Shots</div>
-  <div class="ngroup" data-group="gameplan" onclick="showGroup('gameplan',this)">Strategy</div>
-  <div class="ngroup" data-group="games" onclick="showGroup('games',this)">Games</div>
-  <div class="ngroup" data-group="diagnose" onclick="showGroup('diagnose',this)">Learning</div>
-  <div class="ngroup" data-group="setup" onclick="showGroup('setup',this)">Settings</div>
-</nav>
+<!-- The main nav row (Shots · Strategy · Games · Learning · Settings) was removed 2026-10-24:
+     Home's six buttons are the way in, the gear is Settings, the logo comes home. -->
 <nav class="nav-sub" id="nav-sub"></nav>
 
 <!-- PLAY MODE: full-screen, over everything, built by buildPlay (features/play/core.js) -->
@@ -50,6 +47,12 @@
 
 <!-- HOME (features/home.js): where the app opens; the logo comes back here -->
 <div id="page-home" class="page active"><div id="home-wrap"></div></div>
+<div id="page-golfhome" class="page"><div id="golfhome-wrap"></div></div>
+<div id="page-stats" class="page"><div id="stats-wrap"></div></div>
+<div id="page-routines" class="page">
+  <p class="intro-note">Practice built from your rounds: every part of your game weighed by what it costs you a round, your practice time shared out in that proportion, then measured again in the rounds after.</p>
+  <div id="routines-wrap"></div>
+</div>
 
 <!-- BAG -->
 <div id="page-bag" class="page">

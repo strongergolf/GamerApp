@@ -367,6 +367,8 @@ function rdLeaks(D){
     return Object.assign({}, L, {n:sh.length, perShot, freq, bar, cost});
   }).filter(Boolean);
 }
+/* the practice plan lives on Post-Round and on Practice Golf → Routines: redraw both */
+function rdPlanRefresh(){ buildPostRound(); if(typeof buildRoutines==='function') buildRoutines(); }
 function rdPlanBuild(){
   const bench=(typeof esCmp==='function')?esCmp():{hcp:0};
   const D=rdAll().slice().sort((a,b)=>(a.startedAt||0)-(b.startedAt||0)).slice(-RD_PLAN_ROUNDS).map(r=>rdRound(r, bench));
@@ -395,15 +397,15 @@ function rdPlanBuild(){
   });
   STATE.practicePlan={ at:Date.now(), opt, sessions:sessions.filter(s=>s.blocks.length),
                        focus:pos.map(l=>({key:l.key, label:l.label, before:l.perShot, n:l.n, cost:l.cost, freq:l.freq})) };
-  saveState(); buildPostRound();
+  saveState(); rdPlanRefresh();
 }
 function rdPlanOpt(k,v){
   const P=STATE.practicePlan=STATE.practicePlan||{draft:true};
   P.opt=Object.assign({sessions:3, minutes:60}, P.opt||{}); P.opt[k]=parseInt(v,10);
-  if(P.draft||!P.sessions){ P.draft=true; saveState(); buildPostRound(); } else rdPlanBuild();
+  if(P.draft||!P.sessions){ P.draft=true; saveState(); rdPlanRefresh(); } else rdPlanBuild();
 }
-function rdPlanDone(i){ const P=STATE.practicePlan; if(!P||!P.sessions||!P.sessions[i]) return; P.sessions[i].done=P.sessions[i].done?null:Date.now(); saveState(); buildPostRound(); }
-function rdPlanClear(){ if(!confirm('Clear this practice plan?')) return; delete STATE.practicePlan; saveState(); buildPostRound(); }
+function rdPlanDone(i){ const P=STATE.practicePlan; if(!P||!P.sessions||!P.sessions[i]) return; P.sessions[i].done=P.sessions[i].done?null:Date.now(); saveState(); rdPlanRefresh(); }
+function rdPlanClear(){ if(!confirm('Clear this practice plan?')) return; delete STATE.practicePlan; saveState(); rdPlanRefresh(); }
 function rdPlanHTML(D){
   const P=STATE.practicePlan, opt=Object.assign({sessions:3, minutes:60}, (P&&P.opt)||{});
   const opts=`<div class="rd-filters">
@@ -519,5 +521,5 @@ function rdDashboardHTML(){
     </div>`;
 }
 
-Object.assign(window, { rdSd, rdDecisionHTML, rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
+Object.assign(window, { rdPlanRefresh, rdPlanHTML, rdSd, rdDecisionHTML, rdIndexEst, RD_PLAN_ROUNDS, RD_CATS, rdSg, rdMean, rdGoals, rdGoalSuggest, rdCurrentAvgs, rdGoalSet, rdGoalAdj, rdGoalClear, rdLeaks, rdPlanBuild, rdPlanOpt, rdPlanDone, rdPlanClear, rdPlanGo, RD_LEAKS, RD_DRILLS,
   rdSetView, rdSwitchHTML, rdF, rdSetF, rdAll, rdRounds, rdRound, rdTrendSVG, rdExport, rdDashboardHTML, RD_WHS_TABLE });

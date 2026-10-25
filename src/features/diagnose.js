@@ -369,9 +369,10 @@ const CHAIN_SHORT={1:'Score',2:'Ball Flight',3:'Forces',4:'Sequence',5:'Body',6:
 window.chainSlotSel=window.chainSlotSel||{};        // level n → active pill (default assess)
 
 /* jump to a level page + light its sub-tab (tab 0 = the chain map, tab n = level n) */
+/* a level opens in the Learning group (its row of eight), whether the map was reached from
+   there or from Practice Golf → Learning */
 function chainGo(n){
-  const tabs=document.querySelectorAll('#nav-sub .nav-tab');
-  showPage('ch'+n, tabs.length>n?tabs[n]:null);
+  showGroupPage('diagnose', 'ch'+n);
   window.scrollTo(0,0);
 }
 function chainSetSlot(n,slot){ window.chainSlotSel[n]=slot; buildChainLevel(n); }

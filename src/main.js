@@ -86,6 +86,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   /* a round left open resumes straight into Play — see pmBoot */
   if (typeof pmBoot === 'function') pmBoot();
 });
+/* THE LOGO: three flights over the wordmark (ui/brand.js sgLogoMarkSVG) */
+window.addEventListener('DOMContentLoaded', () => {
+  const m=document.getElementById('brand-mark');
+  if(m && typeof sgLogoMarkSVG==='function') m.innerHTML=sgLogoMarkSVG('dark');
+});
 /* OFFLINE: the service worker keeps the app's own files so it opens with no signal on the course
    (public/sw.js). Production only — in development it would serve stale modules over hot reload. */
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

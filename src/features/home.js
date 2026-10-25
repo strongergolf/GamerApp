@@ -173,35 +173,13 @@ function hmArcClubs(){
     return {c, apex:apex||Math.max(40, 120-loft(c)), loft:loft(c)};
   });
 }
-function hmArcSVG(){
-  const F=hmArcClubs(); if(!F.length) return '';
+function hmArcSVG(o){
+  const F=hmArcClubs().map(f=>({label:f.c.label, type:f.c.type, carry:f.c.carry, total:f.c.total, apex:f.apex, loft:f.loft}));
+  if(!F.length) return '';
   /* a phone gets a narrower canvas, so the flights keep their height instead of flattening */
-  const W=(window.innerWidth||800)<720?420:480, G=132, X0=22, span=W-X0-30;
-  const maxTot=Math.max(...F.map(f=>f.c.total||f.c.carry)), maxApex=Math.max(...F.map(f=>f.apex));
-  const xs=v=>X0+span*v/(maxTot*1.02), pxFt=96/maxApex;
-  const body=F.map((f,i)=>{
-    const car=Math.min(f.c.carry||f.c.total, f.c.total||f.c.carry), tot=Math.max(car, f.c.total||car);
-    const xc=xs(car), xt=xs(tot), S=xc-X0, w=Math.max(0, Math.min(1, (f.loft-10)/50));
-    const c1x=0.70-0.25*w, c2x=0.78-0.18*w, c1y=0.42+0.5*w, c2y=1.33;
-    /* scale the rise so the drawn peak IS this club's apex */
-    let pk=0; for(let t=0;t<=1;t+=0.01){ const y=3*(1-t)*(1-t)*t*c1y+3*(1-t)*t*t*c2y; if(y>pk) pk=y; }
-    const K=f.apex*pxFt/pk;
-    const d=`M ${X0},${G} C ${(X0+c1x*S).toFixed(1)},${(G-c1y*K).toFixed(1)} ${(X0+c2x*S).toFixed(1)},${(G-c2y*K).toFixed(1)} ${xc.toFixed(1)},${G}`;
-    const del=(0.15+0.35*i).toFixed(2), del2=(0.15+0.35*i+1.35).toFixed(2), t=f.c.type||'iron';
-    return `<g class="hm4-fl hm4-t-${t}">
-        <path class="hm4-flight" d="${d}" pathLength="1" style="animation-delay:${del}s"/>
-        <g class="hm4-after" style="animation-delay:${del2}s">
-          ${xt-xc>1?`<line class="hm4-roll" x1="${xc.toFixed(1)}" y1="${G}" x2="${xt.toFixed(1)}" y2="${G}"/>`:''}
-          <circle class="hm4-ball" cx="${xt.toFixed(1)}" cy="${G}" r="4.2"/>
-          <text x="${xt.toFixed(1)}" y="${G+16}" text-anchor="middle" class="hm4-club-t">${escapeHtml(f.c.label)}</text>
-        </g>
-      </g>`;
-  }).join('');
-  return `<svg class="hm4-arc" viewBox="0 0 ${W} 150" preserveAspectRatio="xMaxYMax meet" aria-label="Your driver, 7-iron and highest-lofted wedge in flight">
-      <line class="hm4-ground" x1="0" y1="${G}" x2="${W}" y2="${G}"/>
-      <circle class="hm4-tee" cx="${X0}" cy="${G}" r="3.2"/>
-      ${body}
-    </svg>`;
+  const W=(window.innerWidth||800)<720?420:480;
+  return sgFlightsSVG(F, Object.assign({W, H:150, G:132, X0:22, R:30, apexPx:96, labels:true, anim:true,
+    aria:'Your driver, 7-iron and highest-lofted wedge in flight'}, o||{}));
 }
 function hmHelloHTML(){
   const chips=[];
@@ -316,8 +294,7 @@ function hmSgTile(){
    instead): your scoring average and its line, your index over time (STATE.hcpHistory, the
    snapshots Golfer Profile keeps), and the way to the full picture — Post-Round → All rounds. */
 function hmIdxToggle(){ window.hmIdxOpen=!window.hmIdxOpen; buildHome(); }
-function hmIdxPanelHTML(){
-  if(!window.hmIdxOpen) return '';
+function hmIdxTrendHTML(){
   const H=(STATE.hcpHistory||[]).slice().sort((a,b)=>a.date<b.date?-1:1)
     .map(h=>({date:h.date, v:(typeof parseHcp==='function')?parseHcp(h.hcp):parseFloat(h.hcp)})).filter(h=>isFinite(h.v)).slice(-12);
   const fmtH=v=>v<0?`+${Math.abs(v).toFixed(1)}`:v.toFixed(1);
@@ -327,19 +304,95 @@ function hmIdxPanelHTML(){
         <span class="hm4-trend-v">${fmtH(H[H.length-1].v)}<i>from ${fmtH(H[0].v)} on ${fmtD(H[0].date)} · ${H.length} updates</i></span>
         ${hmSpark(H.map(h=>h.v), true)}</div>`
     : `<div class="hm4-trend empty hm4-idxtrend"><span class="hm4-trend-k">Index trend</span><span class="hm4-trend-none">Each time you update your index in Golfer Profile it is kept here, so the line builds as it changes.</span></div>`;
-  return `<div class="hm4-idxpanel">
-      ${hmTrendTile('score')}
-      ${idx}
-      <button type="button" class="hm4-idxlink" onclick="hmPost('all')">All rounds: scores, strokes gained, your index estimate<span class="hm2-chev" aria-hidden="true">›</span></button>
-    </div>`;
+  return idx;
 }
 function hmTrendsHTML(){ return `<div class="hm4-trends">${hmSgTile()}</div>`; }
 
-/* ---------------- THE PAGE ---------------- */
+/* ---------------- THE PAGE: six doors (Mark, 2026-10-24) ----------------
+   The greeting, then two columns of three big buttons — sized so the whole page fits one phone
+   screen without scrolling (the rule for Home and every page after it, where it can be kept):
+     Your Shots   your three flights            → Shots (Stock Shots, Approach, Short Game, Putting)
+     Your Clubs   your bag as bars, by carry    → Settings → My Clubs
+     Your Stats   your strokes-gained star      → Your Stats
+     Your Scores  Handicap Index → Post-Round (All rounds); Sim Index → Play Sim Golf
+     Play Golf    GPS, caddy, tracking          → the Play Golf section (a round open: straight back in)
+     Practice     combines, routines, learning  → the Practice Golf section
+   Settings is the gear in the header; the logo comes back here. */
+
+/* YOUR CLUBS: every club as a bar, its height its carry as it plays today, coloured by type */
+function hmClubsSVG(){
+  const C=((typeof aimClubs==='function')?aimClubs():[]).filter(c=>c.carry>0).sort((a,b)=>b.carry-a.carry);
+  if(!C.length) return '';
+  const n=C.length, W=200, H=80, top=6, base=64, gap=W/n, bw=Math.max(3, Math.min(9, gap*0.42)), max=C[0].carry;
+  return `<svg class="hm6-clubs" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet" aria-label="Carry of each club">
+      <line x1="0" y1="${base}" x2="${W}" y2="${base}" class="hm4-axis"/>
+      ${C.map((c,i)=>{ const x=gap*(i+0.5), h=(base-top)*c.carry/max;
+        return `<rect x="${(x-bw/2).toFixed(1)}" y="${(base-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${(bw/2).toFixed(1)}" class="hm4-t-${c.type}"><title>${escapeHtml(c.label)} · ${ydNum(c.carry)} carry</title></rect>
+          <text x="${x.toFixed(1)}" y="${base+12}" text-anchor="middle" class="hm6-clubs-t hm4-t-${c.type}">${escapeHtml(c.label)}</text>`; }).join('')}
+    </svg>`;
+}
+/* YOUR STATS: the star profile as a picture — the shape and its dots, no words */
+function hmStarSVG(){
+  let svg=''; try{ svg=(typeof buildSGDiamond==='function')?buildSGDiamond():''; }catch(e){ return ''; }
+  return svg.replace(/\swidth="\d+"\sheight="\d+"/, '').replace('viewBox="0 0 260 260"', 'viewBox="22 22 216 216"')
+            .replace(/<text[\s\S]*?<\/text>/g, '').replace('class="sg-diamond-svg"', 'class="sg-diamond-svg hm6-star"');
+}
+/* YOUR SCORES: the two indexes, each a door */
+function hmScoreLine(k){
+  const P=STATE.profile||{}, live=k==='live';
+  const v=String(live?(P.handicap||''):(P.simIndex||'')).trim(), src=live?(P.hcpService||''):(P.simSrc||'');
+  return `<button type="button" class="hm6-score" onclick="${live?"hmPost('all')":'simOpen()'}">
+      <span class="hm6-score-k">${live?'Handicap Index':'Sim Index'}</span>
+      <span class="hm6-score-v${v?'':' none'}">${v?escapeHtml(hmIdxNorm(v)||v):'Not set'}</span>
+      <span class="hm6-score-s">${escapeHtml(src || (live?'Your rounds':'Sim golf'))}</span>
+      <span class="hm2-chev" aria-hidden="true">›</span></button>`;
+}
 function buildHome(){
   const w=document.getElementById('home-wrap'); if(!w) return;
   const r=(typeof pmRound==='function')?pmRound():null;
   const locked=!!(r&&r.tournament&&r.tournament.on);
+  let playSub='GPS · Caddy · Tracking', playGo="showGroup('gameplan');window.scrollTo&&window.scrollTo(0,0)", live='';
+  if(r){
+    const hs=pmHoles(), h=hs[Math.min(r.cur,hs.length-1)], t=pmTotals();
+    playSub=`Resume · Hole ${h?pmHoleNum(h,r.cur):''}${t&&t.played?` · ${pmFmtToPar(t.toPar)}`:''}`; playGo='pmOpen()'; live=' live';
+  }
+  const play=`<button type="button" class="hm6-b hm6-play${live}" onclick="${playGo}">
+      <span class="hm6-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4"/><path d="M7 4l10 4-10 4"/><path d="M4 21h8"/></svg></span>
+      <span class="hm6-t">Play Golf</span><span class="hm6-s">${r?'<span class="pm-dot"></span>':''}${playSub}</span></button>`;
+  if(locked){ w.innerHTML=`<div class="hm6-wrap"><div class="hm6-hello">${hmGreeting()}</div><div class="hm6">${play}</div></div>`; return; }
+  let flights=''; try{ const anim=!window.hmDrawn; window.hmDrawn=true; flights=hmArcSVG({anim, labels:false, cls:'hm6-flights'+(anim?' hm4-anim':'')}); }catch(e){ console.error(e); }
+  let clubs='', star=''; try{ clubs=hmClubsSVG(); }catch(e){} try{ star=hmStarSVG(); }catch(e){}
+  const air = window.adjustOn && typeof planEnvTxt==='function' ? escapeHtml(planEnvTxt(planEnv()).replace(/^.*· /,'')) : '';
+  w.innerHTML=`<div class="hm6-wrap">
+      <div class="hm6-hello">${hmGreeting()}</div>
+      <div class="hm6">
+        <button type="button" class="hm6-b" onclick="hmGo('play','bag')">
+          <span class="hm6-vis">${flights}</span>
+          <span class="hm6-t">Your Shots</span><span class="hm6-s">${air?`Today: ${air}`:'Full swing · approach · short game · putting'}</span></button>
+        <button type="button" class="hm6-b" onclick="hmGo('setup','specs')">
+          <span class="hm6-vis">${clubs}</span>
+          <span class="hm6-t">Your Clubs</span><span class="hm6-s">Every club, by carry</span></button>
+        <button type="button" class="hm6-b" onclick="showGroup('stats');window.scrollTo&&window.scrollTo(0,0)">
+          <span class="hm6-vis">${star}</span>
+          <span class="hm6-t">Your Stats</span><span class="hm6-s">Strokes gained · trends</span></button>
+        <div class="hm6-b hm6-scores">
+          <span class="hm6-t">Your Scores</span>
+          ${hmScoreLine('live')}${hmScoreLine('sim')}
+        </div>
+        ${play}
+        <button type="button" class="hm6-b hm6-prac" onclick="showGroup('games');window.scrollTo&&window.scrollTo(0,0)">
+          <span class="hm6-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
+          <span class="hm6-t">Practice Golf</span><span class="hm6-s">Games · Combines · Routines · Learning</span></button>
+      </div>
+    </div>`;
+}
+
+/* ---------------- PLAY GOLF → Play: the doors the tabs do not hold ----------------
+   The Play Golf section's first tab. Its tabs are the round arc (Plan · Pre-Shot · Post-Shot ·
+   Post-Round); everything else about playing is a door here. */
+function buildGolfHome(){
+  const w=document.getElementById('golfhome-wrap'); if(!w) return;
+  const r=(typeof pmRound==='function')?pmRound():null;
   let play;
   if(r){
     const hs=pmHoles(), h=hs[Math.min(r.cur,hs.length-1)], t=pmTotals();
@@ -350,48 +403,49 @@ function buildHome(){
   } else {
     play=`<button type="button" class="hm2-play" onclick="pmOpen()">
         <span class="hm2-play-k">On the course</span>
-        <span class="hm2-play-t">Play golf <span class="hm2-arrow">→</span></span>
-        <span class="hm2-play-d">Distances, the hole, your card</span></button>`;
+        <span class="hm2-play-t">Start a round <span class="hm2-arrow">→</span></span>
+        <span class="hm2-play-d">GPS distances, the hole, your caddy, your card</span></button>`;
   }
-  /* PLAN A ROUND: the course you are preparing for, and whether it has a plan */
-  let planSub='Choose a course and plan every hole';
   const C=hmCourse();
+  let planSub='Choose a course and plan every hole';
   if(C && typeof pmPlans==='function'){
     const pl=pmPlans()[pmCourseKey(C.c)], t=pl&&typeof pmPlanTotal==='function'?pmPlanTotal(pl):null;
     planSub = `${escapeHtml(C.c.name)} · ${t&&t.n?`plan plays ${t.exp.toFixed(1)}`:'no plan yet'}`;
   }
-  const plan = locked ? '' : `<button type="button" class="hm3-btn" onclick="hmPlanRound(${C?C.i:0})">
-      <span class="hm3-btn-t">Plan a round</span><span class="hm3-btn-d">${planSub}</span><span class="hm2-chev" aria-hidden="true">›</span></button>`;
-  const sim = locked ? '' : `<button type="button" class="hm3-btn" onclick="simOpen()">
-      <span class="hm3-btn-t">Play Sim Golf</span><span class="hm3-btn-d">TrackMan sessions and bay games</span><span class="hm2-chev" aria-hidden="true">›</span></button>`;
-  let next=null; try{ next=hmNext(); }catch(e){ console.error(e); }
-  if(next && /hmPlanRound|hmOverlay/.test(next.go||'')) next=null;     /* the Plan a round button says it */
-  const nextHTML = (!r && next) ? `<button type="button" class="hm2-next" onclick="${next.go}">
-      <span class="hm2-next-k">${next.k}</span>
-      <span class="hm2-next-t">${escapeHtml(next.t)}${next.sub?`<small>${escapeHtml(next.sub)}</small>`:''}</span>
-      <span class="hm2-chev" aria-hidden="true">›</span></button>` : '';
-  let bag='', trends='';
-  if(!locked){ try{ bag=hmBagHTML(); }catch(e){ console.error(e); } try{ trends=hmTrendsHTML(); }catch(e){ console.error(e); } }
-  /* two columns: left is you (your flights, your bag, your indexes, your trends); right is
-     what to do (Play, Plan, Sim, then the one next thing). A phone interleaves them: the
-     flights, then the buttons, then the rest (see .hm5 in styles.css). */
-  w.innerHTML=`<div class="hm4">
-      ${hmHelloHTML()}
-      <div class="hm5">
-        <div class="hm5-col hm5-l">
-          <div class="hm5-flight">${hmFlightHTML()}</div>
-          <div class="hm5-bag">${bag}</div>
-          <div class="hm5-idxs hm3-idxs">${hmIdxCard('live')}${hmIdxCard('sim')}</div>
-          ${window.hmIdxOpen&&!locked?`<div class="hm5-idxp">${hmIdxPanelHTML()}</div>`:''}
-          <div class="hm5-trends">${trends}</div>
-        </div>
-        <div class="hm5-col hm5-r">
-          <div class="hm5-acts">${play}${plan}${sim}</div>
-          <div class="hm5-next">${nextHTML}</div>
-        </div>
+  const btn=(t,d,go)=>`<button type="button" class="hm3-btn" onclick="${go}"><span class="hm3-btn-t">${t}</span><span class="hm3-btn-d">${d}</span><span class="hm2-chev" aria-hidden="true">›</span></button>`;
+  w.innerHTML=`<div class="gh">
+      ${play}
+      <div class="gh-grid">
+        ${btn('Plan a round', planSub, `hmPlanRound(${C?C.i:0})`)}
+        ${btn('Caddy book', 'Print the plan as a pocket yardage book', C?`cbPrintCaddyBook(STATE.courses[${C.i}],{pdf:true})`:`hmPlanRound(0)`)}
+        ${btn('Play Sim Golf', 'TrackMan sessions, Sim Round, bay games', 'simOpen()')}
+        ${btn('On-Course Games', 'Skins, Nassau and other formats', "hmGo('gameplan','rgames')")}
       </div>
     </div>`;
 }
 
+/* ---------------- YOUR STATS (a first version; Mark will design it later) ---------------- */
+function buildStats(){
+  const w=document.getElementById('stats-wrap'); if(!w) return;
+  let sg='', score='', idx='';
+  try{ sg=hmSgTile(); }catch(e){ console.error(e); }
+  try{ score=hmTrendTile('score'); }catch(e){ console.error(e); }
+  try{ idx=hmIdxTrendHTML(); }catch(e){ console.error(e); }
+  w.innerHTML=`<div class="st-grid">
+      <div class="st-col">${sg}</div>
+      <div class="st-col">${score}${idx}
+        <button type="button" class="hm4-idxlink" onclick="hmPost('all')">All rounds: every score, strokes gained by part of the game, your index estimate<span class="hm2-chev" aria-hidden="true">›</span></button>
+      </div>
+    </div>`;
+}
+
+/* ---------------- PRACTICE GOLF → Routines: the practice plan, on a page of its own ---------------- */
+function buildRoutines(){
+  const w=document.getElementById('routines-wrap'); if(!w) return;
+  let plan=''; try{ plan=(typeof rdPlanHTML==='function')?rdPlanHTML():''; }catch(e){ console.error(e); }
+  w.innerHTML=`${plan}
+    <button type="button" class="hm4-idxlink" onclick="hmGo('gameplan','preshot')">Your pre-shot routine: plan the shot, then execute it the same way every time<span class="hm2-chev" aria-hidden="true">›</span></button>`;
+}
+
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxPanelHTML });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxTrendHTML, hmClubsSVG, hmStarSVG, hmScoreLine, buildGolfHome, buildStats, buildRoutines });

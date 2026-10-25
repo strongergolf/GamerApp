@@ -132,3 +132,67 @@ function shotStageHTML(stages, names){
   return `<div class="shot-anatomy">${cols}${extra.length?`<div class="sa-extra">${extra.map(saCell).join('')}</div>`:''}</div>`;
 }
 Object.assign(window, { SHOT_STAGES, shotStageHTML, saCell, saValue });
+
+/* ============================================================
+   THE STRONGERGOLF MARK — three flights (Mark, 2026-10-24: the official logo)
+   ============================================================
+   A driver, a 7-iron and a lob wedge, on one distance scale, each to its own apex, with its
+   roll: the whole bag from one tee. The shape is the app's locked trajectory for the driver
+   (long climb, late peak, steep fall) and grows more symmetric and steeper with loft. The same
+   drawing is the player's own on Home (Your Shots: their clubs, their apexes, today's air);
+   the logo is it with fixed, representative numbers so it never changes.
+
+   sgFlightsSVG(F, o) — F: [{label, type:'wood'|'iron'|'wedge', carry, total, apex (ft), loft}]
+     o.W, o.H        canvas; o.G ground y; o.X0 tee x; o.R right margin; o.apexPx tallest apex
+     o.colors        {wood, iron, wedge} fixed colours (the logo), or none: CSS classes
+                     hm4-t-<type> colour it (Home), so dark mode follows
+     o.labels        the club letter under each ball; o.ground / o.tee the ground line, tee dot
+     o.anim          stagger delays for the draw-on (Home, once a visit); o.cls the svg's class
+     o.sw, o.ballR   stroke width, ball radius; o.aria its label */
+const SG_LOGO_FLIGHTS = [
+  {label:'D', type:'wood',  carry:275, total:300, apex:100, loft:8},
+  {label:'7', type:'iron',  carry:167, total:172, apex:85,  loft:35},
+  {label:'X', type:'wedge', carry:70,  total:70,  apex:69,  loft:65}
+];
+const SG_LOGO_COLORS = {
+  dark:  {wood:'#e88494', iron:'#5aa0e8', wedge:'#27d077', ground:'rgba(244,240,232,.28)', ball:'#0C2340'},
+  light: {wood:'#d96070', iron:'#1a5aaa', wedge:'#00853F', ground:'rgba(12,35,64,.22)',   ball:'#ffffff'}
+};
+function sgFlightsSVG(F, o){
+  o=o||{}; if(!F||!F.length) return '';
+  const W=o.W||480, H=o.H||150, G=o.G!=null?o.G:H-18, X0=o.X0!=null?o.X0:22, R=o.R!=null?o.R:30, span=W-X0-R;
+  const maxTot=Math.max(...F.map(f=>f.total||f.carry)), maxApex=Math.max(...F.map(f=>f.apex));
+  const xs=v=>X0+span*v/(maxTot*1.02), pxFt=(o.apexPx||96)/maxApex, C=o.colors||null;
+  /* fixed colours go inline, as style: the page's own .hm4-* rules would otherwise win */
+  const st=(css, delay)=>{ const v=(C?css:'')+(delay||''); return v?` style="${v}"`:''; };
+  const body=F.map((f,i)=>{
+    const car=Math.min(f.carry||f.total, f.total||f.carry), tot=Math.max(car, f.total||car);
+    const xc=xs(car), xt=xs(tot), S=xc-X0, w=Math.max(0, Math.min(1, ((f.loft||30)-10)/50));
+    const c1x=0.70-0.25*w, c2x=0.78-0.18*w, c1y=0.42+0.5*w, c2y=1.33;
+    /* scale the rise so the drawn peak IS this club's apex */
+    let pk=0; for(let t=0;t<=1;t+=0.01){ const y=3*(1-t)*(1-t)*t*c1y+3*(1-t)*t*t*c2y; if(y>pk) pk=y; }
+    const K=f.apex*pxFt/pk, t=f.type||'iron';
+    const d=`M ${X0},${G} C ${(X0+c1x*S).toFixed(1)},${(G-c1y*K).toFixed(1)} ${(X0+c2x*S).toFixed(1)},${(G-c2y*K).toFixed(1)} ${xc.toFixed(1)},${G}`;
+    const del=o.anim?`animation-delay:${(0.15+0.35*i).toFixed(2)}s`:'', del2=o.anim?`animation-delay:${(1.5+0.35*i).toFixed(2)}s`:'', ck=C?(C[t]||C.iron):'';
+    const sw=o.sw||2.4;
+    return `<g class="hm4-fl hm4-t-${t}">
+        <path class="hm4-flight" d="${d}" pathLength="1" fill="none" stroke-width="${sw}" stroke-linecap="round"${st(`stroke:${ck};stroke-width:${sw}px;`, del)}/>
+        <g class="hm4-after"${st('', del2)}>
+          ${xt-xc>1?`<line class="hm4-roll" x1="${xc.toFixed(1)}" y1="${G}" x2="${xt.toFixed(1)}" y2="${G}" stroke-width="${(sw*0.8).toFixed(1)}" stroke-dasharray="${(sw*1.2).toFixed(1)} ${(sw*1.6).toFixed(1)}"${st(`stroke:${ck};stroke-width:${(sw*0.8).toFixed(1)}px;stroke-dasharray:${(sw*1.2).toFixed(1)} ${(sw*1.6).toFixed(1)};opacity:.9;`)}/>`:''}
+          <circle class="hm4-ball" cx="${xt.toFixed(1)}" cy="${G}" r="${o.ballR||4.2}" stroke-width="${(sw*0.75).toFixed(1)}"${st(`fill:${C?C.ball||'#fff':''};stroke:${ck};stroke-width:${(sw*0.75).toFixed(1)}px;`)}/>
+          ${o.labels?`<text x="${xt.toFixed(1)}" y="${G+16}" text-anchor="middle" class="hm4-club-t">${escapeHtml(f.label)}</text>`:''}
+        </g>
+      </g>`;
+  }).join('');
+  return `<svg class="${o.cls||'hm4-arc'}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${o.par||'xMidYMax meet'}" role="img" aria-label="${escapeHtml(o.aria||'Three ball flights: driver, 7-iron, lob wedge')}">
+      ${o.ground!==false?`<line class="hm4-ground" x1="${o.groundX0!=null?o.groundX0:0}" y1="${G}" x2="${W}" y2="${G}"${st(`stroke:${C?C.ground:''};stroke-width:1px;`)}/>`:''}
+      ${o.tee!==false?`<circle class="hm4-tee" cx="${X0}" cy="${G}" r="${o.teeR||3.2}"${st(`fill:${C?C.ground:''};`)}/>`:''}
+      ${body}
+    </svg>`;
+}
+/* the logo's mark alone: 'dark' for the navy header, 'light' for paper and icons */
+function sgLogoMarkSVG(theme, o){
+  return sgFlightsSVG(SG_LOGO_FLIGHTS, Object.assign({W:240, H:70, G:62, X0:10, R:12, apexPx:52, sw:3, ballR:3.6, teeR:2.4,
+    groundX0:4, colors:SG_LOGO_COLORS[theme==='light'?'light':'dark'], cls:'sg-mark', par:'xMidYMax meet', aria:'StrongerGolf'}, o||{}));
+}
+Object.assign(window, { SG_LOGO_FLIGHTS, SG_LOGO_COLORS, sgFlightsSVG, sgLogoMarkSVG });

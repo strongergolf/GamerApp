@@ -16,14 +16,23 @@ const GROUPS={
     {id:'shortgame',label:'Short Game'},
     {id:'putting',  label:'Putting'}
   ],
+  /* PRACTICE GOLF (Mark, 2026-10-24): the combines, the practice plan, and The Chain. On-Course
+     Games moved to Play Golf → Play (a door, not a tab). Learning opens The Chain's map; each
+     level then opens in the Learning group below, with its own row of eight. */
   games:[
-    {id:'games',  label:'Practice Games'},
-    {id:'rgames', label:'On-Course Games'}
+    {id:'games',    label:'Combines'},
+    {id:'routines', label:'Routines'},
+    {id:'chain',    label:'Learning'}
   ],
+  /* YOUR STATS: one page for now; Mark designs it out later */
+  stats:[{id:'stats', label:'Your Stats'}],
   /* Strategy (was Gameplan) follows the round arc, one sub-tab per phase — Hole Overlay
      leads because it's the tool actually used, not a reference section. (Was labelled
      "Strategy" itself before the main tab took that name — renamed to avoid the dupe.) */
+  /* PLAY GOLF (2026-10-24): Play — start or resume a round, plan one, the caddy book, Sim Golf,
+     On-Course Games — then the round arc. Five tabs: the cap (see the nav memory). */
   gameplan:[
+    {id:'golfhome',  label:'Play'},
     {id:'gameplan',  label:'Plan'},
     {id:'preshot',   label:'Pre-Shot'},
     {id:'postshot',  label:'Post-Shot'},
@@ -81,11 +90,17 @@ function showPage(id,tab){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
   const pg=document.getElementById('page-'+id); if(pg)pg.classList.add('active');
+  /* the tab that owns this page lights up whether it was tapped or not — showGroup and every
+     deep link arrive here without it, and that left the strip with no tab marked (Mark) */
+  if(!tab) tab=document.querySelector(`#nav-sub .nav-tab[data-tab="${id}"]`);
   if(tab)tab.classList.add('active');
   /* the overlay depends on the bag, the handicap and the courses — any of which may have
      changed on another tab — so rebuild it on show rather than serving a stale render */
   /* Home reads the rounds, the plans and the practice plan, any of which may have changed */
   if(id==='home'&&typeof buildHome==='function') buildHome();
+  if(id==='golfhome'&&typeof buildGolfHome==='function') buildGolfHome();
+  if(id==='stats'&&typeof buildStats==='function') buildStats();
+  if(id==='routines'&&typeof buildRoutines==='function') buildRoutines();
   /* the debriefs fill themselves from Play, so they are drawn fresh each time */
   if(id==='postshot'&&typeof buildPostShot==='function') buildPostShot();
   if(id==='postround'&&typeof buildPostRound==='function') buildPostRound();
@@ -130,6 +145,9 @@ function refreshAll(){
   buildPostShot();
   buildPostRound();
   if(typeof buildHome==='function') buildHome();
+  if(typeof buildGolfHome==='function') buildGolfHome();
+  if(typeof buildStats==='function') buildStats();
+  if(typeof buildRoutines==='function') buildRoutines();
   buildSpecs();
   if(typeof buildBackups==='function') buildBackups();
   buildProfile();

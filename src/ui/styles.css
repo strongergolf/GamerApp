@@ -52,7 +52,7 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 /* five main groups: compact the labels on phones so the strip never overflows */
 @media(max-width:640px){.ngroup{font-size:.62rem;letter-spacing:.07em;padding:12px 3px}}
 .ngroup:hover:not(.active){color:#8ab8a8}
-.nav-sub{position:sticky;top:46px;z-index:100;background:var(--panel2);display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border2)}
+.nav-sub{position:sticky;top:0;z-index:100;background:var(--panel2);display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border2)}
 .nav-sub:empty{display:none}
 .nav-sub::-webkit-scrollbar{display:none}
 /* right-edge fade when the sub-tabs overflow (toggled in showGroup) — a cue that it scrolls */
@@ -3030,3 +3030,70 @@ body.theme-dark .ps-play-v b.neg{color:#e88494}
 .hm4-idxlink{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:transparent;font-size:.82rem;font-weight:700;color:var(--green)!important}
 .hm4-idxlink:hover{background:var(--surface)}
 @media(max-width:719px){ .hm5-idxp{order:4} }   /* a phone's interleaved order: straight after the cards */
+
+/* ---- THE HEADER, 2026-10-24: the three-flight logo over the wordmark, "Player's Home", the gear ---- */
+.header{padding:14px 20px 12px}
+.header-brand{margin-bottom:4px;cursor:pointer}
+.brand-mark{width:200px;max-width:56vw;line-height:0}
+.brand-mark svg{display:block;width:100%;height:auto}
+.brand-wordmark{font-size:1.55rem;margin-top:2px}
+.header-app-name{font-size:clamp(.95rem,3.8vw,1.2rem);letter-spacing:.22em;color:#cfd8e2;cursor:pointer}
+.hdr-modes{align-items:center}
+.hdr-gear{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:#f4f0e8;cursor:pointer}
+.hdr-gear:hover{background:rgba(255,255,255,.14)}
+.hdr-gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- HOME, 2026-10-24: the greeting and six doors, one phone screen ---- */
+.hm6-wrap{display:flex;flex-direction:column;gap:12px;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
+.hm6-hello{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;padding:0 2px}
+.hm6{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(184px,auto);gap:12px}
+.hm6-b{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0;padding:12px 14px 13px;border:1px solid var(--border);border-radius:18px;
+  background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer;overflow:hidden;position:relative}
+button.hm6-b:hover{border-color:var(--border2)}
+.hm6-vis{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px}
+.hm6-vis svg{display:block;width:100%;height:auto;max-height:100%}
+.hm6-t{font-size:1.06rem;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.hm6-s{font-size:.72rem;line-height:1.3;color:var(--muted);display:flex;align-items:center;gap:6px}
+.hm6-ico{flex:1;display:flex;align-items:center}
+.hm6-ico svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hm6-play{background:radial-gradient(120% 140% at 100% 0%,#24507d 0%,#0C2340 55%,#081a31 100%);border:0;color:#f4f0e8;box-shadow:0 8px 24px rgba(12,35,64,.22)}
+.hm6-play .hm6-s{color:rgba(244,240,232,.75)}
+.hm6-play.live{background:radial-gradient(120% 140% at 100% 0%,#9cf0ac 0%,#79e08d 55%,#5cc672 100%);color:#0b2a14}
+.hm6-play.live .hm6-s{color:#0b2a14}
+.hm6-prac .hm6-ico{color:var(--green)}
+.hm6-scores{cursor:default;justify-content:flex-start;gap:6px}
+.hm6-score{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k chev" "v chev" "s chev";align-items:center;width:100%;padding:7px 8px;border:0;border-radius:12px;
+  background:var(--bg2);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.hm6-score:hover{background:var(--surface2)}
+.hm6-score-k{grid-area:k;font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+.hm6-score-v{grid-area:v;font-size:1.35rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.hm6-score-v.none{font-size:.95rem;color:var(--muted)}
+.hm6-score-s{grid-area:s;font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm6-score .hm2-chev{grid-area:chev}
+.hm6-vis svg.hm6-flights{max-height:96px}
+.hm6-vis svg.hm6-clubs{max-height:92px}
+.hm6-clubs rect{fill:var(--fc)}
+.hm6-clubs-t{font-size:8.5px;font-weight:800;fill:var(--fc)}
+.hm6-vis svg.hm6-star{width:auto;height:100px;max-height:100px}
+@media(max-width:719px){
+  .hm6{grid-auto-rows:minmax(150px,auto);gap:10px}
+  .hm6-b{padding:10px 12px 11px;border-radius:16px}
+  .hm6-t{font-size:.98rem}
+  .hm6-s{font-size:.66rem}
+  .hm6-hello{font-size:1.25rem}
+  .hm6-vis svg.hm6-flights,.hm6-vis svg.hm6-clubs{max-height:74px}
+  .hm6-vis svg.hm6-star{height:92px;max-height:92px}
+  .hm6-score{padding:5px 7px}
+  .hm6-score-v{font-size:1.1rem}
+}
+/* ---- Play Golf → Play, and Your Stats ---- */
+.gh{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
+.gh .hm2-play{min-height:150px}
+.gh-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.gh button,.st-grid button{font:inherit;color:inherit;text-align:left;cursor:pointer}
+@media(max-width:719px){ .gh-grid{grid-template-columns:minmax(0,1fr)} }
+.st-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;max-width:860px;margin:0 auto;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink)}
+.st-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media(max-width:719px){ .st-grid{grid-template-columns:minmax(0,1fr)} }
+/* dark mode: the navy Play button needs an edge against the dark page */
+body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100% 0%,#2f6aa3 0%,#173a63 55%,#0f2a4a 100%);box-shadow:inset 0 0 0 1px rgba(244,240,232,.16)}
