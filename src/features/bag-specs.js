@@ -735,6 +735,12 @@ function buildProfile(){
          different surface, shown on Home and read by nothing in the strokes model. -->
     <div class="edit-field"><label>Sim Index</label><input id="pf-simidx" value="${escapeHtml(pf.simIndex||'')}" placeholder="e.g. +3 or 4.2"></div>
     <div class="edit-field"><label>Sim Index from</label>${sel('pf-simsrc',['','TrackMan Handicap','Foresight','GSPro','Uneekor','Full Swing','Other'],pf.simSrc||'')}</div>
+    <!-- AREA HANDICAPS (2026-10-25): your own estimate of each part of the game. Presumed; they
+         draw the strokes-gained star until measured rounds replace them (charts.js sgPresumed). -->
+    <div class="edit-subhead">Area Handicaps <span class="card-sub">your estimate · Presumed until your rounds measure it</span></div>
+    ${(()=>{ const A=(typeof sgAreaHcps==='function'?sgAreaHcps():null)||{};
+      return [['ott','Driving'],['app','Approach'],['atg','Short Game'],['putt','Putting']].map(([k,l])=>
+        `<div class="edit-field"><label>${l}</label><input id="pf-area-${k}" value="${escapeHtml(A[k]||'')}" placeholder="e.g. +1.5"></div>`).join(''); })()}
     <!-- The handicap service and member number are the two fields a future sync needs to
          know WHICH record to pull, so they stay even though nothing reads them yet. Glove
          size left for Causation -> Body, which already collects it; rounds and practice per
@@ -799,7 +805,7 @@ function buildProfile(){
    rather than a hop — the showGroupPage call stays for the cases that reach it from another
    tab. (It targeted the Locker Room, which no longer exists as its own page.) */
 function ballEditJump(){
-  if(typeof showGroupPage==='function') showGroupPage('setup','specs');
+  if(typeof showGroupPage==='function') showGroupPage('clubs','specs');
   setTimeout(()=>{
     const dd=document.getElementById('ball-edit-dd'); if(dd) dd.open=true;
     const g=document.getElementById('ball-grid'); if(g) g.scrollIntoView({behavior:'smooth',block:'center'});
@@ -829,6 +835,10 @@ function saveProfile(){
   pf.gloveSize=document.getElementById('pf-glove')?.value??pf.gloveSize;
   pf.roundsPerYear=document.getElementById('pf-rounds')?.value??pf.roundsPerYear;
   pf.practicePerYear=document.getElementById('pf-practice')?.value??pf.practicePerYear;
+  /* area handicaps (Presumed) — the star's starting shape */
+  if(document.getElementById('pf-area-ott')){
+    pf.areaHcp={}; ['ott','app','atg','putt'].forEach(k=>{ pf.areaHcp[k]=String(document.getElementById('pf-area-'+k).value||'').trim(); });
+  }
   /* round baselines */
   pf.scoringAvg=document.getElementById('pf-scoreavg')?.value??pf.scoringAvg;
   pf.goalHcp=document.getElementById('pf-goalhcp')?.value??pf.goalHcp;
@@ -950,15 +960,7 @@ function buildMyData(){
            is — what the model is being fed — so they are sections of it rather than neighbours
            repeating its subject. -->
       <h4 class="mydata-sub">How every number is sourced</h4>
-      <p class="gen-note">Each data point is labelled by how trustworthy its source is. Calculations inherit the weakest source of their inputs — only maths built purely on Captured data earns Verified.</p>
-      <div class="prov-legend">
-        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">Captured</span> measured by a device — launch monitor, GPS, putt timer.</div>
-        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">✓ Verified</span> calculated directly from Captured data.</div>
-        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--sky);background:rgba(26,90,170,.18)">↻ Synced</span> pulled from an authoritative record you signed in to — a federation handicap index.</div>
-        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--sky);background:rgba(26,90,170,.12)">Input</span> typed in by you — specs, baselines, typical-round stats.</div>
-        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--dp-loft);background:rgba(196,150,30,.16)">Presumed</span> assumed / interviewed / app default — not measured.</div>
-      </div>
-      <p class="gen-note" style="margin-top:10px">Answering profile questions — capturing your full-bag dispersion, say — can unlock features like full course strategy, but an interviewed answer is <em>Presumed</em>, not Captured, until measured data backs it.</p>
+      <div class="help-xlink"><button type="button" onclick="helpGo('numbers')">What Captured, Verified, Synced, Input and Presumed mean — in Help &amp; FAQ<span class="hm2-chev" aria-hidden="true">›</span></button></div>
       <h4 class="mydata-sub">Where it lives</h4>
       <p class="gen-note">All of it — bag, performance numbers, swing data, courses, rounds and profile — is saved in this device's database, with a history of snapshots, and in your own cloud if you turn it on. <b>Your Data</b>, below, has the details, other players on this device, and every export. Backup and restore also sit at the foot of <b>My Clubs</b>.</p>
       <div class="btn-row">

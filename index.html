@@ -131,117 +131,9 @@
      shown only on the Resources pill (toggled by buildChainLevel) -->
 <div id="page-ch2" class="page">
   <div id="ch2-wrap"></div>
-  <details class="defs-dropdown" id="ch2-defs">
-    <summary>Definitions — StrongerGolf vocabulary &amp; launch-monitor cross-map</summary>
-    <p class="intro-note">The StrongerGolf vocabulary, worded to keep front-of-mind that <strong>impact is a 3D event</strong>: every variable has a Vertical and a Horizontal component of one 3D vector. <strong>Tap any card</strong> to expand deeper context and alternate launch-monitor names.</p>
-
-  <div class="section-label">Definitions</div>
-  <div class="ref-grid">
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Swing Plane <span class="ref-sub">VPlane · HPlane</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">The shape of the clubhead's <em>motion</em> through the bottom of the swing. <b>VPlane</b> = the "lie angle" of that motion (upright/flat, DTL). <b>HPlane</b> = its horizontal aim (overhead). Not to be confused with Path.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">VPlane is the vertical tilt of the swing arc. A driver address produces a lower VPlane; a 9-iron a higher one. HPlane is the horizontal aim of that arc from overhead — distinct from HPath (the instantaneous travel direction at the ball). A "5SK" swing-plane matching drill targets HPlane specifically.</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Swing Plane / Swing Direction &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Swing Plane (V) / Swing Plane (H) &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> not reported (camera measures impact, not swing arc) &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Swing Plane / Swing Direction</div>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">3D Path <span class="ref-sub">VPath · HPath</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Direction the clubhead is <em>moving</em> at impact. <b>VPath</b> = Angle of Attack (up+/down−). <b>HPath</b> = left/right of target line.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">Ideal VPath: driver +2–5°, fairway woods ~0°, irons −2–5° (steeper for shorter clubs). HPath + HFace together set start direction: ball starts ≈ 75–85% toward HFace, then curves via HDiff. Out-to-in + open face = fade; in-to-out + closed face = draw. HPath alone does not determine curve — only HDiff does.</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Attack Angle / Club Path &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Club Attack / Club Strike &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Attack Angle / Club Path &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Attack Angle / Club Path</div>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">3D Face <span class="ref-sub">VFace · HFace</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Direction the face <em>points</em> at impact. <b>VFace</b> = Dynamic Loft (incl. shaft lean). <b>HFace</b> = open/closed vs target.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">VFace drives launch height and spin. Forward shaft lean reduces VFace (deloft). HFace is the dominant ball-start influence — the ball starts ≈ 75–85% toward HFace at impact, not purely along HPath. A square face with an out-to-in path still starts the ball right-of-path. Closing the face causes a left start regardless of path.</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Dynamic Loft / Face Angle</div>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Spin Loft <span class="ref-sub">VDiff · HDiff</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">3D angle between Face and Path, along the D-plane. <b>VDiff</b> = VFace − VPath (drives launch &amp; spin). <b>HDiff</b> = HFace − HPath (tilts the spin axis = curve).</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">Target VDiff by club: driver 10–14°, fairway woods 12–16°, irons 20–25°, wedges 20–35°. Higher VDiff = more spin + higher launch. HDiff tilts the spin axis — larger HDiff relative to VDiff = stronger side-curve. <strong>Watch-out:</strong> most monitors report only VDiff as "Spin Loft." True 3D Spin Loft = √(VDiff² + HDiff²).</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> "Spin Loft" <span style="color:var(--gold)">⚠ VDiff only</span> / Cut·Curve Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> — &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Spin Loft / — &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Spin Loft / —</div>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Spin Axis <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Tilt of the ball's spin axis vs the horizon — the curve. Left(−) / Right(+).</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">Left axis (−) = draw or hook. Right axis (+) = fade or slice. Rule of thumb: 5° at 2500 rpm = mild curve, 10° = moderate, 15°+ = significant. The D-plane model gives an <em>estimated</em> spin axis; contact location (gear effect) shifts the actual value away from the estimate — that gap is why dispersion ellipses widen at the edges of the face.</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Ball Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Spin Axis</div>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">3D Launch <span class="ref-sub">VLaunch · HLaunch</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Initial ball direction. Ball starts on the D-plane, <b>75–85% toward the Face</b> (≈75% wedges, 85% driver), then curves off the path.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0 0 6px;line-height:1.5">The 75–85% face-influence rule varies with loft: higher loft (more spin) means the ball starts closer to face direction. VLaunch is mainly VFace-determined; HLaunch is mainly HFace-determined. Launch direction ≠ target — account for expected curve when planning a shot start line. The D-plane geometry ensures the ball always starts <em>on</em> the D-plane.</p>
-        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Launch Angle / Launch Direction &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Ball Angle (V) / Ball Angle (H) &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Launch Angle / Azimuth &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Launch Angle / Launch Direction</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="section-label" style="margin-top:20px">Gear Effect — off-centre strike (RH; mirror for LH)</div>
-  <p class="intro-note" style="margin-bottom:8px">Why predicted ("estimated") spin axis diverges from actual: contact location bends the result. Tap any card for more.</p>
-  <div class="ref-grid">
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Toe contact <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Spin axis tilts <b>left</b> → more hook/draw spin.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0;line-height:1.5">The face CG is inward of the toe. A toe strike rotates the face closed around the CG, imparting draw/hook spin via friction. Most pronounced on driver (large face relative to shaft). On short irons the gear effect is smaller. If your actual trajectory draws more than the D-plane model predicts, check for toe contact in your miss tendency data.</p>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Heel contact <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def">Spin axis tilts <b>right</b> → more fade/slice spin.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0;line-height:1.5">Opposite of toe contact: the face rotates open around the CG, adding fade/slice spin. If actual trajectory fades more than the D-plane predicts — and face angle looks square — suspect a heel strike. Common cause: over-the-top move that shifts the contact heel-ward through impact.</p>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">High on face <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def"><b>Decreases</b> spin rate and <b>increases</b> vertical launch.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0;line-height:1.5">High contact is above the face CG. The gear effect tilts the face upward, launching the ball higher with less spin — a "hot" launch. On driver, a slightly high strike is desirable: it often yields a positive smash-factor bonus and lower spin that gains carry distance. The Driver Optimizer in this app targets the upper-middle of the face.</p>
-      </div>
-    </div>
-    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
-      <div class="ref-term">Low on face <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
-      <div class="ref-def"><b>Increases</b> spin rate and <b>decreases</b> vertical launch.</div>
-      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
-        <p style="margin:0;line-height:1.5">Low contact is below the face CG. The gear effect tilts the face downward, producing a lower, spinnier ball flight. With driver, low strikes are costly: high spin eats carry and exposes the shot to crosswind. On irons, low contact deepens the divot and exaggerates compression — which can be intentional for trajectory control in wind.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="section-label" style="margin-top:20px">Launch-Monitor Terminology Cross-Map</div>
-  <p class="intro-note" style="margin-bottom:8px">StrongerGolf vs four major launch monitors. <strong>Watch-out:</strong> Trackman "Spin Loft" = VDiff only, not full 3D Spin Loft. Foresight uses cameras (not radar) so swing-arc plane metrics are not reported.</p>
-  <div class="ref-table-wrap">
-    <table class="ref-table">
-      <thead><tr><th>StrongerGolf</th><th>Trackman</th><th>FlightScope</th><th>Foresight (GCQuad)</th><th>Full Swing Kit</th></tr></thead>
-      <tbody>
-        <tr><td>Vertical Plane (VPlane)</td><td>Swing Plane</td><td>Swing Plane (V)</td><td>—</td><td>Swing Plane</td></tr>
-        <tr><td>Horizontal Plane (HPlane)</td><td>Swing Direction</td><td>Swing Plane (H)</td><td>—</td><td>Swing Direction</td></tr>
-        <tr><td>Vertical Path (VPath)</td><td>Attack Angle</td><td>Club Attack</td><td>Attack Angle</td><td>Attack Angle</td></tr>
-        <tr><td>Horizontal Path (HPath)</td><td>Club Path</td><td>Club Strike</td><td>Club Path</td><td>Club Path</td></tr>
-        <tr><td>Vertical Face (VFace)</td><td>Dynamic Loft</td><td>Dynamic Loft</td><td>Dynamic Loft</td><td>Dynamic Loft</td></tr>
-        <tr><td>Horizontal Face (HFace)</td><td>Face Angle</td><td>Face Angle</td><td>Face Angle</td><td>Face Angle</td></tr>
-        <tr><td>Vertical Differential (VDiff)</td><td>Spin Loft <span style="color:var(--gold)">⚠</span></td><td>—</td><td>Spin Loft</td><td>Spin Loft</td></tr>
-        <tr><td>Horizontal Differential (HDiff)</td><td>Cut/Curve Angle</td><td>—</td><td>—</td><td>—</td></tr>
-        <tr><td>Spin Axis</td><td>Spin Axis</td><td>Ball Spin Axis</td><td>Spin Axis</td><td>Spin Axis</td></tr>
-        <tr><td>Vertical Launch (VLaunch)</td><td>Launch Angle</td><td>Ball Angle (V)</td><td>Launch Angle</td><td>Launch Angle</td></tr>
-        <tr><td>Horizontal Launch (HLaunch)</td><td>Launch Direction</td><td>Ball Angle (H)</td><td>Azimuth</td><td>Launch Direction</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="intro-note" style="margin-top:10px;font-size:.62rem">Sources: StrongerGolf research corpus — D-Plane (Jorgensen, <em>Physics of Golf</em>), 3 Phases of the Downswing (Strong &amp; Zibrik), impact-geometry glossary; Trackman University; Foresight Sports GCQuad documentation; Full Swing Golf technology references.</p>
-  </details>
+  <!-- The Definitions moved to Settings → Help/FAQ → Glossary (2026-10-25); the Resources pill
+       still shows this line (buildChainLevel toggles #ch2-defs), and it goes straight there. -->
+  <div id="ch2-defs" class="help-xlink"><button type="button" onclick="helpGo('glossary')">Definitions — the StrongerGolf vocabulary &amp; launch-monitor cross-map are in Help &amp; FAQ<span class="hm2-chev" aria-hidden="true">›</span></button></div>
 </div>
 
 <!-- MY CLUBS — every club you own, on one page.
@@ -379,11 +271,202 @@
   </div>
 </div>
 
+<!-- HELP & FAQ (Settings, 2026-10-25): where the app's explainers live, each section with an id so a
+     page can link straight to it (helpGo('<section>') in features/home.js). -->
+<div id="page-help" class="page">
+  <div class="help">
+    <nav class="help-toc" aria-label="Help sections">
+      <button type="button" onclick="helpGo('around')">Getting around</button>
+      <button type="button" onclick="helpGo('faq')">Questions</button>
+      <button type="button" onclick="helpGo('numbers')">Where the numbers come from</button>
+      <button type="button" onclick="helpGo('glossary')">Glossary</button>
+      <button type="button" onclick="helpGo('rules')">Rules of Golf</button>
+    </nav>
+
+    <section class="help-sec" id="help-around">
+      <h3>Getting around</h3>
+      <p>Home is six doors. The logo at the top always brings you back; the <b>⚙</b> beside it is Settings.</p>
+      <ul>
+        <li><b>Your Shots</b> — stock shots, approaches, short game, putting: what each club does, and what to hit from any number.</li>
+        <li><b>Your Clubs</b> — your gamers and your backups, with their specs.</li>
+        <li><b>Your Stats</b> — traditional stats, strokes gained, analytics.</li>
+        <li><b>Your Scores</b> — your Handicap Index (opens your rounds) and your Sim Index (opens Sim Golf).</li>
+        <li><b>Play Golf</b> — <b>Play</b> (start or resume a round, plan one, print the caddy book, Sim Golf, on-course games), then the round in order: <b>Plan</b> · <b>Pre-Shot</b> · <b>Post-Shot</b> · <b>Post-Round</b>.</li>
+        <li><b>Practice Golf</b> — <b>Combines</b> (twelve-shot games), <b>Routines</b> (a practice plan built from your rounds), <b>Learning</b> (The Chain, from score back to the swing).</li>
+        <li><b>Settings</b> — Golfer Profile · Golf Courses · App &amp; Data Settings · Help &amp; FAQ.</li>
+      </ul>
+    </section>
+
+    <section class="help-sec" id="help-faq">
+      <h3>Questions you might have</h3>
+      <details class="help-q"><summary>My distances don't match my launch monitor.</summary>
+        <p>The app shows <b>carry</b> and <b>total</b> separately, from the numbers in Your Clubs; most monitors lead with carry. With <b>Adjust carries</b> on (Your Shots → Stock Shots → Environmental Adjustment), every number plays today's temperature, altitude and air, so it moves away from a session hit on a different day. Numbers you typed in are labelled <i>Input</i>; numbers from a TrackMan import are <i>Captured</i>.</p></details>
+      <details class="help-q"><summary>What does "expected strokes" or a number like 4.12 mean?</summary>
+        <p>How many strokes a player of your level takes, on average, to hole out from there. A par 4 that "plays 4.12" costs you 4.12 on average with that plan. Lower is better, and the difference between two options is what choosing one is worth.</p></details>
+      <details class="help-q"><summary>Strokes gained against whom?</summary>
+        <p>Against the benchmark in <b>App &amp; Data Settings → Compare Against</b> — the PGA Tour by default. Against the Tour, almost everyone loses strokes; a +2 loses a few a round. Change it to scratch, or your goal handicap, to read the same rounds another way.</p></details>
+      <details class="help-q"><summary>GPS doesn't work on my course.</summary>
+        <p>GPS needs a course that is <b>mapped</b> — imported from OpenStreetMap in <b>Settings → Golf Courses</b>, or a sample course with its map. A hand-traced course works from the tee only. And allow location when the phone asks: the app asks once, when you press Start.</p></details>
+      <details class="help-q"><summary>Where is my data, and how do I back it up?</summary>
+        <p>On this phone, in its own database — nowhere else unless you turn on cloud sync. A lost or reset phone takes it with it. <b>App &amp; Data Settings → Backup JSON</b> saves everything to a file; <b>Restore</b> brings it back. Do it after a round you want to keep.</p></details>
+      <details class="help-q"><summary>Can two of us use it on one phone?</summary>
+        <p>Yes — each player is a complete set of data (clubs, rounds, profile). Switch player in <b>App &amp; Data Settings → Your data</b>. Everything you see is the loaded player's.</p></details>
+      <details class="help-q"><summary>Does it work with no signal?</summary>
+        <p>Yes, once it has been opened with signal. Install it (Chrome menu → <b>Install app</b>) and it opens like an app. GPS works without signal; the satellite photos under the holes do not.</p></details>
+      <details class="help-q"><summary>Why is my shot pattern wider than I think it is?</summary>
+        <p>Until you have measured shots of your own, the app uses the <b>standard pattern for your handicap</b> — mishits included, which a range session leaves out. Your shots from Play and TrackMan take over as they come in. See <a href="#" onclick="helpGo('numbers');return false">where the numbers come from</a>.</p></details>
+      <details class="help-q"><summary>Can I use it in a tournament?</summary>
+        <p>Yes, within the Rules. Tick <b>Tournament round</b> when you start: distances only, nothing adjusted, the rest of the app locked until you finish. The printed caddy book is made to the Rules' size and scale limits. See <a href="#" onclick="helpGo('rules');return false">Rules of Golf</a>.</p></details>
+      <details class="help-q"><summary>Handicap Index or Sim Index?</summary>
+        <p>The <b>Handicap Index</b> is your official one (Golf Canada, GHIN…) and the one the whole app reads. The <b>Sim Index</b> (TrackMan and the like) is kept beside it for reference; nothing in the model uses it. Both are set in <b>Golfer Profile</b>.</p></details>
+    </section>
+
+    <section class="help-sec" id="help-numbers">
+      <h3>Where the numbers come from</h3>
+      <p>Each data point is labelled by how trustworthy its source is. Calculations inherit the weakest source of their inputs — only maths built purely on Captured data earns Verified.</p>
+      <div class="prov-legend">
+        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">Captured</span> measured by a device — launch monitor, GPS, putt timer.</div>
+        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">✓ Verified</span> calculated directly from Captured data.</div>
+        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--sky);background:rgba(26,90,170,.18)">↻ Synced</span> pulled from an authoritative record you signed in to — a federation handicap index.</div>
+        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--sky);background:rgba(26,90,170,.12)">Input</span> typed in by you — specs, baselines, typical-round stats.</div>
+        <div class="prov-legend-item"><span class="sg-prov" style="color:var(--dp-loft);background:rgba(196,150,30,.16)">Presumed</span> assumed / interviewed / app default — not measured.</div>
+      </div>
+      <ul>
+        <li><b>Expected strokes</b> come from strokes-gained research (Mark Broadie) on the PGA Tour, adjusted for your handicap.</li>
+        <li><b>Shot patterns</b> start as the standard for your handicap and become yours as your measured shots come in, each counted by how many there are.</li>
+        <li><b>Ball flight</b> is a physics model fitted to TrackMan tour data, to within about 1.5 yards.</li>
+        <li><b>Conditions</b> scale carry by air density; roll does not change.</li>
+      </ul>
+    </section>
+
+    <section class="help-sec" id="help-glossary">
+      <h3>Glossary</h3>
+  <details class="defs-dropdown" id="help-glossary-dd" open>
+    <summary>Definitions — StrongerGolf vocabulary &amp; launch-monitor cross-map</summary>
+    <p class="intro-note">The StrongerGolf vocabulary, worded to keep front-of-mind that <strong>impact is a 3D event</strong>: every variable has a Vertical and a Horizontal component of one 3D vector. <strong>Tap any card</strong> to expand deeper context and alternate launch-monitor names.</p>
+
+  <div class="section-label">Definitions</div>
+  <div class="ref-grid">
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Swing Plane <span class="ref-sub">VPlane · HPlane</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">The shape of the clubhead's <em>motion</em> through the bottom of the swing. <b>VPlane</b> = the "lie angle" of that motion (upright/flat, DTL). <b>HPlane</b> = its horizontal aim (overhead). Not to be confused with Path.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">VPlane is the vertical tilt of the swing arc. A driver address produces a lower VPlane; a 9-iron a higher one. HPlane is the horizontal aim of that arc from overhead — distinct from HPath (the instantaneous travel direction at the ball). A "5SK" swing-plane matching drill targets HPlane specifically.</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Swing Plane / Swing Direction &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Swing Plane (V) / Swing Plane (H) &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> not reported (camera measures impact, not swing arc) &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Swing Plane / Swing Direction</div>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">3D Path <span class="ref-sub">VPath · HPath</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Direction the clubhead is <em>moving</em> at impact. <b>VPath</b> = Angle of Attack (up+/down−). <b>HPath</b> = left/right of target line.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">Ideal VPath: driver +2–5°, fairway woods ~0°, irons −2–5° (steeper for shorter clubs). HPath + HFace together set start direction: ball starts ≈ 75–85% toward HFace, then curves via HDiff. Out-to-in + open face = fade; in-to-out + closed face = draw. HPath alone does not determine curve — only HDiff does.</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Attack Angle / Club Path &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Club Attack / Club Strike &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Attack Angle / Club Path &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Attack Angle / Club Path</div>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">3D Face <span class="ref-sub">VFace · HFace</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Direction the face <em>points</em> at impact. <b>VFace</b> = Dynamic Loft (incl. shaft lean). <b>HFace</b> = open/closed vs target.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">VFace drives launch height and spin. Forward shaft lean reduces VFace (deloft). HFace is the dominant ball-start influence — the ball starts ≈ 75–85% toward HFace at impact, not purely along HPath. A square face with an out-to-in path still starts the ball right-of-path. Closing the face causes a left start regardless of path.</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Dynamic Loft / Face Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Dynamic Loft / Face Angle</div>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Spin Loft <span class="ref-sub">VDiff · HDiff</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">3D angle between Face and Path, along the D-plane. <b>VDiff</b> = VFace − VPath (drives launch &amp; spin). <b>HDiff</b> = HFace − HPath (tilts the spin axis = curve).</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">Target VDiff by club: driver 10–14°, fairway woods 12–16°, irons 20–25°, wedges 20–35°. Higher VDiff = more spin + higher launch. HDiff tilts the spin axis — larger HDiff relative to VDiff = stronger side-curve. <strong>Watch-out:</strong> most monitors report only VDiff as "Spin Loft." True 3D Spin Loft = √(VDiff² + HDiff²).</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> "Spin Loft" <span style="color:var(--gold)">⚠ VDiff only</span> / Cut·Curve Angle &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> — &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Spin Loft / — &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Spin Loft / —</div>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Spin Axis <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Tilt of the ball's spin axis vs the horizon — the curve. Left(−) / Right(+).</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">Left axis (−) = draw or hook. Right axis (+) = fade or slice. Rule of thumb: 5° at 2500 rpm = mild curve, 10° = moderate, 15°+ = significant. The D-plane model gives an <em>estimated</em> spin axis; contact location (gear effect) shifts the actual value away from the estimate — that gap is why dispersion ellipses widen at the edges of the face.</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Ball Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Spin Axis &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Spin Axis</div>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">3D Launch <span class="ref-sub">VLaunch · HLaunch</span> <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Initial ball direction. Ball starts on the D-plane, <b>75–85% toward the Face</b> (≈75% wedges, 85% driver), then curves off the path.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0 0 6px;line-height:1.5">The 75–85% face-influence rule varies with loft: higher loft (more spin) means the ball starts closer to face direction. VLaunch is mainly VFace-determined; HLaunch is mainly HFace-determined. Launch direction ≠ target — account for expected curve when planning a shot start line. The D-plane geometry ensures the ball always starts <em>on</em> the D-plane.</p>
+        <div style="font-family:ui-monospace,monospace;font-size:.56rem;color:var(--muted);line-height:1.9"><b style="color:var(--ink2)">Trackman</b> Launch Angle / Launch Direction &nbsp;·&nbsp; <b style="color:var(--ink2)">FlightScope</b> Ball Angle (V) / Ball Angle (H) &nbsp;·&nbsp; <b style="color:var(--ink2)">Foresight GCQuad</b> Launch Angle / Azimuth &nbsp;·&nbsp; <b style="color:var(--ink2)">Full Swing Kit</b> Launch Angle / Launch Direction</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label" style="margin-top:20px">Gear Effect — off-centre strike (RH; mirror for LH)</div>
+  <p class="intro-note" style="margin-bottom:8px">Why predicted ("estimated") spin axis diverges from actual: contact location bends the result. Tap any card for more.</p>
+  <div class="ref-grid">
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Toe contact <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Spin axis tilts <b>left</b> → more hook/draw spin.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0;line-height:1.5">The face CG is inward of the toe. A toe strike rotates the face closed around the CG, imparting draw/hook spin via friction. Most pronounced on driver (large face relative to shaft). On short irons the gear effect is smaller. If your actual trajectory draws more than the D-plane model predicts, check for toe contact in your miss tendency data.</p>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Heel contact <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def">Spin axis tilts <b>right</b> → more fade/slice spin.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0;line-height:1.5">Opposite of toe contact: the face rotates open around the CG, adding fade/slice spin. If actual trajectory fades more than the D-plane predicts — and face angle looks square — suspect a heel strike. Common cause: over-the-top move that shifts the contact heel-ward through impact.</p>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">High on face <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def"><b>Decreases</b> spin rate and <b>increases</b> vertical launch.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0;line-height:1.5">High contact is above the face CG. The gear effect tilts the face upward, launching the ball higher with less spin — a "hot" launch. On driver, a slightly high strike is desirable: it often yields a positive smash-factor bonus and lower spin that gains carry distance. The Driver Optimizer in this app targets the upper-middle of the face.</p>
+      </div>
+    </div>
+    <div class="ref-card" style="cursor:pointer" onclick="toggleRefMore(this)">
+      <div class="ref-term">Low on face <span style="float:right;font-size:.5rem;color:var(--muted);font-family:ui-monospace,monospace;font-weight:400">↕ tap</span></div>
+      <div class="ref-def"><b>Increases</b> spin rate and <b>decreases</b> vertical launch.</div>
+      <div class="ref-more" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.72rem">
+        <p style="margin:0;line-height:1.5">Low contact is below the face CG. The gear effect tilts the face downward, producing a lower, spinnier ball flight. With driver, low strikes are costly: high spin eats carry and exposes the shot to crosswind. On irons, low contact deepens the divot and exaggerates compression — which can be intentional for trajectory control in wind.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label" style="margin-top:20px">Launch-Monitor Terminology Cross-Map</div>
+  <p class="intro-note" style="margin-bottom:8px">StrongerGolf vs four major launch monitors. <strong>Watch-out:</strong> Trackman "Spin Loft" = VDiff only, not full 3D Spin Loft. Foresight uses cameras (not radar) so swing-arc plane metrics are not reported.</p>
+  <div class="ref-table-wrap">
+    <table class="ref-table">
+      <thead><tr><th>StrongerGolf</th><th>Trackman</th><th>FlightScope</th><th>Foresight (GCQuad)</th><th>Full Swing Kit</th></tr></thead>
+      <tbody>
+        <tr><td>Vertical Plane (VPlane)</td><td>Swing Plane</td><td>Swing Plane (V)</td><td>—</td><td>Swing Plane</td></tr>
+        <tr><td>Horizontal Plane (HPlane)</td><td>Swing Direction</td><td>Swing Plane (H)</td><td>—</td><td>Swing Direction</td></tr>
+        <tr><td>Vertical Path (VPath)</td><td>Attack Angle</td><td>Club Attack</td><td>Attack Angle</td><td>Attack Angle</td></tr>
+        <tr><td>Horizontal Path (HPath)</td><td>Club Path</td><td>Club Strike</td><td>Club Path</td><td>Club Path</td></tr>
+        <tr><td>Vertical Face (VFace)</td><td>Dynamic Loft</td><td>Dynamic Loft</td><td>Dynamic Loft</td><td>Dynamic Loft</td></tr>
+        <tr><td>Horizontal Face (HFace)</td><td>Face Angle</td><td>Face Angle</td><td>Face Angle</td><td>Face Angle</td></tr>
+        <tr><td>Vertical Differential (VDiff)</td><td>Spin Loft <span style="color:var(--gold)">⚠</span></td><td>—</td><td>Spin Loft</td><td>Spin Loft</td></tr>
+        <tr><td>Horizontal Differential (HDiff)</td><td>Cut/Curve Angle</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Spin Axis</td><td>Spin Axis</td><td>Ball Spin Axis</td><td>Spin Axis</td><td>Spin Axis</td></tr>
+        <tr><td>Vertical Launch (VLaunch)</td><td>Launch Angle</td><td>Ball Angle (V)</td><td>Launch Angle</td><td>Launch Angle</td></tr>
+        <tr><td>Horizontal Launch (HLaunch)</td><td>Launch Direction</td><td>Ball Angle (H)</td><td>Azimuth</td><td>Launch Direction</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="intro-note" style="margin-top:10px;font-size:.62rem">Sources: StrongerGolf research corpus — D-Plane (Jorgensen, <em>Physics of Golf</em>), 3 Phases of the Downswing (Strong &amp; Zibrik), impact-geometry glossary; Trackman University; Foresight Sports GCQuad documentation; Full Swing Golf technology references.</p>
+  </details>
+    </section>
+
+    <section class="help-sec" id="help-rules">
+      <h3>Rules of Golf</h3>
+      <p><b>Tournament round</b> (Play Golf → Play → Start a round): distances only — nothing adjusted for elevation, slope, wind or weather, nothing worked out from where your ball lies — and the rest of the app locked until you finish or discard the round. That keeps it within Rule 4.3a.</p>
+      <p><b>The caddy book</b> is printed to Interpretation 4.3a/1: pages 4¼ × 5½ in, every green at or under 3/8 in to 5 yards, no magnification. Anything you write in it must be your own or your caddie's. A plan made before the round — today's conditions included — is information gathered before the round, which the Rules allow.</p>
+    </section>
+  </div>
+</div>
+
 <!-- MY APP -->
 <div id="page-reference" class="page">
-  <div class="section-label" style="margin-top:0">The App</div>
+  <div class="section-label" style="margin-top:0">App &amp; Data Settings</div>
   <div id="imagery-wrap"></div>
-  <p class="intro-note">App-level preferences — separate from your golfer profile (that lives under <strong>Golfer Profile</strong>). The StrongerGolf vocabulary &amp; launch-monitor cross-map live under <strong>Learning → Ball Flight → Resources</strong>.</p>
+  <p class="intro-note">App-level preferences — separate from your golfer profile (that lives under <strong>Golfer Profile</strong>). The StrongerGolf vocabulary &amp; launch-monitor cross-map live in <strong>Help &amp; FAQ</strong>.</p>
   <div class="profile-card">
     <h3>Appearance</h3>
     <div class="set-row">

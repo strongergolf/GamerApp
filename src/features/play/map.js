@@ -141,7 +141,7 @@ function pmSrcText(h, pos){
        : pos.src==='far' ? `GPS says you are ${pos.away!=null?ydNum(pos.away)+' '+ydUnit():'well'} from this green \u2014 from the tee`
        : pos.src==='coarse' ? `GPS \u00b1${Math.round(pos.acc)} m is too coarse \u2014 from the tee`
        : G.err ? `${G.err} \u2014 from the tee`
-       : !h.geo ? 'From the tee \u2014 re-import this course in My Courses for GPS'
+       : !h.geo ? 'From the tee \u2014 re-import this course in Golf Courses for GPS'
        : 'From the tee';
 }
 function pmMapHTML(h, r){

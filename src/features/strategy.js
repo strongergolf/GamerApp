@@ -2391,7 +2391,7 @@ function buildHoleOverlay(){
   const courses=(STATE.courses||[]);
   if(!courses.length){
     wrap.innerHTML=`<div class="section-label">Plan <span class="proto-badge">prototype</span></div>
-      <div class="lvl-soon-note">Import a course first — see the <b>My Courses</b> tab, where you can pull one from OpenStreetMap or trace it by hand. Then this shows each hole with your dispersion pattern, the recommended line and the alternatives.</div>`;
+      <div class="lvl-soon-note">Import a course first — see <b>Settings → Golf Courses</b>, where you can pull one from OpenStreetMap or trace it by hand. Then this shows each hole with your dispersion pattern, the recommended line and the alternatives.</div>`;
     return;
   }
   /* First render of the session: restore the remembered hole, or fall back to the first one

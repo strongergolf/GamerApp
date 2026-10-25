@@ -292,7 +292,7 @@ function pmPlanHTML(){
     const note=`<input type="text" class="pm-ph-note" maxlength="140" placeholder="Note for this hole" value="${escapeHtml((pl.notes||{})[row.num]||'')}" onchange="pmPlanNote(${row.num}, this.value)">`;
     const hd=`<div class="pm-ph-h"><b>${row.num}</b><span>par ${row.par}${row.yards?` · ${ydNum(row.yards)} ${ydUnit()}`:''}</span>
         <button type="button" class="pm-ph-drag" onclick="pmPlanDrag(${row.num})">✎ ${row.dragged?'your line':'drag a line'}</button><em>${f(pmPlanExp(row))}</em></div>`;
-    if(row.method!=='model') return `<div class="pm-ph">${hd}<p class="pm-ph-none">${row.method==='baseline'?'No hole map to plan a line on, so this is the score for a hole that long. Re-import or trace it in My Courses.':'Not enough data on this hole to plan.'}</p>${note}</div>`;
+    if(row.method!=='model') return `<div class="pm-ph">${hd}<p class="pm-ph-none">${row.method==='baseline'?'No hole map to plan a line on, so this is the score for a hole that long. Re-import or trace it in Golf Courses.':'Not enough data on this hole to plan.'}</p>${note}</div>`;
     const opt=(k,lbl,shots,exp)=>`<button type="button" class="pm-ph-opt${row.pick===k?' on':''}" onclick="pmPlanPick(${row.num},'${k}')" aria-pressed="${row.pick===k}">
         <span class="pm-ph-k">${lbl}</span><span class="pm-ph-chain">${pmPlanChainHTML(shots)}</span><b>${f(exp)}</b>
         ${pmPlanOdds(shots)&&typeof pmOddsHTML==='function'?`<span class="pm-ph-odds">${pmOddsHTML(pmPlanOdds(shots),'')}</span>`:''}</button>`;

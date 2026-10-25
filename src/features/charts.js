@@ -3,12 +3,35 @@
 /* ============================================================
    SG DIAMOND — 4-axis spider chart (OTT / APP / ATG / PUTT)
    ============================================================ */
+/* PRESUMED AREA HANDICAPS → a starting shape for the star (Mark, 2026-10-25). Until rounds
+   measure it, the profile's own estimate of each part of the game — "as a +2, driving +1.5,
+   approach +1, short game +2.5, putting +3" — is turned into strokes gained a round by the app's
+   own handicap rule: per category, SG = −0.012 × (area handicap − benchmark) × D, where D is that
+   category's strokes in a round (the Tour's: about 14 tee shots, 19 approaches, 7 around the
+   green, 29 putts). PRESUMED, drawn dashed, and gone once measured rounds exist. */
+const SG_AREA_SHOTS = { ott:14, app:19, atg:7, putt:29 };
+const SG_SEED_AREAS = { ott:'+1.5', app:'+1', atg:'+2.5', putt:'+3' };   /* Mark's own estimate — the default player only */
+function sgAreaHcps(){
+  const P=(STATE&&STATE.profile)||{}, A=P.areaHcp;
+  if(A && Object.values(A).some(v=>String(v||'').trim())) return A;
+  return (typeof psActive==='function' && psActive()==='default') ? SG_SEED_AREAS : null;
+}
+function sgPresumed(){
+  const A=sgAreaHcps(); if(!A) return null;
+  const b=(typeof esCmp==='function')?(esCmp().hcp||0):0, out={}; let any=false;
+  ['ott','app','atg','putt'].forEach(k=>{ const v=String(A[k]||'').trim(); if(!v) return;
+    const h=(typeof parseHcp==='function')?parseHcp(v):parseFloat(v); if(!isFinite(h)) return;
+    out[k]=-0.012*(h-b)*SG_AREA_SHOTS[k]; any=true; });
+  return any?out:null;
+}
 function buildSGDiamond(){
   /* the one log (sg-tracking.js sgLog): Play rounds lead whenever there are any; rounds logged
      by hand are drawn as their own dashed shape rather than averaged in with measured ones */
   const S=(typeof sgLead==='function') ? sgLead() : {lead:STATE.scoring.rounds.filter(r=>r.ott!=null||r.app!=null||r.atg!=null||r.putt!=null), other:[], src:'manual'};
   const rs=S.lead;
-  const avg=cat=>{const vals=rs.map(r=>r[cat]).filter(v=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
+  /* no measured rounds yet: the presumed shape from the area handicaps, drawn dashed */
+  const PR=(!rs.length && typeof sgPresumed==='function') ? sgPresumed() : null;
+  const avg=cat=>{ if(PR) return PR[cat]!=null?PR[cat]:null; const vals=rs.map(r=>r[cat]).filter(v=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
   const avgO=cat=>{const vals=S.other.map(r=>r[cat]).filter(v=>v!=null);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
   const W=260,cx=W/2,cy=W/2,R=90;
   /* 4 axes, clockwise from top-left in the order a hole is played — the strokes-gained
@@ -70,7 +93,7 @@ function buildSGDiamond(){
       const [x,y]=toXY(a.angle,r);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
-    dataPolygon=`<polygon points="${pts}" fill="rgba(196,66,122,.12)" stroke="var(--gold2)" stroke-width="1.8"/>`;
+    dataPolygon=`<polygon points="${pts}" fill="rgba(196,66,122,${PR?'.07':'.12'})" stroke="var(--gold2)" stroke-width="1.8"${PR?' stroke-dasharray="5 3"':''}/>`;
     dots=axes.map(a=>{
       const v=avg(a.cat);
       if(v==null) return '';
@@ -100,7 +123,7 @@ function buildSGDiamond(){
     otherPolygon=`<polygon points="${pts}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="2 3"/>`;
   }
   const n=rs.length;
-  const legend=n?`<text x="${cx}" y="${W-4}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="6.5" fill="var(--muted)">${S.src==='play'?`${n} played in the app, per 18`:`${n} logged by hand`}${otherPolygon?` \u00b7 dashed: ${S.other.length} by hand`:''}</text>`:'';
+  const legend=PR?`<text x="${cx}" y="${W-4}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="6.5" fill="var(--muted)">presumed, from your area handicaps (Golfer Profile)</text>`:n?`<text x="${cx}" y="${W-4}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="6.5" fill="var(--muted)">${S.src==='play'?`${n} played in the app, per 18`:`${n} logged by hand`}${otherPolygon?` \u00b7 dashed: ${S.other.length} by hand`:''}</text>`:'';
   return `<svg viewBox="0 0 ${W} ${W}" width="${W}" height="${W}" class="sg-diamond-svg" xmlns="http://www.w3.org/2000/svg">
     ${gridRings}${axisLines}${gridLabels}${goalPolygon}${goalLabel}${otherPolygon}${dataPolygon}${dots}${labels}${placeholder}${legend}
   </svg>`;
@@ -142,4 +165,4 @@ function savePhysical(){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { buildSGDiamond, savePhysical, setPath });
+Object.assign(window, { SG_AREA_SHOTS, SG_SEED_AREAS, sgAreaHcps, sgPresumed, buildSGDiamond, savePhysical, setPath });

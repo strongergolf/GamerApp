@@ -244,7 +244,7 @@ async function psDeleteProfile(id){
 function psEnvelope(players){
   return { format:PS_EXPORT_FORMAT, version:PS_EXPORT_VER, app:"StrongerGolf Player's App", exportedAt:new Date().toISOString(),
            dataVersion:(typeof DATA_VERSION!=='undefined'?DATA_VERSION:null),
-           note:'Each player’s data is the complete app state for that player. Import it in Settings → The App → Your data.',
+           note:'Each player’s data is the complete app state for that player. Import it in Settings → App & Data → Your data.',
            players };
 }
 function psDownload(name, text, type){
@@ -298,7 +298,7 @@ async function psImportFile(input){
   psSaveProfiles(P); psRenderCard(); toast(`${players.length} players added`);
 }
 
-/* ---------- the card: Settings → The App → Your data ---------- */
+/* ---------- the card: Settings → App & Data → Your data ---------- */
 function psBytes(n){ return n==null?'—':n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(0)} KB`:`${(n/1048576).toFixed(1)} MB`; }
 async function psPersist(){
   if(!(navigator.storage&&navigator.storage.persist)){ toast('This browser decides for itself'); return; }

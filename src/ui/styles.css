@@ -3097,3 +3097,52 @@ button.hm6-b:hover{border-color:var(--border2)}
 @media(max-width:719px){ .st-grid{grid-template-columns:minmax(0,1fr)} }
 /* dark mode: the navy Play button needs an edge against the dark page */
 body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100% 0%,#2f6aa3 0%,#173a63 55%,#0f2a4a 100%);box-shadow:inset 0 0 0 1px rgba(244,240,232,.16)}
+
+/* ---- Home, 2026-10-25: scores side by side, a bigger star, the three-colour icons ---- */
+.hm6-scorecols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+.hm6-scorecols .hm6-score{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;height:100%;padding:8px 9px}
+.hm6-scorecols .hm6-score-k{line-height:1.25}
+.hm6-scorecols .hm6-score-s{white-space:normal;line-height:1.25}
+.hm6-vis svg.hm6-star{height:132px;max-height:132px}
+.hm6-icon{display:block;height:56px;width:auto}
+.hm6-i-f{fill:none;stroke:var(--fc);stroke-width:3;stroke-linecap:round}
+.hm6-play .hm4-t-wood{--fc:#e88494} .hm6-play .hm4-t-iron{--fc:#5aa0e8} .hm6-play .hm4-t-wedge{--fc:#27d077}
+.hm6-play.live .hm4-t-wood{--fc:#b8455a} .hm6-play.live .hm4-t-iron{--fc:#1a5aaa} .hm6-play.live .hm4-t-wedge{--fc:#00692f}
+.hm6-i-ground{stroke:currentColor;stroke-width:1.2;opacity:.45}
+.hm6-i-pole{stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.hm6-i-flag{fill:currentColor}
+.hm6-i-cup{fill:currentColor;opacity:.55}
+.hm6-i-ring{fill:none;stroke:var(--fc);stroke-width:4.5}
+.hm6-i-bull{fill:var(--ink)}
+@media(max-width:719px){
+  .hm6-vis svg.hm6-star{height:104px;max-height:104px}
+  .hm6-icon{height:46px}
+  .hm6-scorecols{gap:6px}
+  .hm6-scorecols .hm6-score{padding:6px 7px}
+  .hm6-scorecols .hm6-score-v{font-size:1.15rem}
+}
+/* ---- Help & FAQ ---- */
+.help{max-width:760px;margin:0 auto;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink);font-size:.92rem;line-height:1.5}
+.help-toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.help-toc button{border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:6px 12px;font:inherit;font-size:.8rem;font-weight:700;color:var(--ink);cursor:pointer}
+.help-toc button:hover{border-color:var(--green);color:var(--green)}
+.help-sec{scroll-margin-top:56px;margin:0 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.help-sec h3{margin:0 0 8px;font-size:1.05rem}
+.help-sec ul{margin:8px 0 0 18px;padding:0}
+.help-sec li{margin:4px 0}
+.help-q{border-top:1px solid var(--border);padding:8px 0}
+.help-q:first-of-type{border-top:0}
+.help-q summary{cursor:pointer;font-weight:700}
+.help-q p{margin:6px 0 2px;color:var(--ink2)}
+.help-q a{color:var(--green);font-weight:700}
+.help-xlink button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;margin:8px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:inherit;font-size:.82rem;font-weight:700;color:var(--green);text-align:left;cursor:pointer}
+.help-xlink button:hover{border-color:var(--green)}
+
+/* the three colours on Your Scores: a short rule beside the title, and each index column edged */
+.hm6-tri{display:inline-flex;gap:3px;margin-left:10px;vertical-align:middle}
+.hm6-tri i{display:block;width:16px;height:4px;border-radius:2px;background:var(--fc)}
+.hm6-scorecols .hm6-score:first-child{box-shadow:inset 0 3px 0 var(--c-wood)}
+.hm6-scorecols .hm6-score:last-child{box-shadow:inset 0 3px 0 var(--c-iron)}
+.hm6-ico svg.hm6-icon{width:auto;height:58px}
+@media(max-width:719px){ .hm6-ico svg.hm6-icon{height:50px} }
+.hm6-scorecols .hm6-score-v.none{font-size:.9rem}

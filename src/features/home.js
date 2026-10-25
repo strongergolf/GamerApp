@@ -66,7 +66,7 @@ function hmSetupItems(){
   const P=STATE.profile||{};
   return [
     { done:!!String(P.handicap||'').trim(), t:'Your Handicap Index', go:`hmGo('setup','profile')` },
-    { done:hmBagIsYours(), t:'Your clubs and distances', go:`hmGo('setup','specs')` },
+    { done:hmBagIsYours(), t:'Your clubs and distances', go:`hmGo('clubs','specs')` },
     { done:(STATE.courses||[]).some(c=>(c.holes||[]).some(h=>h.geo)), t:'A course you play, with its map', go:`hmGo('setup','gpcourses')` }
   ];
 }
@@ -278,14 +278,16 @@ function hmSgTile(){
   const S=(typeof sgLead==='function')?sgLead():{lead:[]};
   const bench=(S.lead[0]&&S.lead[0].bench)||((typeof esCmp==='function')?esCmp().short:'');
   const tot=S.lead.map(r=>['ott','app','atg','putt'].reduce((a,k)=>a+(r[k]||0),0));
-  const avg=tot.length?tot.reduce((a,b)=>a+b,0)/tot.length:null;
+  let avg=tot.length?tot.reduce((a,b)=>a+b,0)/tot.length:null;
+  const PR=(!tot.length && typeof sgPresumed==='function')?sgPresumed():null;
+  if(PR) avg=Object.values(PR).reduce((a,b)=>a+b,0);
   let svg=''; try{ svg=(typeof buildSGDiamond==='function')?buildSGDiamond():''; }catch(e){ console.error(e); }
   svg=svg.replace(/\swidth="\d+"\sheight="\d+"/, '');                 /* let the tile size it */
   svg=svg.replace('viewBox="0 0 260 260"', 'viewBox="12 16 236 244"')       /* trim the spare margin */
          .replace(/<text[^>]*>Log rounds with SG data to populate<\/text>/, '');   /* the tile says it */
   return `<button type="button" class="hm4-trend hm4-sg" onclick="hmPost('all')">
       <span class="hm4-trend-k">Strokes gained</span>
-      ${avg!=null?`<span class="hm4-trend-v">${avg>=0?'+':''}${avg.toFixed(1)}<i>per round${bench?` vs ${bench}`:''} · last ${tot.length} round${tot.length===1?'':'s'}</i></span>`
+      ${avg!=null?`<span class="hm4-trend-v">${avg>=0?'+':''}${avg.toFixed(1)}<i>per round${bench?` vs ${bench}`:''} · ${PR?'presumed from your area handicaps':`last ${tot.length} round${tot.length===1?'':'s'}`}</i></span>`
                  :`<span class="hm4-trend-none">Log your shots in Play and this fills in, category by category.</span>`}
       <span class="hm4-diamond">${svg}</span>
     </button>`;
@@ -319,6 +321,30 @@ function hmTrendsHTML(){ return `<div class="hm4-trends">${hmSgTile()}</div>`; }
      Practice     combines, routines, learning  → the Practice Golf section
    Settings is the gear in the header; the logo comes back here. */
 
+/* THE TWO ICONS, in the logo's three colours (Mark, 2026-10-25):
+   PLAY      the three flights — driver from far back, iron from mid-range, wedge from close — all finishing at the flag
+   PRACTICE  a target: driver pink outside, iron blue, wedge green, the ink bull */
+const HM_ICON_PLAY = `<svg class="hm6-icon" viewBox="0 0 64 48" aria-hidden="true">
+    <line x1="2" y1="42" x2="62" y2="42" class="hm6-i-ground"/>
+    <path d="M2 42 C 26 34 34 8 47 41" class="hm6-i-f hm4-t-wood"/>
+    <path d="M17 42 C 32 30 38 12 48.5 41" class="hm6-i-f hm4-t-iron"/>
+    <path d="M33 42 C 38 26 43 14 50 41" class="hm6-i-f hm4-t-wedge"/>
+    <line x1="52" y1="41" x2="52" y2="8" class="hm6-i-pole"/>
+    <path d="M52 8 L62 12 L52 16 Z" class="hm6-i-flag"/>
+    <ellipse cx="52" cy="42" rx="4" ry="1.6" class="hm6-i-cup"/>
+  </svg>`;
+const HM_ICON_PRACTICE = `<svg class="hm6-icon" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="20" class="hm6-i-ring hm4-t-wood"/>
+    <circle cx="24" cy="24" r="13.5" class="hm6-i-ring hm4-t-iron"/>
+    <circle cx="24" cy="24" r="7" class="hm6-i-ring hm4-t-wedge"/>
+    <circle cx="24" cy="24" r="2.6" class="hm6-i-bull"/>
+  </svg>`;
+/* jump to a section of Help & FAQ: around | faq | numbers | glossary | rules */
+function helpGo(sec){
+  showGroupPage('setup','help');
+  setTimeout(()=>{ const el=document.getElementById('help-'+sec); if(el) el.scrollIntoView({block:'start'}); }, 0);
+}
+
 /* YOUR CLUBS: every club as a bar, its height its carry as it plays today, coloured by type */
 function hmClubsSVG(){
   const C=((typeof aimClubs==='function')?aimClubs():[]).filter(c=>c.carry>0).sort((a,b)=>b.carry-a.carry);
@@ -334,7 +360,9 @@ function hmClubsSVG(){
 /* YOUR STATS: the star profile as a picture — the shape and its dots, no words */
 function hmStarSVG(){
   let svg=''; try{ svg=(typeof buildSGDiamond==='function')?buildSGDiamond():''; }catch(e){ return ''; }
-  return svg.replace(/\swidth="\d+"\sheight="\d+"/, '').replace('viewBox="0 0 260 260"', 'viewBox="22 22 216 216"')
+  /* cropped to the outer ring (±90 at 45°: 66–194) with the axis ends just past it, so the
+     star fills its tile edge to edge (Mark) */
+  return svg.replace(/\swidth="\d+"\sheight="\d+"/, '').replace('viewBox="0 0 260 260"', 'viewBox="60 60 140 140"')
             .replace(/<text[\s\S]*?<\/text>/g, '').replace('class="sg-diamond-svg"', 'class="sg-diamond-svg hm6-star"');
 }
 /* YOUR SCORES: the two indexes, each a door */
@@ -342,10 +370,9 @@ function hmScoreLine(k){
   const P=STATE.profile||{}, live=k==='live';
   const v=String(live?(P.handicap||''):(P.simIndex||'')).trim(), src=live?(P.hcpService||''):(P.simSrc||'');
   return `<button type="button" class="hm6-score" onclick="${live?"hmPost('all')":'simOpen()'}">
-      <span class="hm6-score-k">${live?'Handicap Index':'Sim Index'}</span>
+      <span class="hm6-score-k">${live?'Handicap':'Sim'}<br>Index</span>
       <span class="hm6-score-v${v?'':' none'}">${v?escapeHtml(hmIdxNorm(v)||v):'Not set'}</span>
-      <span class="hm6-score-s">${escapeHtml(src || (live?'Your rounds':'Sim golf'))}</span>
-      <span class="hm2-chev" aria-hidden="true">›</span></button>`;
+      <span class="hm6-score-s">${escapeHtml(src || (live?'Your rounds':'Sim golf'))} ›</span></button>`;
 }
 function buildHome(){
   const w=document.getElementById('home-wrap'); if(!w) return;
@@ -357,7 +384,7 @@ function buildHome(){
     playSub=`Resume · Hole ${h?pmHoleNum(h,r.cur):''}${t&&t.played?` · ${pmFmtToPar(t.toPar)}`:''}`; playGo='pmOpen()'; live=' live';
   }
   const play=`<button type="button" class="hm6-b hm6-play${live}" onclick="${playGo}">
-      <span class="hm6-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4"/><path d="M7 4l10 4-10 4"/><path d="M4 21h8"/></svg></span>
+      <span class="hm6-ico">${HM_ICON_PLAY}</span>
       <span class="hm6-t">Play Golf</span><span class="hm6-s">${r?'<span class="pm-dot"></span>':''}${playSub}</span></button>`;
   if(locked){ w.innerHTML=`<div class="hm6-wrap"><div class="hm6-hello">${hmGreeting()}</div><div class="hm6">${play}</div></div>`; return; }
   let flights=''; try{ const anim=!window.hmDrawn; window.hmDrawn=true; flights=hmArcSVG({anim, labels:false, cls:'hm6-flights'+(anim?' hm4-anim':'')}); }catch(e){ console.error(e); }
@@ -368,20 +395,20 @@ function buildHome(){
       <div class="hm6">
         <button type="button" class="hm6-b" onclick="hmGo('play','bag')">
           <span class="hm6-vis">${flights}</span>
-          <span class="hm6-t">Your Shots</span><span class="hm6-s">${air?`Today: ${air}`:'Full swing · approach · short game · putting'}</span></button>
-        <button type="button" class="hm6-b" onclick="hmGo('setup','specs')">
+          <span class="hm6-t">Your Shots</span><span class="hm6-s">${air?`Today: ${air}`:'Stock Shots · Approaches · Short Game · Putting'}</span></button>
+        <button type="button" class="hm6-b" onclick="hmGo('clubs','specs')">
           <span class="hm6-vis">${clubs}</span>
-          <span class="hm6-t">Your Clubs</span><span class="hm6-s">Every club, by carry</span></button>
+          <span class="hm6-t">Your Clubs</span><span class="hm6-s">Gamers &amp; Backups' Specs</span></button>
         <button type="button" class="hm6-b" onclick="showGroup('stats');window.scrollTo&&window.scrollTo(0,0)">
           <span class="hm6-vis">${star}</span>
-          <span class="hm6-t">Your Stats</span><span class="hm6-s">Strokes gained · trends</span></button>
+          <span class="hm6-t">Your Stats</span><span class="hm6-s">Trad Stats · Strokes Gained · Analytics</span></button>
         <div class="hm6-b hm6-scores">
-          <span class="hm6-t">Your Scores</span>
-          ${hmScoreLine('live')}${hmScoreLine('sim')}
+          <span class="hm6-t">Your Scores<span class="hm6-tri" aria-hidden="true"><i class="hm4-t-wood"></i><i class="hm4-t-iron"></i><i class="hm4-t-wedge"></i></span></span>
+          <span class="hm6-scorecols">${hmScoreLine('live')}${hmScoreLine('sim')}</span>
         </div>
         ${play}
         <button type="button" class="hm6-b hm6-prac" onclick="showGroup('games');window.scrollTo&&window.scrollTo(0,0)">
-          <span class="hm6-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
+          <span class="hm6-ico">${HM_ICON_PRACTICE}</span>
           <span class="hm6-t">Practice Golf</span><span class="hm6-s">Games · Combines · Routines · Learning</span></button>
       </div>
     </div>`;
@@ -448,4 +475,4 @@ function buildRoutines(){
 }
 
 Object.assign(window, { goHome, hmGo, hmPost, hmOverlay, hmRounds, hmCourse, hmBagIsYours, hmSetupItems, hmFirstName, hmGreeting,
-  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxTrendHTML, hmClubsSVG, hmStarSVG, hmScoreLine, buildGolfHome, buildStats, buildRoutines });
+  hmNext, hmPlanRound, hmIdxNorm, hmIdxCard, buildHome, hmLongest, hmArcClubs, hmArcSVG, hmHelloHTML, hmFlightHTML, hmBagHTML, hmSpark, hmTrendTile, hmSgTile, hmTrendsHTML, hmIdxToggle, hmIdxTrendHTML, hmClubsSVG, hmStarSVG, hmScoreLine, buildGolfHome, buildStats, buildRoutines, HM_ICON_PLAY, HM_ICON_PRACTICE, helpGo });

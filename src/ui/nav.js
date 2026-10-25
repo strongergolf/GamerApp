@@ -48,13 +48,16 @@ const GROUPS={
   /* My Clubs is Current Bag and Locker Room merged: one list of every club owned, the
      fourteen in play at the top and the collection below. Two tabs answered "what have I
      got?" in two places and made a swap a trip between them. */
+  /* YOUR CLUBS (2026-10-25): My Clubs on its own — the gamers and the backups. Settings (the
+     gear) keeps the rest, and Help & FAQ, where the app's explainers live. */
+  clubs:[{id:'specs', label:'My Clubs'}],
   setup:[
-    {id:'specs',    label:'My Clubs'},
     {id:'profile',  label:'Golfer Profile'},
     /* My Courses moved here from Strategy (2026-10-03): courses are set up once, like clubs;
        picking one to plan is a dropdown on the Plan page itself. */
-    {id:'gpcourses',label:'My Courses'},
-    {id:'reference',label:'The App'}
+    {id:'gpcourses',label:'Golf Courses'},
+    {id:'reference',label:'App & Data Settings'},
+    {id:'help',     label:'Help & FAQ'}
   ]
 };
 let currentGroup='home';
@@ -94,6 +97,8 @@ function showPage(id,tab){
      deep link arrive here without it, and that left the strip with no tab marked (Mark) */
   if(!tab) tab=document.querySelector(`#nav-sub .nav-tab[data-tab="${id}"]`);
   if(tab)tab.classList.add('active');
+  /* and a strip wider than the phone scrolls so that tab is in view */
+  if(tab && tab.parentElement){ const st=tab.parentElement; if(st.scrollWidth>st.clientWidth) st.scrollLeft=Math.max(0, tab.offsetLeft-(st.clientWidth-tab.offsetWidth)/2); }
   /* the overlay depends on the bag, the handicap and the courses — any of which may have
      changed on another tab — so rebuild it on show rather than serving a stale render */
   /* Home reads the rounds, the plans and the practice plan, any of which may have changed */
