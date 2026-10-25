@@ -37,6 +37,7 @@ const ALLOW=[
   /°F · ft · yd|°C · m · m/,   // the unit switch NAMES both systems; it must show both
   /^(yd \/ ft|mph|ft|ft \/ in)$/,  // ...and each per-kind unit button names its imperial choice
   /golf in yards while the weather/i, /yards off the tee with °C/i,   // the units page explaining the mix
+  /3\/8 in to 5 yards/,         // the Rules of Golf's own wording (Interpretation 4.3a/1), quoted with its 1:480
   // "feet" as a body part or an idiom, not a unit of distance
   /few feet in front/i, /hips and feet/i, /feet pre-set/i, /ball-above-feet/i, /on your feet/i
 ];
