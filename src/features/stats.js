@@ -249,10 +249,105 @@ function buildScores(){
     <p class="gen-note" style="margin-top:12px">Golf Canada and TrackMan keep the official records and let no app read them, so a score arrives here by being played in Play or added by you. "Calculated here" uses the best-of-the-last-20 rule without caps or playing-conditions adjustments — close, not official.</p>`;
 }
 
+/* ---------------- TRUE SKILL, WITH CONFIDENCE (Mark, 2026-10-29) ----------------
+   Each part of the game as a handicap — what you ARE, not your last round — with a 90% band
+   that narrows as shots come in. DataGolf's idea (recency-weighted skill with uncertainty), on
+   your own shots, in the app's own handicap terms:
+
+   MEASURED  every shot of the last TS_ROUNDS Play rounds, a round TS_HALF_LIFE rounds back
+             counting half as much as the latest. Per area (the model's own rule, sg.js):
+                 h = − Σw·SG / (0.012 · Σw·D)      SG vs scratch, D = E0(start) − E0(next)
+             and its standard error from how the shots scatter about that h:
+                 se = √(Σw²·σ²) / (0.012 · Σw·D),  σ² = Σw·(SG + 0.012·h·D)² / Σw
+   PRIOR     your own estimate of the area (Golfer Profile → Area Handicaps), else the model's
+             prior from your typed stats / index, held at ±TS_PRIOR_SD strokes.
+   TRUE      the two weighted by their precision: h = (h_m/se² + h_p/sp²) / (1/se² + 1/sp²),
+             se = 1/√(1/se² + 1/sp²). Few shots: mostly your prior. A season: you.
+   OVERALL   the four by the strokes each is of a round (SG_AREA_SHOTS), against your index.
+   Shown, not fed to the strategy engine: the engine keeps its own blend (sg.js effHcpParts). */
+const TS_ROUNDS = 40, TS_HALF_LIFE = 12, TS_PRIOR_SD = 3, TS_Z = 1.645;
+const TS_AREAS = [ {c:'ott', lie:'tee', a:'ott', l:'Driving', col:'wood'}, {c:'app', lie:'fairway', a:'app', l:'Approach', col:'iron'},
+                   {c:'arg', lie:'atg', a:'atg', l:'Short game', col:'wedge'}, {c:'putt', lie:'green', a:'putt', l:'Putting', col:'ink'} ];
+function tsShots(){
+  const out={ott:[], app:[], arg:[], putt:[]}; let rounds=0;
+  const R=(typeof rdAll==='function'?rdAll():[]).slice().sort((a,b)=>(b.startedAt||0)-(a.startedAt||0));
+  const far=(typeof ATG_FAR_YD!=='undefined')?ATG_FAR_YD:50;
+  for(const r of R){
+    if(rounds>=TS_ROUNDS) break;
+    const c=(STATE.courses||[]).find(x=>(x.id||x.name)===r.courseKey), hs=(c&&c.holes)||[];
+    const w=Math.pow(0.5, rounds/TS_HALF_LIFE); let any=false;
+    Object.keys(r.holes||{}).forEach(num=>{
+      const e=r.holes[num], S=(e&&e.shots)||[]; if(!S.length || S.some(x=>x.yd==null||!x.lie)) return;
+      const h=hs.find((x,i)=>(x.num||i+1)===+num), par=h?(+h.par||4):4; any=true;
+      const E=x=>srForPlayer(x.lie, x.lie==='green'?Math.max(0.5,x.yd*3):Math.max(1,x.yd), 0);
+      S.forEach((sh,k)=>{ const a=E(sh), nx=S[k+1], b=nx?E(nx):0; if(a==null||b==null) return;
+        const cat = sh.lie==='green' ? 'putt' : (sh.lie==='tee' && par>=4) ? 'ott' : sh.yd<=far ? 'arg' : 'app';
+        out[cat].push({sg:a-b-1-(sh.pen?1:0), d:a-b, w}); });
+    });
+    if(any) rounds++;
+  }
+  return {shots:out, rounds};
+}
+function tsPrior(A){
+  const own=((STATE.profile||{}).areaHcp)||null, seed=(typeof sgAreaHcps==='function')?sgAreaHcps():null;
+  const v=String(((own&&own[A.a])||(seed&&seed[A.a])||'')).trim();
+  if(v) return {h:parseHcp(v), src:'your estimate'};
+  return {h:(typeof effHcpPrior==='function')?effHcpPrior(A.lie):parseHcp((STATE.profile||{}).handicap), src:'your stats / index'};
+}
+function tsEstimate(){
+  const {shots, rounds}=tsShots();
+  const areas=TS_AREAS.map(A=>{
+    const S=shots[A.c], P=tsPrior(A), sp=TS_PRIOR_SD;
+    let m=null;
+    const Sw=S.reduce((s,x)=>s+x.w,0), SG=S.reduce((s,x)=>s+x.w*x.sg,0), D=S.reduce((s,x)=>s+x.w*x.d,0);
+    if(S.length>=3 && D>0){
+      const h=Math.max(-10, Math.min(40, -SG/(0.012*D)));
+      const s2=S.reduce((s,x)=>s+x.w*Math.pow(x.sg+0.012*h*x.d,2),0)/Sw;
+      const se=Math.sqrt(S.reduce((s,x)=>s+x.w*x.w,0)*s2)/(0.012*D);
+      m={h, se:Math.max(0.05,se), n:S.length};
+    }
+    let h=P.h, se=sp;
+    if(m){ const a=1/(m.se*m.se), b=1/(sp*sp); h=(m.h*a+P.h*b)/(a+b); se=1/Math.sqrt(a+b); }
+    return Object.assign({}, A, {h, se, m, prior:P, wMeas:m?(1/(m.se*m.se))/((1/(m.se*m.se))+1/(sp*sp)):0});
+  });
+  const Dt=(typeof SG_AREA_SHOTS!=='undefined')?SG_AREA_SHOTS:{ott:14, app:19, atg:7, putt:29};
+  const wt=A=>Dt[A.a]||0, W=areas.reduce((s,A)=>s+wt(A),0);
+  const overall={ h:areas.reduce((s,A)=>s+wt(A)*A.h,0)/W, se:Math.sqrt(areas.reduce((s,A)=>s+Math.pow(wt(A)*A.se,2),0))/W };
+  return {areas, overall, rounds};
+}
+function tsHTML(){
+  let T; try{ T=tsEstimate(); }catch(e){ console.error(e); return ''; }
+  const f=v=>v<0?`+${Math.abs(v).toFixed(1)}`:v.toFixed(1), pm=v=>`±${v.toFixed(1)}`;
+  const idx=parseHcp(String((STATE.profile||{}).handicap||'').trim()||'0');
+  /* the axis: handicap, better to the LEFT (plus handicaps), wide enough for every band */
+  const lo=Math.floor(Math.min(-6, idx-1, ...T.areas.map(A=>A.h-TS_Z*A.se))/2)*2, hi=Math.ceil(Math.max(8, idx+1, ...T.areas.map(A=>A.h+TS_Z*A.se))/2)*2;
+  const W=320, X0=8, X1=W-8, x=v=>X0+(X1-X0)*(v-lo)/(hi-lo), rowH=30, top=8, H=top+T.areas.length*rowH+18;
+  let ticks=''; for(let v=lo; v<=hi; v+=2) ticks+=`<line x1="${x(v).toFixed(1)}" y1="${top-4}" x2="${x(v).toFixed(1)}" y2="${H-16}" class="ts-grid${v===0?' zero':''}"/><text x="${x(v).toFixed(1)}" y="${H-4}" text-anchor="middle" class="ts-ax">${f(v).replace('.0','')}</text>`;
+  const rows=T.areas.map((A,i)=>{ const y=top+i*rowH+rowH/2, a=x(A.h-TS_Z*A.se), b=x(A.h+TS_Z*A.se);
+    return `<g class="ts-row ts-${A.col}">
+        <line x1="${a.toFixed(1)}" y1="${y}" x2="${b.toFixed(1)}" y2="${y}" class="ts-band"/>
+        <circle cx="${x(A.prior.h).toFixed(1)}" cy="${y}" r="4" class="ts-prior"><title>${A.prior.src}: ${f(A.prior.h)}</title></circle>
+        <circle cx="${x(A.h).toFixed(1)}" cy="${y}" r="5.5" class="ts-dot"><title>${A.l}: ${f(A.h)} ${pm(TS_Z*A.se)}</title></circle></g>`; }).join('');
+  const idxLine=`<line x1="${x(idx).toFixed(1)}" y1="${top-4}" x2="${x(idx).toFixed(1)}" y2="${H-16}" class="ts-idx"/>`;
+  const list=T.areas.map(A=>`<div class="ts-item ts-${A.col}"><span class="ts-k">${A.l}</span>
+      <b>${f(A.h)}</b><i>${pm(TS_Z*A.se)}</i>
+      <span class="ts-src">${A.m?`${A.m.n} shots · ${Math.round(A.wMeas*100)}% measured`:`no shots yet · ${A.prior.src}`}</span></div>`).join('');
+  return `<section class="ts" id="true-skill">
+      <div class="sgb-h"><h3>True skill, with confidence</h3><span>${T.rounds?`${T.rounds} round${T.rounds===1?'':'s'} · recency-weighted`:'your estimate, until rounds measure you'}</span></div>
+      <div class="ts-head"><div><span class="ts-k">Overall</span><b>${f(T.overall.h)}</b><i>${pm(TS_Z*T.overall.se)}</i></div>
+        <div><span class="ts-k">Official index</span><b>${String((STATE.profile||{}).handicap||'').trim()?f(idx):'—'}</b><i>${escapeHtml((STATE.profile||{}).hcpService||'')}</i></div></div>
+      <div class="ts-body">
+        <svg class="ts-plot" viewBox="0 0 ${W} ${H}" aria-label="Skill by area, with 90% bands">${ticks}${idxLine}${rows}</svg>
+        <div class="ts-list">${list}</div>
+      </div>
+      <p class="pm-note">Each area as a handicap (plus to the left). The bar is where your true skill lies with 90% confidence; the hollow dot is your own estimate, the dashed line your official index. Few shots, and the estimate stays near yours; every round you log shot by shot moves it toward what you actually do, and narrows the bar — recent rounds counting most (a round ${TS_HALF_LIFE} rounds back counts half).</p>
+    </section>`;
+}
+
 /* ---------------- ANALYTICS ---------------- */
 const ST_ANALYTICS = [
   { t:'Decision vs execution', s:'now', d:'Every shot split into what the choice cost and what the swing cost: optimal, intended, expected, actual.', go:"hmPost('all')", go2:'Post-Round' },
-  { t:'True skill, with confidence', s:'next', d:'Each part of your game as a handicap with an error bar that narrows as rounds come in — what you are, not your last round.' },
+  { t:'True skill, with confidence', s:'now', d:'Each part of your game as a handicap with an error bar that narrows as rounds come in — what you are, not your last round.', go:"document.getElementById('true-skill').scrollIntoView({block:'start'})", go2:'it, above' },
   { t:'Strokes gained by distance & lie', s:'now', go:"showGroupPage('stats','stats');setTimeout(()=>{const e=document.getElementById('sg-buckets');if(e)e.scrollIntoView({block:'start'});},0)", go2:'Strokes Gained', d:()=>{ const y=v=>ydNum(v), f=v=>ftNum(v);
       return `Approaches ${y(50)}–${y(100)}, ${y(100)}–${y(150)}, ${y(150)}–${y(200)}, ${y(200)}+ ${ydUnit()}; putts ${f(0)}–${f(3)}, ${f(3)}–${f(6)}, ${f(6)}–${f(10)}, ${f(10)}–${f(20)}, ${f(20)}+ ${ftUnit()}; from fairway, rough, sand and trouble — your biggest leak and best band named.`; } },
   { t:'Course fit', s:'now', d:'What each course and each hole costs you with your pattern, from your round plans.', go:"showGroupPage('gameplan','gameplan')", go2:'Plan' },
@@ -266,11 +361,12 @@ function buildAnalytics(){
   w.innerHTML=`<div class="an">
       <div class="an-intro"><h3>StrongerGolf Analytics <span>in development</span></h3>
         <p>DataGolf has set the bar for golf analytics: skill estimates and predictions built on millions of tour shots. StrongerGolf's edge is different — it knows <b>your</b> clubs, your pattern, your plan and what every shot was meant to do, so it can separate a bad decision from a bad swing, which no public model can. These are the first measures; each will be shaped by your own reasoning before it is called StrongerGolf Analytics.</p></div>
+      ${tsHTML()}
       <div class="an-grid">${ST_ANALYTICS.map(a=>`<div class="an-card an-${a.s}">
           <div class="an-h"><b>${a.t}</b><span class="an-s">${lbl[a.s]}</span></div><p>${typeof a.d==='function'?a.d():a.d}</p>
           ${a.go?`<button type="button" class="hm4-idxlink" onclick="${a.go}">Open ${a.go2}<span class="hm2-chev" aria-hidden="true">›</span></button>`:''}</div>`).join('')}</div>
     </div>`;
 }
 
-Object.assign(window, { SGB_MIN, SGB_APP, SGB_ARG, SGB_PUTT_FT, SGB_LIES, sgBuckets, sgBucketsHTML, buildStats, ST_ROUNDS, stDrives, stTrad, buildTradStats, SC_SRC, scDiff, scLedger, scIndex, scFmt, scAdd, scDel, scGo,
+Object.assign(window, { TS_ROUNDS, TS_HALF_LIFE, TS_PRIOR_SD, TS_Z, TS_AREAS, tsShots, tsPrior, tsEstimate, tsHTML, SGB_MIN, SGB_APP, SGB_ARG, SGB_PUTT_FT, SGB_LIES, sgBuckets, sgBucketsHTML, buildStats, ST_ROUNDS, stDrives, stTrad, buildTradStats, SC_SRC, scDiff, scLedger, scIndex, scFmt, scAdd, scDel, scGo,
   scColHTML, buildScores, ST_ANALYTICS, buildAnalytics });
