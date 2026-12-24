@@ -88,8 +88,21 @@ const wShape = sp[0][0].windYd>sp[1][0].windYd && sp[1][0].windYd>sp[2][0].windY
   && sp[0][2].driftYd<0 && sp[0][2].driftYd>sp[2][2].driftYd;
 console.log('wind behaviour (more spin = more effect):', wShape?'ok':'WRONG');
 
+/* PLAYS-LIKE SIGNS on Pre-Shot, and that lie and stance are Approach's own numbers. + = more club.
+   They were backwards until 2026-12-24 and nothing noticed. */
+const P=window.psShot, D=window.psDelta, set=o=>Object.assign(P,{static:150,lie:'fairway',stanceX:0,stanceY:0,windspd:'',windAngle:0,elev:'',shot:'stock'},o);
+const sg=[]; const chk=(n,o,k,want)=>{ set(o); const v=D(k); if(typeof want==='number'?Math.abs(v-want)>0.01:(want==='+'?!(v>0):!(v<0))) sg.push(`${n} ${v}`); };
+chk('heavy rough',{lie:'heavyrough'},'lie',window.EY_SITUATION.rough); chk('bunker',{lie:'bunker'},'lie',window.EY_SITUATION.bunker);
+chk('tee',{lie:'tee'},'lie',window.EY_SITUATION.tee); chk('hardpan',{lie:'hardpan'},'lie',window.EY_LIE.hardpan); chk('flyer',{lie:'lightrough'},'lie','-');
+chk('uphill',{stanceY:0.5},'stance',window.EY_STANCE.uphill); chk('well uphill',{stanceY:1},'stance',window.EY_STANCE.welluphill);
+chk('downhill',{stanceY:-0.5},'stance',window.EY_STANCE.downhill); chk('well downhill',{stanceY:-1},'stance',window.EY_STANCE.welldownhill);
+chk('ball above feet',{stanceX:-1},'stance','+'); chk('ball below feet',{stanceX:1},'stance','+');
+['stinger','knockdown','high','flop'].forEach(k=>chk(k,{shot:k},'shot','+'));
+chk('into',{windspd:10},'wind','+'); chk('down',{windspd:10,windAngle:180},'wind','-'); chk('up',{elev:10},'topo','+'); chk('below',{elev:-10},'topo','-');
+console.log('plays-like signs:', sg.length?'WRONG '+sg.join(', '):'ok');
+
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

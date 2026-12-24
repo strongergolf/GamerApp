@@ -4,12 +4,10 @@ The one list of what the app's ball-flight and yardage numbers still have open. 
 item is settled or a new one turns up. Last updated 2026-12-24.
 
 ## A. Needs Mark's decision
-1. **Pre-Shot lie, stance and shot-type signs are backwards.** Eff = Static + terms, + = plays longer.
-   Heavy rough -8, uphill stance -6, knockdown -8, bunker -7 all point to LESS club; light rough flyer +5
-   points to MORE. Approach uses the opposite (correct) sense: rough +6, uphill +10. Fix = flip the signs
-   (`PS_LIE`, `psStance().dist`, `PS_SHOT.d` in planshot.js).
-2. **Same lie, different size on the two pages.** Approach uphill is 10 / 20 yd, Pre-Shot 6 at full slope;
-   rough 6 against 8. One table should serve both.
+1. **Pre-Shot terms Approach has no number for** keep their old size, sign corrected: flyer -5, side-hill
+   +4 above / +2 below the feet, stinger +3, knockdown +8, high +2, flop +10. All presumed.
+2. **Up/downhill stance at 10 / 20 yd** (Approach's figures, now on both pages) is a club-change estimate,
+   the same for a wedge as for a long iron. Not derived from the flight.
 3. **Driver panel "best"** is fixed at 12 degrees and the lowest spin; its own model keeps gaining to 16+.
 4. **Two flight models** (trajectory.js, and dpFlightSim in the D-Plane Lab) differ by up to ~10 yd (5-wood).
 
@@ -45,3 +43,5 @@ item is settled or a new one turns up. Last updated 2026-12-24.
 - 2026-12-24 Wind from the flight model on Approach and Pre-Shot (was 1% / 0.5% / 2 yd per mph): 32 published
   figures, mean error 2.7 yd, tested in trajectory_validation.mjs.
 - 2026-12-24 Elevation from the same flight on both pages, club by club (Pre-Shot downhill was 2/3 of uphill).
+- 2026-12-24 Pre-Shot lie, stance and shot type were backwards (heavy rough gave less club). Signs fixed; lie and
+  up/downhill stance read Approach's tables. Tested in trajectory_validation.mjs.
