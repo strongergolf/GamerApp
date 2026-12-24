@@ -8,23 +8,12 @@
 /* Full / ¾ / ½ / ⅓ swing table for a set of club ids (Total over Carry per cell). */
 function prSwingTable(clubIds){
   const swings=[['11:00','Full','full'],['10:00','¾','tq'],['9:00','½','half'],['8:00','⅓','third']];
-  const firm=window.approachGreenFirmness||0;
   let body='';
   clubIds.forEach(id=>{
     const c=(STATE.clubs||[]).find(x=>x.id===id); if(!c) return;
-    const p=perf(id), pr=STATE.partials[id]||{};
-    const ratio=(p.carry>0&&p.total>0)?p.carry/p.total:0.97;
-    const cell=key=>{
-      let total,carry;
-      if(key==='full'){ total=p.total!=null?p.total:p.carry; carry=p.carry!=null?p.carry:(total!=null?total*ratio:null); }
-      else { const fb={tq:0.92,half:0.78,third:0.62}[key]; total=pr[key]!=null?pr[key]:(p.total!=null?p.total*fb:null); carry=total!=null?total*ratio:null; }
-      if(total==null) return '<td>&mdash;</td>';
-      /* mirror the on-screen tables: when Adjust is on, carry scales with air density
-         and roll-out is preserved (adjTotal); firmness still adds on top. */
-      const aCarry=(window.adjustOn&&carry!=null)?adjCarry(carry):carry;
-      const aTotal=(window.adjustOn&&carry!=null)?adjTotal(carry,total):total;
-      return `<td><span class="big">${Math.round(aTotal)+firm}</span><span class="sm">${aCarry!=null?Math.round(aCarry)+firm:'—'}</span></td>`;
-    };
+    /* the on-screen matrix's own ladder (approach.js apLadder): same rungs, conditions, firmness */
+    const L=apLadder(id, {typical:true});
+    const cell=k=>L[k]?`<td><span class="big">${ydNum(L[k].total)}</span><span class="sm">${ydNum(L[k].carry)}</span></td>`:'<td>&mdash;</td>';
     body+=`<tr><td class="club"><span class="big">${c.label}</span><span class="sm">${c.loft||''}</span></td>${cell('full')}${cell('tq')}${cell('half')}${cell('third')}</tr>`;
   });
   const head=`<tr><th>Club</th>${swings.map(s=>`<th>${s[0]}<span class="thsub">${s[1]}</span></th>`).join('')}</tr>`;
@@ -40,7 +29,7 @@ function prFullTable(clubIds){
     /* env adjustment: carry scales, roll-out preserved (adjTotal); off ⇒ stock */
     const aCarry=(window.adjustOn&&p.carry!=null)?adjCarry(p.carry):p.carry;
     const aTotal=(window.adjustOn&&p.carry!=null&&p.total!=null)?adjTotal(p.carry,p.total):p.total;
-    const carry=aCarry!=null?Math.round(aCarry)+firm:null;
+    const carry=aCarry!=null?Math.round(aCarry):null;   /* firmness is roll: it moves the total, not the carry */
     const total=aTotal!=null?Math.round(aTotal)+firm:carry;
     const d86=(p.carry!=null&&typeof disp86==='function')?disp86(p.carry):null;
     body+=`<tr><td class="club"><span class="big">${c.label}</span><span class="sm">${c.loft||''}</span></td>`
