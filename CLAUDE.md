@@ -39,6 +39,8 @@ src/
     store.js            ← load / mergeDefaults / save; STATE lives on window (see below)
   physics/
     dplane.js           ← exact impact-geometry engine (HPath, SpinAxis, 3D SpinLoft, gear) — single source of truth
+    trajectory.js       ← THE ball-flight model (carry, apex, land, wind, start line, curve); fitted to TrackMan, tested by trajectory_validation.mjs. Everything that flies a ball uses it, the D-Plane Lab included
+    playslike.js        ← wind + elevation as plays-like yards, per club and per swing
     conditions.js       ← air density + carry factor from weather
     dispersion.js       ← lateral dispersion model + club colour/label helpers
     chip.js             ← chip rollout model (launch = 75% loft, archetype ratios)

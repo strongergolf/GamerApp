@@ -88,6 +88,17 @@ const wShape = sp[0][0].windYd>sp[1][0].windYd && sp[1][0].windYd>sp[2][0].windY
   && sp[0][2].driftYd<0 && sp[0][2].driftYd>sp[2][2].driftYd;
 console.log('wind behaviour (more spin = more effect):', wShape?'ok':'WRONG');
 
+/* CURVE, against TrackMan's published figures: [ball speed, launch, spin, axis, published yards per yard of carry] */
+const CV=[['150 at 2',107,16.5,7000,2,2.2/150],['150 at 10',107,16.5,7000,10,11/150],['200 at 2',135,11.5,4900,2,3/200],['200 at 5',135,11.5,4900,5,7/200],
+['200 at 10',135,11.5,4900,10,15/200],['tour drive, 2 yd a degree',167,10.9,2686,5,10/275]];
+let cWorst=0,cName=''; const cR=[];
+for(const [n,b,l,s,a,pub] of CV){ const f=window.ballFlight(b,l,s,{axis:a}), r=f.driftYd/f.carry/pub; cR.push(r); if(Math.abs(r-1)>cWorst){cWorst=Math.abs(r-1);cName=n;} }
+const mir=window.ballFlight(120,16.3,7097,{axis:-6,hLaunch:-2}), mi2=window.ballFlight(120,16.3,7097,{axis:6,hLaunch:2});
+/* the Lab flies the same ball as everything else */
+const lab=TM.map(([n,b,l,s])=>Math.abs(window.dpFlightSim(b,l,0,s,0).carry-window.ballCarry(b,l,s)));
+const cOk = cWorst<0.2 && Math.abs(mir.driftYd+mi2.driftYd)<1e-6 && mi2.driftYd>0 && Math.max(...lab)<1e-6;
+console.log(`curve: ${CV.length} TrackMan figures, average ${(100*cR.reduce((a,b)=>a+b,0)/cR.length).toFixed(0)}% of published, furthest ${(100*cWorst).toFixed(0)}% off (${cName}); left and right mirror, Lab = main model:`, cOk?'ok':'WRONG');
+
 /* PLAYS-LIKE SIGNS on Pre-Shot, and that lie and stance are Approach's own numbers. + = more club.
    They were backwards until 2026-12-24 and nothing noticed. */
 const P=window.psShot, D=window.psDelta, set=o=>Object.assign(P,{static:150,lie:'fairway',stanceX:0,stanceY:0,windspd:'',windAngle:0,elev:'',shot:'stock'},o);
@@ -103,6 +114,6 @@ console.log('plays-like signs:', sg.length?'WRONG '+sg.join(', '):'ok');
 
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || !cOk;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

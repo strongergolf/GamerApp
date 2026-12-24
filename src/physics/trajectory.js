@@ -27,7 +27,7 @@
 // the gap that showed up when the Driver Optimizer was seeded with a real golfer's numbers.
 //
 // KNOWN LIMITS, in the order they matter:
-//   · no sidespin, no curvature — a straight shot. Wind is in (2026-12-24, see ballFlight)
+//   · wind, start direction and curve are in (2026-12-24, see ballFlight); carry was fitted without them
 //   · apex reads ~8% high and landing angle ~2° shallow against the same tour data: the
 //     model holds its lift a little too well late in the flight. Carry is what it was fitted
 //     on and what it is trusted for.
@@ -63,6 +63,10 @@ const CD_SPIN = 0.8609;  /* induced-drag share */
 const CD_V_CRIT = 63.16; /* m/s — where the drag crisis begins (~141 mph) */
 const CD_V_SLOPE = 0.515;/* drag lost per 50 m/s above it */
 
+/* SIDE_FIT — how much of the tilted lift goes into curve. The bare equations bend the ball 25-45% more
+   than TrackMan publishes (about 0.7% of the carry per degree of spin axis: 7 yd at 200 for 5°, 15 at
+   200 for 10°, 11 at 150 for 10°), so the sideways share is fitted to those. Only a tilted axis uses it. */
+const SIDE_FIT = 0.74;
 function ballCl(S){ return CL_K * S / (CL_SAT + S); }
 function ballCd(S, v){
   const cl=ballCl(S);
@@ -81,6 +85,10 @@ function ballCd(S, v){
    and that is the whole of it: into the wind the air passes faster, so both drag and lift grow and
    the more a shot spins the more lift there is to grow; downwind both shrink. The ball does not
    spin any more or less. `driftYd` is how far the wind moved it, + = right.
+   `opts.hLaunch` (degrees, + = starts right) and `opts.axis` (spin axis in degrees, + = right, a fade
+   for a right-hander) give it a start line and a curve. The axis stays pointed where it was at launch,
+   as a spinning ball's does. `driftYd` then holds everything that moved it off the target line.
+   `opts.path`, an array, is filled with the flight as {x: right, y: up, z: downrange} in metres.
    Checked against published numbers in trajectory_validation.mjs. */
 function ballFlight(bspd, launch, spin, opts){
   opts = opts || {};
@@ -95,8 +103,15 @@ function ballFlight(bspd, launch, spin, opts){
   const W = (parseFloat(opts.wind)||0) * MPH_TO_MS, wa = (parseFloat(opts.windFrom)||0) * Math.PI/180;
   const wx = W ? -W*Math.cos(wa) : 0, wz = W ? -W*Math.sin(wa) : 0;   /* the air's own velocity */
 
+  const hl = (parseFloat(opts.hLaunch)||0) * Math.PI/180, ta = (parseFloat(opts.axis)||0) * Math.PI/180;
+  /* the spin axis: level and square to the start line for pure backspin, tipped by `axis` about it */
+  const c0=Math.cos(ta), s0=SIDE_FIT*Math.sin(ta);
+  const nx=-c0*Math.sin(hl)+s0*Math.sin(th)*Math.cos(hl), ny=-s0*Math.cos(th), nz=c0*Math.cos(hl)+s0*Math.sin(th)*Math.sin(hl);
+  const path = Array.isArray(opts.path) ? opts.path : null;
+  if(path) path.push({x:0,y:0,z:0});
+
   const dt = 0.002;
-  let x=0, y=0, z=0, vx=v0*Math.cos(th), vy=v0*Math.sin(th), vz=0, t=0, apex=0;
+  let x=0, y=0, z=0, vx=v0*Math.cos(th)*Math.cos(hl), vy=v0*Math.sin(th), vz=v0*Math.cos(th)*Math.sin(hl), t=0, apex=0, n=0;
   let prevX=0, prevY=0, prevZ=0, prevVx=vx, prevVy=vy;
   while(t < 15){
     const ux=vx-wx, uz=vz-wz;                                /* velocity through the air */
@@ -105,20 +120,23 @@ function ballFlight(bspd, launch, spin, opts){
     const w = w0 * Math.exp(-t/SPIN_DECAY_S);
     const S = (w * BALL_RADIUS_M) / v;                       /* spin ratio */
     const cd = ballCd(S, v), cl = ballCl(S);
-    /* drag opposes velocity; lift is perpendicular to it, rotated toward "up" for backspin */
-    const ax = kAero * v * (-cd*ux - cl*vy);
-    const ay = kAero * v * (-cd*vy + cl*ux) - GRAVITY;
-    const az = kAero * v * (-cd*uz);                         /* pure backspin lifts, it does not steer */
+    /* drag opposes velocity; lift is spin axis × velocity: straight up for pure backspin */
+    const ax = kAero * v * (-cd*ux + cl*(ny*uz - nz*vy));
+    const ay = kAero * v * (-cd*vy + cl*(nz*ux - nx*uz)) - GRAVITY;
+    const az = kAero * v * (-cd*uz + cl*(nx*vy - ny*ux));
     prevX=x; prevY=y; prevZ=z; prevVx=vx; prevVy=vy;
     vx += ax*dt; vy += ay*dt; vz += az*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt;
     if(y>apex) apex=y;
+    if(path && ++n%80===0 && y>endY) path.push({x:z,y,z:x});
     if(y<=endY && vy<0){
       /* land between the last two steps rather than at whichever step overshot */
       const f=(prevY-endY)/((prevY-y)||1);
       const xl=prevX+(x-prevX)*f, vxl=prevVx+(vx-prevVx)*f, vyl=prevVy+(vy-prevVy)*f;
-      return { carry: xl*M_TO_YD, driftYd: (prevZ+(z-prevZ)*f)*M_TO_YD, apexFt: apex*M_TO_FT,
-               landAngle: Math.abs(Math.atan2(vyl,vxl)*180/Math.PI),
-               timeS: t, descentMph: Math.hypot(vxl,vyl)/MPH_TO_MS };
+      const zl=prevZ+(z-prevZ)*f, vhl=Math.hypot(vxl,vz);
+      if(path) path.push({x:zl,y:endY,z:xl});
+      return { carry: xl*M_TO_YD, driftYd: zl*M_TO_YD, apexFt: apex*M_TO_FT,
+               landAngle: Math.abs(Math.atan2(vyl,vhl)*180/Math.PI),
+               timeS: t, descentMph: Math.hypot(vhl,vyl)/MPH_TO_MS };
     }
   }
   return null;
@@ -186,5 +204,5 @@ function solveBallSpeedForCarry(launch, spin, targetCarry, opts){
 }
 
 Object.assign(window, { BALL_MASS_KG, BALL_RADIUS_M, BALL_AREA_M2, SPIN_DECAY_S,
-  CD_0, CL_K, CL_SAT, CD_SPIN, CD_V_CRIT, CD_V_SLOPE, ballCl, ballCd, ballFlight, ballCarry,
+  CD_0, CL_K, CL_SAT, CD_SPIN, CD_V_CRIT, CD_V_SLOPE, SIDE_FIT, ballCl, ballCd, ballFlight, ballCarry,
   solveSpinForCarry, solveLaunchForCarry, solveBallSpeedForCarry });

@@ -174,7 +174,7 @@ function dpRenderScene(){
     calRaw.apex!=null&&(calRaw.apex<0.6||calRaw.apex>1.6)?'apex':null
   ].filter(Boolean);
   /* Current shot: spin from ball speed × spin loft (per-club calibrated; low strike
-     adds spin, high sheds it), then the full flight from the integrator. */
+     adds spin, high sheds it), then the full flight from the app's one flight model. */
   /* clamp AFTER calibration so a saturated raw estimate can't freeze the wedge range */
   const spinUsed=Math.max(200,Math.min(13500,Math.round(dpSpinEst(bspd,r.spinLoft)*spinCal*(1-0.07*st.hl))));
   const sim=dpFlightSim(bspd,Math.max(0.2,r.vLaunch),r.hLaunch,spinUsed,axisEff);

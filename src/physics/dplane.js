@@ -87,52 +87,15 @@ function dpSpinEst(bsMph, spinLoftDeg){
   return Math.max(200, Math.min(18000, Math.round(est)));
 }
 
-/* ---- Full-range ball-flight integrator (teaching-grade, ~5-200 mph ball speed).
-   3-DOF: gravity + drag + Magnus lift; the spin axis tilts the lift vector so
-   draw/fade curvature EMERGES rather than being estimated. Coefficient fits after
-   Bearman & Harvey (Cd, Cl vs spin factor S = ωr/v). Standard air density.
-   Returns yards / feet / degrees + the flight points (metres) for rendering. ---- */
+/* ---- The D-Plane Lab's flight: the app's ONE flight model (ballFlight, physics/trajectory.js) in the
+   shape the 3D view draws. Until 2026-12-24 the Lab had an integrator of its own with different lift and
+   drag, up to ~14 yd longer than the rest of the app on the long clubs and landing 3-4° shallower.
+   Yards / feet / degrees + the flight points (metres: x right, y up, z downrange). ---- */
 function dpFlightSim(bsMph, vLaunchDeg, hLaunchDeg, spinRpm, axisDeg){
-  const DR = DPLANE_DEG, m = 0.04593, dia = 0.04267, A = Math.PI * dia * dia / 4, rho = 1.194, rr = dia / 2;
-  const v0 = Math.max(1, bsMph) * 0.44704, vL = vLaunchDeg * DR, hL = hLaunchDeg * DR, phi = axisDeg * DR;
-  let vx = v0 * Math.cos(vL) * Math.sin(hL), vy = v0 * Math.sin(vL), vz = v0 * Math.cos(vL) * Math.cos(hL);
-  let x = 0, y = 0, z = 0, w = Math.max(0, spinRpm) * Math.PI / 30, apex = 0;
-  const dt = 0.02, pts = [{x:0, y:0, z:0}];
-  let lvx = vx, lvy = vy, lvz = vz;
-  for(let i = 1; i <= 900; i++){
-    const sp = Math.hypot(vx, vy, vz) || 0.01;
-    const S = w * rr / sp;
-    /* grid-searched against TrackMan norms + the captured bag (driver 270/~high-90s ft,
-       7i 172-176/90 ft, PW ~140, chip ~7 yd); Foresight optimizer runs hotter by design */
-    const Cd = 0.225 + 0.22 * Math.min(S, 0.5);
-    const Cl = Math.min(0.28, S < 0.1 ? 2.0 * S : 0.20 + 0.45 * (S - 0.1));
-    const q = 0.5 * rho * A * sp / m;
-    /* lift = perpendicular-up in the velocity's vertical plane, tilted phi toward the axis side */
-    const ux = vx / sp, uy = vy / sp, uz = vz / sp;
-    let px = -uy * ux, py = 1 - uy * uy, pz = -uy * uz;
-    const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
-    const sx = py * uz - pz * uy, sy = pz * ux - px * uz, sz = px * uy - py * ux;   // right
-    const lx = Math.cos(phi) * px + Math.sin(phi) * sx,
-          ly = Math.cos(phi) * py + Math.sin(phi) * sy,
-          lz = Math.cos(phi) * pz + Math.sin(phi) * sz;
-    vx += (-q * Cd * vx + q * Cl * sp * lx) * dt;
-    vy += (-q * Cd * vy + q * Cl * sp * ly - 9.81) * dt;
-    vz += (-q * Cd * vz + q * Cl * sp * lz) * dt;
-    x += vx * dt; y += vy * dt; z += vz * dt;
-    w *= 0.999;                                          // ~5%/s spin decay
-    if(y > apex) apex = y;
-    if(i % 8 === 0) pts.push({x, y, z});
-    if(y <= 0 && vy < 0 && i > 3){ lvx = vx; lvy = vy; lvz = vz; break; }
-  }
-  pts.push({x, y: 0, z});
-  return {
-    carry: Math.hypot(x, z) * 1.09361,
-    curve: x * 1.09361,
-    apex: apex * 3.28084,
-    land: Math.atan2(-lvy, Math.hypot(lvx, lvz)) / DR,
-    zland: Math.max(z, 1),
-    pts
-  };
+  const pts=[], f=ballFlight(Math.max(1,bsMph), vLaunchDeg, Math.max(0,spinRpm), {hLaunch:hLaunchDeg, axis:axisDeg, path:pts});
+  if(!f) return { carry:0, curve:0, apex:0, land:0, zland:1, pts:[{x:0,y:0,z:0},{x:0,y:0,z:1}] };
+  return { carry:Math.hypot(f.carry,f.driftYd), curve:f.driftYd, apex:f.apexFt, land:f.landAngle,
+           zland:Math.max(pts[pts.length-1].z,1), pts };
 }
 
 /* ---- Rollout estimate (yd) from land angle + spin; capped vs carry for short shots ---- */
