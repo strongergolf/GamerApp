@@ -3323,3 +3323,7 @@ body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100
 @media(max-width:600px){ :is(#page-partials,#page-shortgame,#page-putting) .es-strip-body{flex:1 0 100%;align-items:flex-start;gap:10px}
   #page-shortgame .traj-main svg text,#page-putting .putt-profile-wrap svg text{font-size:12px} }
 .putt-result-card .putt-working summary{color:#9fd0bd!important;opacity:1}
+.calc-head-main .calc-aim{display:block;font:700 .74rem Arial,sans-serif;color:var(--ink2);letter-spacing:0;margin-top:1px}
+/* a three-digit distance keeps clear of the box beside it */
+.calc-dist-block .calc-yardage-display{flex:0 0 auto;min-width:max-content}
+@media(max-width:480px){.calc-dist-block .calc-yardage-num{font-size:2.6rem}}

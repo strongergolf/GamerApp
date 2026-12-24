@@ -1,13 +1,12 @@
 // Effective-yardage adjusters — a compact slider per Plan-a-Shot equation term,
 // embedded under the distance slider on the Approach and Short Game tabs.
-// Reuses the coefficient tables from planshot.js (PS_LIE/PS_STANCE/PS_SHOT/PS_NERVES,
-// PS_WIND_*). Each tab keeps its own independent selections.
+// Wind and elevation come from the flight model (physics/playslike.js). Each tab keeps its own independent selections.
 //
 // Per-context weights (EY_WEIGHT) let us later refine how much each variable impacts
 // approach vs short-game shots — all default to 1.0 for now.
 
 const EY = {
-  approach:  { situation:'fairway', lieq:'standard', stance:'level', elev:0, elevUnit:'yd', firmness:'avg' },
+  approach:  { situation:'fairway', lieq:'standard', stance:'level', elev:0, elevUnit:'yd', wind:0, windFrom:0, firmness:'avg' },
   shortgame: { situation:'fairway', lieq:'standard', stance:'level', elev:0, elevUnit:'ft', level:0, firmness:'avg' }
 };
 /* Elevation can be entered as an absolute rise (base unit: yd for approach, ft for short game) OR
@@ -27,7 +26,7 @@ function elevBaseVal(ctx,S){
    up to a raised green plays longer). Downhill gives back ~2/3 of the uphill cost, matching the
    app's topography convention. Separate from Stance (the lie angle under your feet). */
 const CHIP_ELEV_K = 0.30;
-const EY_DEFAULTS = { situation:'fairway', lieq:'standard', stance:'level', elev:0, level:0, firmness:'avg' };
+const EY_DEFAULTS = { situation:'fairway', lieq:'standard', stance:'level', elev:0, level:0, wind:0, windFrom:0, firmness:'avg' };
 /* All Situational-Info terms use the EFFECTIVE-YARDAGE convention: + = the shot plays
    LONGER (club up), − = plays shorter (club down). So a condition that costs ball
    distance reads +, and one that adds ball distance reads −. */
@@ -133,7 +132,7 @@ function eyTerms(ctx){
       elevTerm('shortgame'), EY_TERM_LEVEL, EY_TERM_FIRM
     ];
   }
-  return [EY_TERM_SITUATION, EY_TERM_LIE, EY_TERM_STANCE, elevTerm('approach'), EY_TERM_FIRM];
+  return [EY_TERM_SITUATION, EY_TERM_LIE, EY_TERM_STANCE, elevTerm('approach'), EY_TERM_WIND, EY_TERM_WINDFROM, EY_TERM_FIRM];
 }
 
 function eyBase(ctx){
@@ -141,27 +140,18 @@ function eyBase(ctx){
   if(ctx==='shortgame') return parseInt(document.getElementById('chip-slider')?.value||20);
   return 0;
 }
-/* ELEVATION, FROM THE FLIGHT (2026-12-24). A target above you cuts the flight short on its way down;
-   one below lets it run on. How much is the landing angle, so it is asked of the flight model: the
-   club whose carry is nearest S, landed at that height instead of level. It replaced a flat 1.2 yd
-   per yard for every club both ways, which over-clubbed an uphill 7-iron: that is about 0.9 up and
-   0.85 down. + = plays longer. */
-const EY_ELEV_CACHE = new Map();
-function eyElevYd(S, rise){
-  if(!rise || !(S>0)) return 0;
-  let best=null, bd=1e9;
-  (STATE.clubs||[]).forEach(c=>{ if(c.type==='putter') return; const p=perf(c.id); if(!(p.carry>0)) return; const d=Math.abs(p.carry-S); if(d<bd){ bd=d; best=p; } });
-  if(best && best.bspd && best.launch && best.spin && typeof ballCarry==='function'){
-    const k=[best.bspd,best.launch,best.spin,rise.toFixed(2)].join('|');
-    if(!EY_ELEV_CACHE.has(k)){
-      if(EY_ELEV_CACHE.size>300) EY_ELEV_CACHE.clear();
-      const a=ballCarry(best.bspd,best.launch,best.spin), b=ballCarry(best.bspd,best.launch,best.spin,{landHeightFt:rise*3});
-      EY_ELEV_CACHE.set(k, (a!=null&&b!=null)?a-b:null);
-    }
-    const v=EY_ELEV_CACHE.get(k); if(v!=null) return v;
-  }
-  return rise/Math.tan(((best&&best.land)||47)*Math.PI/180);      /* no flight numbers, or a green above the ball's apex */
+/* WIND AND ELEVATION, FROM THE FLIGHT (physics/playslike.js). null when neither is set, so a calm
+   level shot takes exactly the path it always did. */
+function eyAir(ctx,S){
+  if(ctx!=='approach' || !(S>0)) return null;
+  const cond={wind:EY.approach.wind||0, from:EY.approach.windFrom||0, riseYd:elevBaseVal(ctx,S)||0};
+  if(!cond.wind && !cond.riseYd) return null;
+  return Object.assign({cond}, playsLike(S,cond));
 }
+const EY_TERM_WIND = { key:'wind', label:'Wind', type:'range', min:0, max:30, step:1, noContrib:false,
+      fmt:v=> v>0?fmtMph(v):'calm' };
+const EY_TERM_WINDFROM = { key:'windFrom', label:'Wind from', type:'range', min:-180, max:180, step:5, noContrib:true,
+      fmt:v=>windFromTxt(v) };
 /* per-term yardage delta for a context, given base yardage S */
 function eyDelta(ctx,key,S){
   const st=EY[ctx]; const w=(EY_WEIGHT[ctx]&&EY_WEIGHT[ctx][key]!=null)?EY_WEIGHT[ctx][key]:1;
@@ -172,7 +162,8 @@ function eyDelta(ctx,key,S){
     case 'stance':    d=ctx==='shortgame' ? 0                     /* chip must reach the hole → stance shifts the roll split (globals), not the total */
                         : (EY_STANCE[st.stance]||0); break;
     case 'elev':      if(ctx==='shortgame') d=0;                  /* chip elevation shifts the roll split (chipElevRollMult), not the total */
-                      else d=eyElevYd(S, elevBaseVal(ctx,S)); break;   /* approach: yards, from the flight itself */
+                      else { const a=eyAir(ctx,S); d=a?a.elevYd:0; } break;   /* approach: yards, from the flight itself */
+    case 'wind':      { const a=eyAir(ctx,S); d=a?a.windYd:0; } break;
     case 'level':     d=0; break;   /* short-game green slope → chip roll-out (chipSlopeVal), not yardage */
     case 'firmness':  d=0; break;   /* roll-out split / chip firmness, not club selection */
   }
@@ -203,7 +194,7 @@ function eyTermValLabel(ctx,term){
 function eySummaryHTML(ctx,S){
   const tot=eyTotal(ctx,S)+eyDifficulty(ctx), eff=Math.round(S+tot);
   /* Approach folds the panel to one line, so the line says what is set as well as what it does */
-  const st=ctx==='approach' ? `<span class="ey-state">${eyTerms(ctx).map(t=>[t,eyTermValLabel(ctx,t)]).filter(([t])=>EY[ctx][t.key]!==EY_DEFAULTS[t.key]).map(([t,v])=>escapeHtml(t.key==='lieq'?'lie '+v.toLowerCase():t.key==='firmness'?v.toLowerCase()+' green':v)).join(' · ')||'Fairway · level · no adjustment'}</span>` : '';
+  const st=ctx==='approach' ? `<span class="ey-state">${eyTerms(ctx).map(t=>[t,eyTermValLabel(ctx,t)]).filter(([t])=>t.key!=='windFrom'&&EY[ctx][t.key]!==EY_DEFAULTS[t.key]).map(([t,v])=>escapeHtml(t.key==='wind'?v+' '+windFromTxt(EY.approach.windFrom):t.key==='lieq'?'lie '+v.toLowerCase():t.key==='firmness'?v.toLowerCase()+' green':v)).join(' · ')||'Fairway · level · calm'}</span>` : '';
   return st+`<span class="ey-meas">${ydNum(S)}</span><span class="ey-arrow">plays</span>`
     +`<span class="ey-eff">${fmtYd(eff)}</span>`+(Math.round(tot)?`<span class="ey-adj" style="color:${eyColor(tot)}">${eyFmt(ydNum(tot))} ${ydUnit()}</span>`:'');
 }
@@ -235,7 +226,7 @@ function buildEyPanel(ctx){
      the options now sit right under the distance). Short Game keeps the open panel. */
   host.innerHTML = ctx==='approach'
     ? `<details class="ey-panel ey-fold"${window.eyApOpen?' open':''} ontoggle="window.eyApOpen=this.open">
-        <summary><span class="ey-title">Lie, slope &amp; green</span><div class="ey-summary" id="ey-${ctx}-summary">${eySummaryHTML(ctx,S)}</div></summary>
+        <summary><span class="ey-title">Lie, slope, wind &amp; green</span><div class="ey-summary" id="ey-${ctx}-summary">${eySummaryHTML(ctx,S)}</div></summary>
         <div class="ey-grid">${rows}</div>${reset}</details>`
     : `<div class="ey-panel">
     <div class="ey-head"><span class="ey-title">Situational Info</span><div class="ey-summary" id="ey-${ctx}-summary">${eySummaryHTML(ctx,S)}</div>${reset}</div>
@@ -320,5 +311,5 @@ function eyReset(ctx){
 }
 
 // Expose for inline handlers and the renderAll orchestrator.
-Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_STANCE, EY_SITUATION, EY_LIE, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyElevYd, eyTotal, eyEffective, eyBase,
+Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_STANCE, EY_SITUATION, EY_LIE, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyAir, eyTotal, eyEffective, eyBase,
   buildEyPanel, eyRefreshSummary, eyHostRender, eySet, eyReset, eySyncFirmness, eyToggleElevUnit, elevBaseVal });

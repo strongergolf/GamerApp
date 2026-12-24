@@ -61,8 +61,35 @@ for(const [name,b,l,s,carry] of TM){
 const rtMax=rt.length?Math.max(...rt):0;
 console.log(`solvers: ${rt.length} inversions, worst carry residual ${rtMax.toFixed(2)} yd`);
 
+/* WIND, against every published figure that could be found (Dec 2026). Calm carry, launch and spin are
+   the source's where stated and typical for that carry where not; yards the carry changes.
+   [source, calm carry, launch, spin, mph, from (0 into, 180 behind), published] */
+const WD=[['TrackMan 6i',183,14.1,6231,20,0,-39],['TrackMan 6i',183,14.1,6231,20,180,23],
+['TrackMan tour driver',300,10.9,2500,20,0,-41],['TrackMan tour driver',300,10.9,2500,20,180,33],
+['Ping tour driver',269,10.9,2686,30,0,-75],['Ping tour driver',269,10.9,2686,30,180,44],
+['Ping/Tutelman driver',269,10.9,2500,30,0,-55],['Ping/Tutelman driver',269,10.9,2500,30,180,25],
+['Foresight 7i',166,16.3,7097,10,0,-17],['Foresight 7i',166,16.3,7097,10,180,13],
+['Foresight 7i',166,16.3,7097,30,0,-64],['Foresight 7i',166,16.3,7097,30,180,25],
+['Golf Australia 7i',166,16.3,7097,10,0,-16.4],['Golf Australia 7i',166,16.3,7097,20,0,-40.5],['Golf Australia 7i',166,16.3,7097,30,0,-68.9],
+['Golf Australia 7i',166,16.3,7097,10,180,15.3],['Golf Australia 7i',166,16.3,7097,20,180,27.3],['Golf Australia 7i',166,16.3,7097,30,180,33.9],
+['Foresight avg driver',222,12,2900,10,0,-12],['Foresight avg driver',222,12,2900,10,180,9],
+['Foresight avg 6i',152,16,5500,10,0,-12],['Foresight avg 6i',152,16,5500,10,180,8],['Foresight avg 6i',152,16,5500,15,0,-20],['Foresight avg 6i',152,16,5500,15,180,12],
+['Scottsdale 153',153,16.5,6000,10,0,-13],['Scottsdale 153',153,16.5,6000,20,0,-30],['Scottsdale 153',153,16.5,6000,10,180,8],['Scottsdale 153',153,16.5,6000,20,180,12],
+['TrackMan Univ 140',140,19,7500,5,0,-5.4],['TrackMan Univ 140',140,19,7500,25,0,-38.4],['TrackMan Univ 140',140,19,7500,5,180,4.4],['TrackMan Univ 140',140,19,7500,25,180,12.5]];
+let wSum=0,wWorst=0,wName='',hP=0,hM=0,tP=0,tM=0;
+for(const [n,c,l,s,w,f,pub] of WD){ const m=window.flightShift(l,s,c,{wind:w,from:f}).windYd, e=Math.abs(m-pub);
+  if(f===0){hP+=pub;hM+=m;} else {tP+=pub;tM+=m;}
+  wSum+=e; if(e>wWorst){wWorst=e;wName=`${n} ${w} mph ${f?'down':'into'}: published ${pub}, model ${m.toFixed(1)}`;} }
+const wMae=wSum/WD.length;
+console.log(`wind: ${WD.length} published figures, mean error ${wMae.toFixed(1)} yd, worst ${wWorst.toFixed(1)} (${wName}); all headwind ${(100*hM/hP).toFixed(0)}% of published, all tailwind ${(100*tM/tP).toFixed(0)}%`);
+/* and the behaviour: more spin, more effect, both ways and across; drift goes downwind */
+const sp=[3000,6000,9000].map(s=>[0,180,90].map(f=>window.flightShift(16.3,s,165,{wind:15,from:f})));
+const wShape = sp[0][0].windYd>sp[1][0].windYd && sp[1][0].windYd>sp[2][0].windYd && sp[0][1].windYd<sp[2][1].windYd
+  && sp[0][2].driftYd<0 && sp[0][2].driftYd>sp[2][2].driftYd;
+console.log('wind behaviour (more spin = more effect):', wShape?'ok':'WRONG');
+
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

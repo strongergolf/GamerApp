@@ -217,26 +217,31 @@ function clubUsableRange(club){
    visual resolved undefined and fell through to the grey putter colour — which is why the
    dispersion oval refused to take the club's colour. */
 function clubTypeOf(mc){ return (mc&&mc.type) || 'iron'; }
-function calcSuggestions(target, today){
+/* cond {wind, from, riseYd}: wind and elevation act on each shot's own flight, so each rung is asked
+   for its own number (rungNeeds): a high-spin wedge has to be hit further into the wind than a
+   flighted 8:00. Without cond every rung is asked for the target itself. */
+function calcSuggestions(target, today, cond){
   const clubs=wedgeModel(today); const out=[];
   const ranges=clubRanges(clubs);
   clubs.forEach(club=>{
     const r=ranges.get(club.id);
-    if(!r || target<r.lo || target>r.hi) return;
+    if(!r) return;
+    if(!cond && (target<r.lo || target>r.hi)) return;
     /* Which rung to play it from: the nearest anchor, because the anchor is the swing the
        golfer has actually practised and the card's headline is how far off it this is. */
     let best=null;
     SWINGS.forEach(sw=>{
       const a=club.carries[sw.key]; if(a==null) return;
-      const d=Math.abs(target-a);
-      if(!best||d<best.dist) best={sw,anchor:a,dist:d};
+      const n=cond?rungNeeds(club,sw.key,a,target,cond):null, tgt=n?Math.round(n.plays):target;
+      const d=Math.abs(tgt-a);
+      if(!best||d<best.dist) best={sw,anchor:a,dist:d,target:tgt,aim:n?n.aimYd:0};
     });
-    if(!best) return;
+    if(!best || (cond && (best.target<r.lo || best.target>r.hi))) return;
     /* Percent of this club's FULL distance the shot asks for — a real ratio, not an
        interpolation between invented effort anchors. 95 yd with a 126 yd P is 75%. */
-    const pctFull=Math.round((target/r.full)*100);
+    const pctFull=Math.round((best.target/r.full)*100);
     out.push({club,sw:best.sw,anchor:best.anchor,pctFull,
-              delta:target-best.anchor,dist:best.dist,
+              delta:best.target-best.anchor,dist:best.dist,target:best.target,aim:best.aim,
               loft:parseFloat(club.loft)||0});
   });
   /* RANKED first — the recommendation is still "closest to a practised anchor, fuller swing
@@ -284,7 +289,10 @@ function renderCalc(target){
   if(typeof eyRefreshSummary==='function') eyRefreshSummary('approach');
   const box=document.getElementById('calc-results');
   if(target<37||target>200){box.innerHTML=`<div class="calc-no-result">Outside range (${fmtYd(37)} to ${fmtYd(200)}). Use Stock Shots for longer distances.</div>`;return;}
-  const ranked=calcSuggestions(playTarget, true);
+  /* wind and elevation go to each option separately; the lie and stance shift the target for all */
+  const air=(typeof eyAir==='function')?eyAir('approach',target):null;
+  const flat=air?Math.round(target+eyTotal('approach',target)-air.windYd-air.elevYd):playTarget;
+  const ranked=calcSuggestions(air?Math.max(20,Math.min(300,flat)):playTarget, true, air?air.cond:null);
   if(!ranked.length){box.innerHTML=`<div class="calc-no-result">No clean match for ${fmtYd(playTarget)}.</div>`;return;}
   /* Ranked order picks the RECOMMENDATION; display order is by loft, most-lofted at the top
      down to least, because that is how the bag is laid out and how a golfer scans for "the
@@ -299,13 +307,14 @@ function renderCalc(target){
   const stm=(typeof EY_SHOT!=='undefined'&&EY_SHOT[shotType])?EY_SHOT[shotType]:{launchMult:1,spinMult:1,heightMult:1,rollMult:1};
   let flightHTML='';
   /* what the options are measured in, said out loud whenever it is not simply the distance above */
-  const basis=[]; if(playTarget!==target) basis.push(`${ydNum(target)} plays <b>${fmtYd(playTarget)}</b>: swings below are for ${ydNum(playTarget)}`);
+  const basis=[]; if(air) basis.push(`${ydNum(target)} plays about <b>${fmtYd(playTarget)}</b>, and each swing below has its own number: more spin and height, more effect`);
+  else if(playTarget!==target) basis.push(`${ydNum(target)} plays <b>${fmtYd(playTarget)}</b>: swings below are for ${ydNum(playTarget)}`);
   if(window.adjustOn && typeof planEnvTxt==='function' && typeof planEnv==='function') basis.push(`today's air: ${escapeHtml(planEnvTxt({on:true, f:carryFactor(), cond:currentConditions()}))}`);
   if(window.approachGreenFirmness) basis.push(`green ${window.approachGreenFirmness>0?'firm: +':'soft: −'}${ydNum(Math.abs(window.approachGreenFirmness))} roll`);
   const basisHTML=basis.length?`<div class="ap-basis">${basis.join(' · ')}</div>`:'';
   box.innerHTML=basisHTML+sug.map((o,i)=>{
     const selected=i===selIdx;
-    const fl0=interpFlight(o.club,o.sw.key,playTarget);
+    const fl0=interpFlight(o.club,o.sw.key,o.target);
     const fl={launch:Math.round(fl0.launch*stm.launchMult),spin:Math.round(fl0.spin*stm.spinMult),height:Math.round(fl0.height*stm.heightMult)};
     const p=STATE.performance[o.club.id]||{};
     /* THE CARD IS THE MATRIX CELL, MOVED BY THE OFFSET. The rung comes from the same ladder the
@@ -315,7 +324,8 @@ function renderCalc(target){
        different number, that number is what is shown, and the line above the options says so. */
     const rung=(apLadder(o.club.id)[o.sw.key])||{carry:o.anchor, total:o.anchor};
     const estRoll=Math.round((rung.total-rung.carry)*stm.rollMult);
-    const estTotal=playTarget, estCarry=playTarget-estRoll;
+    const estTotal=o.target, estCarry=o.target-estRoll;
+    const aimTxt=Math.abs(o.aim||0)>=0.5?`aim ${ydNum(Math.abs(o.aim))} ${ydUnit()} ${o.aim>0?'right':'left'}`:'';
     const backs=estRoll<0;
     const checkDesc=(()=>{if(backs)return'Backs up';const hs=fl.spin>=8500,ms=fl.spin>=6500,hh=fl.height>=70,mh=fl.height>=50;if(hs&&hh)return'Stops quickly';if(hs&&mh)return'Checks up';if(hs)return'Bites on landing';if(ms&&hh)return'Some check';if(ms&&mh)return'Moderate release';if(ms)return'Low release';if(hh)return'Soft landing';return'Runs out';})();
     /* Anchor / Diff — the headline, and now it sits ON the club line rather than in a row of
@@ -382,7 +392,7 @@ function renderCalc(target){
     return `<div class="calc-result-card ${selected?'best':''}" onclick="selectApproachResult(${i})" style="cursor:pointer">
       <div class="calc-card-header">
         <div class="calc-club-badge" style="color:${color}">${o.club.label}<small>${o.club.loft}</small></div>
-        <div class="calc-head-main">${ydNum(estCarry)}<i>carry</i> <em>${backs?'&minus;':'+'}</em> ${ydNum(Math.abs(estRoll))}<i>${backs?'back':'roll'}</i> <i>${ydUnit()}</i></div>
+        <div class="calc-head-main">${ydNum(estCarry)}<i>carry</i> <em>${backs?'&minus;':'+'}</em> ${ydNum(Math.abs(estRoll))}<i>${backs?'back':'roll'}</i> <i>${ydUnit()}</i>${aimTxt?`<small class="calc-aim">${aimTxt}</small>`:''}</div>
         <div class="calc-head-anchor anchor-lead" style="color:${color}">${clockPos}<span>${diffStr}</span></div>
       </div>
       ${anatomy}

@@ -27,7 +27,7 @@
 // the gap that showed up when the Driver Optimizer was seeded with a real golfer's numbers.
 //
 // KNOWN LIMITS, in the order they matter:
-//   · no wind, no sidespin, no curvature — a straight shot on a still day
+//   · no sidespin, no curvature — a straight shot. Wind is in (2026-12-24, see ballFlight)
 //   · apex reads ~8% high and landing angle ~2° shallow against the same tour data: the
 //     model holds its lift a little too well late in the flight. Carry is what it was fitted
 //     on and what it is trusted for.
@@ -74,7 +74,14 @@ function ballCd(S, v){
    descent speed, for a ball launched at `bspd` mph, `launch` degrees, `spin` rpm.
    `opts.rho` overrides air density (kg/m³) — pass today's to see the shot in today's air;
    the default is the reference day the bag's numbers are quoted on.
-   `opts.landHeightFt` lets the ball finish above or below the tee. */
+   `opts.landHeightFt` lets the ball finish above or below the tee.
+   `opts.wind` (mph) and `opts.windFrom` (degrees: 0 = straight into you, 90 = off the right,
+   180 = straight behind) fly it through a steady wind, the same speed all the way up, which is
+   how TrackMan's wind tables are built. Drag and lift are taken against the AIR, not the ground,
+   and that is the whole of it: into the wind the air passes faster, so both drag and lift grow and
+   the more a shot spins the more lift there is to grow; downwind both shrink. The ball does not
+   spin any more or less. `driftYd` is how far the wind moved it, + = right.
+   Checked against published numbers in trajectory_validation.mjs. */
 function ballFlight(bspd, launch, spin, opts){
   opts = opts || {};
   const v0 = (parseFloat(bspd)||0) * MPH_TO_MS;
@@ -85,27 +92,31 @@ function ballFlight(bspd, launch, spin, opts){
             : (typeof airDensity==='function' && typeof STD_COND!=='undefined' ? airDensity(STD_COND) : 1.185);
   const kAero = 0.5 * rho * BALL_AREA_M2 / BALL_MASS_KG;    /* ½ρA/m — the per-mass factor */
   const endY = (opts.landHeightFt||0) / M_TO_FT;
+  const W = (parseFloat(opts.wind)||0) * MPH_TO_MS, wa = (parseFloat(opts.windFrom)||0) * Math.PI/180;
+  const wx = W ? -W*Math.cos(wa) : 0, wz = W ? -W*Math.sin(wa) : 0;   /* the air's own velocity */
 
   const dt = 0.002;
-  let x=0, y=0, vx=v0*Math.cos(th), vy=v0*Math.sin(th), t=0, apex=0;
-  let prevX=0, prevY=0, prevVx=vx, prevVy=vy;
+  let x=0, y=0, z=0, vx=v0*Math.cos(th), vy=v0*Math.sin(th), vz=0, t=0, apex=0;
+  let prevX=0, prevY=0, prevZ=0, prevVx=vx, prevVy=vy;
   while(t < 15){
-    const v = Math.hypot(vx,vy);
+    const ux=vx-wx, uz=vz-wz;                                /* velocity through the air */
+    const v = Math.hypot(ux,vy,uz);
     if(v<=0) break;
     const w = w0 * Math.exp(-t/SPIN_DECAY_S);
     const S = (w * BALL_RADIUS_M) / v;                       /* spin ratio */
     const cd = ballCd(S, v), cl = ballCl(S);
     /* drag opposes velocity; lift is perpendicular to it, rotated toward "up" for backspin */
-    const ax = kAero * v * (-cd*vx - cl*vy);
-    const ay = kAero * v * (-cd*vy + cl*vx) - GRAVITY;
-    prevX=x; prevY=y; prevVx=vx; prevVy=vy;
-    vx += ax*dt; vy += ay*dt; x += vx*dt; y += vy*dt; t += dt;
+    const ax = kAero * v * (-cd*ux - cl*vy);
+    const ay = kAero * v * (-cd*vy + cl*ux) - GRAVITY;
+    const az = kAero * v * (-cd*uz);                         /* pure backspin lifts, it does not steer */
+    prevX=x; prevY=y; prevZ=z; prevVx=vx; prevVy=vy;
+    vx += ax*dt; vy += ay*dt; vz += az*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt;
     if(y>apex) apex=y;
     if(y<=endY && vy<0){
       /* land between the last two steps rather than at whichever step overshot */
       const f=(prevY-endY)/((prevY-y)||1);
       const xl=prevX+(x-prevX)*f, vxl=prevVx+(vx-prevVx)*f, vyl=prevVy+(vy-prevVy)*f;
-      return { carry: xl*M_TO_YD, apexFt: apex*M_TO_FT,
+      return { carry: xl*M_TO_YD, driftYd: (prevZ+(z-prevZ)*f)*M_TO_YD, apexFt: apex*M_TO_FT,
                landAngle: Math.abs(Math.atan2(vyl,vxl)*180/Math.PI),
                timeS: t, descentMph: Math.hypot(vxl,vyl)/MPH_TO_MS };
     }

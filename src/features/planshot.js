@@ -6,11 +6,10 @@
 //  a manual term here. Nerves/adrenaline was removed — real but too individual to model reliably.)
 //
 // Rough-estimate defaults (refine from real data):
-//   Headwind ~1%/mph · Tailwind ~0.5%/mph · Crosswind ~2 yd/mph drift
-//   Topography is geometric: yards lost ≈ Δelev / tan(landing angle), so steeper-landing shots
-//   (wedges, high balls) lose less per foot than shallow ones (long irons, knockdowns); downhill
-//   gives back ~2/3 of the uphill cost. knockdown dampens wind ~×0.6, high ball ~×1.2.
-const PS_WIND_HEAD = 0.010, PS_WIND_TAIL = 0.005, PS_CROSS_YPM = 2.0;
+//   Wind and topography are not rules of thumb any more (2026-12-24): both come from flying the
+//   shot through the app's own flight model (physics/playslike.js), with the launch and spin of the
+//   club nearest the number and the shot type chosen. They were 1% / 0.5% per mph, a flat 2 yd per
+//   mph of drift for every club, and downhill at two thirds of uphill.
 
 /* transient shot state (not persisted — a shot is planned, then forgotten).
    windAngle: deg the wind comes FROM, 0 = straight into you, clockwise (90 = off the right).
@@ -185,34 +184,22 @@ const PS_STANCE_K = {
   dirBelow:1.8,  // ball-below-feet finish-RIGHT degrees — ~half (the asymmetry)
   dirAlong:1.0   // downhill push-right / uphill pull-left degrees
 };
-/* Shot-type trajectory. d = plays-like yards, w = wind-sensitivity multiplier, land = ° added to
-   the landing angle (steeper = stops faster), note = description for the detail panel. */
+/* Shot-type trajectory. d = plays-like yards; lm / sm = launch and spin against the stock shot
+   (knockdown and high are the Approach tab's own EY_SHOT figures; stinger and flop are PRESUMED).
+   How much the wind and the hill matter then falls out of the flight, it is not typed in here. */
 const PS_SHOT = {
-  stinger:  { d:-3,  w:0.45, land:-10, label:'Stinger — knifes through wind, lots of release',           note:'Stinger / driving shot: minimal height, knifes through wind, releases a lot on landing.' },
-  knockdown:{ d:-8,  w:0.60, land:-7,  label:'Knockdown / ¾ — lower & shorter, wind-cheating',           note:'Knockdown / three-quarter: lower and shorter, far less wind-sensitive, gives up more on uphills.' },
-  stock:    { d:0,   w:1.00, land:0,   label:'Stock — your normal full flight',                          note:'Stock: your normal full-flight trajectory.' },
-  high:     { d:-2,  w:1.25, land:7,   label:'High / soft — stops fast, holds uphill',                   note:'High / soft: extra height stops it fast and holds uphill, but the wind has more time to act.' },
-  flop:     { d:-10, w:1.40, land:14,  label:'Flop — max height, lands almost vertically',               note:'Flop / max height: very high and short, lands almost vertically; the most wind-affected.' }
+  stinger:  { d:-3,  lm:0.50, sm:0.75, label:'Stinger — knifes through wind, lots of release',           note:'Stinger / driving shot: minimal height, knifes through wind, releases a lot on landing.' },
+  knockdown:{ d:-8,  lm:0.60, sm:0.80, label:'Knockdown / ¾ — lower & shorter, wind-cheating',           note:'Knockdown / three-quarter: lower and shorter, far less wind-sensitive, gives up more on uphills.' },
+  stock:    { d:0,   lm:1.00, sm:1.00, label:'Stock — your normal full flight',                          note:'Stock: your normal full-flight trajectory.' },
+  high:     { d:-2,  lm:1.35, sm:1.15, label:'High / soft — stops fast, holds uphill',                   note:'High / soft: extra height stops it fast and holds uphill, but the wind has more time to act.' },
+  flop:     { d:-10, lm:1.60, sm:1.15, label:'Flop — max height, lands almost vertically',               note:'Flop / max height: very high and short, lands almost vertically.' }
 };
 const psShotDef = () => PS_SHOT[psShot.shot] || PS_SHOT.stock;
-const psWindMult = () => psShotDef().w;
-
-/* Effective landing angle for the planned shot: the closest club's land angle, nudged by shot
-   type (knockdown lands shallower, high lands steeper). Drives trajectory-aware topography. */
-function psLandAngle(){
-  const S=psNum(psShot.static);
-  let best=null,bestDiff=1e9;
-  (STATE.clubs||[]).forEach(c=>{ if(c.type==='putter')return; const cc=perf(c.id).carry||0; if(cc<=0)return; const d=Math.abs(cc-S); if(d<bestDiff){bestDiff=d;best=c;} });
-  let land = best ? (perf(best.id).land||45) : 45;
-  land += psShotDef().land;
-  return Math.max(22, Math.min(72, land));
-}
-/* Topography (geometric): yards lost ≈ Δelev / tan(landing angle). Steeper landings lose less
-   per foot uphill; downhill gives back ~2/3 of the uphill cost. */
-function psTopoDelta(){
-  const elev=psNum(psShot.elev); if(!elev) return 0;
-  const factor=1/Math.tan(psLandAngle()*Math.PI/180);
-  return elev>=0 ? elev*factor : elev*factor*0.67;
+/* wind + elevation for the shot being planned, in one flight: {windYd, elevYd, aimYd, landAngle} */
+function psAir(cond, shot){
+  const S=psNum(psShot.static), sd=shot||psShotDef();
+  if(!(S>0)) return { windYd:0, elevYd:0, aimYd:0, landAngle:null };
+  return playsLike(S, cond||{ wind:Math.max(0,psNum(psShot.windspd)), from:psNum(psShot.windAngle), riseYd:psNum(psShot.elev) }, sd);
 }
 /* Wind resolved into head/tail (cos) + crosswind (sin) from a single speed + direction dial.
    head + = into you (plays longer); cross + = wind from the right (pushes ball left ⇒ aim right). */
@@ -220,7 +207,7 @@ function psWindComp(){
   const s=psNum(psShot.windspd), a=psNum(psShot.windAngle)*Math.PI/180;
   return { head:s*Math.cos(a), cross:s*Math.sin(a) };
 }
-function psWindAimYd(){ return PS_CROSS_YPM*psWindComp().cross*psWindMult(); }   // + = aim right
+function psWindAimYd(){ return psAir().aimYd; }   // + = aim right
 /* Stance (overhead dial) → distance + ball-finish tendency, with the above/below asymmetry. */
 function psStance(){
   const hx=psShot.stanceX||0, hy=psShot.stanceY||0, K=PS_STANCE_K;
@@ -237,10 +224,8 @@ function psDelta(key){
     case 'static': return S;
     case 'lie':    return PS_LIE[psShot.lie]||0;
     case 'stance': return psStance().dist;
-    case 'wind':   { const head=psWindComp().head;
-                     const d = head>=0 ? S*PS_WIND_HEAD*head : S*PS_WIND_TAIL*head;  // into +, down −
-                     return d*psWindMult(); }
-    case 'topo':   return psTopoDelta();
+    case 'wind':   return psAir().windYd;                                    // into +, down −
+    case 'topo':   return psAir().elevYd;
     case 'shot':   return psShotDef().d;
   }
   return 0;
@@ -399,7 +384,7 @@ const psContrib=(key)=>{ const d=Math.round(psDelta(key)); const c=d>0?'var(--go
 
 function psDetailHTML(key){
   switch(key){
-    case 'static': return psField('Measured distance to target (${ydUnit()})',
+    case 'static': return psField(`Measured distance to target (${ydUnit()})`,
       `<input id="ps-static" type="number" value="${escapeHtml(psShot.static)}" oninput="psSet('static',this.value)" placeholder="e.g. 155">`)
       +psNote('The base, dead-flat, no-wind, baseline-air number to your target.');
     case 'lie': return psField('Ball lie', psSel('lie',[
@@ -420,7 +405,7 @@ function psDetailHTML(key){
         <div style="flex:1;min-width:150px">
           <div class="edit-field" style="grid-column:auto"><label>Wind speed (mph)</label><input id="ps-windspd" type="number" value="${escapeHtml(psShot.windspd)}" oninput="psSet('windspd',this.value)" placeholder="0"></div>
           <div id="ps-wind-ro" class="ps-dial-ro" style="margin-top:7px">${psWindRO()}</div>
-          ${psNote(`Spin the dial to where the wind is <b>coming from</b> (top = straight into you). Headwind ~<b>1%/mph</b>, tailwind ~<b>0.5%/mph</b>; crosswind ~<b>${PS_CROSS_YPM} yd/mph</b> of drift — head/tail and cross both fall out of one direction.`)}
+          ${psNote(`Spin the dial to where the wind is <b>coming from</b> (top = straight into you). The shot is flown through that wind, so the club, its spin and its height decide the number: into the wind costs more than downwind gives back. Use the <b>forecast</b> speed; the breeze at head height is usually about a third lighter than what the ball flies through.`)}
         </div>
       </div>`;
     case 'topo': return `<div style="display:flex;gap:16px;align-items:stretch">
@@ -431,13 +416,13 @@ function psDetailHTML(key){
         </div>
         <div style="flex:1;min-width:140px">
           <div style="font-family:Arial,sans-serif;font-weight:800;font-size:1.2rem;color:var(--ink)"><span id="ps-elev-val">${psNum(psShot.elev)>0?'+':''}${psNum(psShot.elev)} yd</span> <span style="font-size:.6rem;font-weight:400;color:var(--muted)">elevation</span></div>
-          ${psNote(`Geometric model: yards lost ≈ elevation ÷ tan(landing angle). At this distance/shot the ball lands ≈ <b>${Math.round(psLandAngle())}°</b>, so a steep-landing shot (wedge or high ball) loses <b>less</b> per foot uphill than a shallow one (long iron or stinger). Downhill gives back ~⅔ of the uphill cost.`)}
+          ${psNote(`Worked out by landing this shot at that height${psAir().landAngle?`: it comes down at about <b>${Math.round(psAir().landAngle)}°</b>`:''}. The steeper it lands, the less the hill matters, up or down.`)}
           <div id="ps-topo-contrib" style="font-family:ui-monospace,monospace;font-size:.7rem;font-weight:700;margin-top:6px;color:${(()=>{const d=Math.round(psDelta('topo'));return d>0?'var(--gold)':d<0?'var(--sky)':'var(--muted)';})()}">contribution: ${(()=>{const d=Math.round(psDelta('topo'));return (d>0?'+':d<0?'−':'')+Math.abs(d);})()} yd</div>
         </div>
       </div>`;
     case 'shot': return psField('Shot type / trajectory', psSel('shot',[
         ['stinger','Stinger / driving'],['knockdown','Knockdown / ¾'],['stock','Stock'],['high','High / soft'],['flop','Flop / max height']]))
-      +psNote(`${psShotDef().note} Wind sensitivity ×<b>${psShotDef().w}</b>; landing angle <b>${psShotDef().land>0?'+':''}${psShotDef().land}°</b>.`)
+      +psNote(`${psShotDef().note}${psNum(psShot.static)>0?` At this distance a 10 mph headwind costs it <b>${Math.round(psAir({wind:10,from:0,riseYd:0}).windYd)} yd</b>${psShot.shot==='stock'?'':`, against ${Math.round(psAir({wind:10,from:0,riseYd:0},PS_SHOT.stock).windYd)} for the stock shot`}.`:''}`)
       +psContrib('shot');
   }
   return '';
@@ -892,5 +877,4 @@ function buildPostShot(){
 // Expose for inline handlers and the renderAll orchestrator.
 Object.assign(window, { psRound, buildPlanShot, buildPostShot, buildPostRound, psSet, psSetSit, psPostSet, psRoundSet, psRoundStep, psApplyRoundBaselines, psOpenTerm,
   psRoundLast, psRoundSync, PS_SG_NAME, psRoundAuto, psPlayRound, psHoleOf, psShotItems, psLinked, psShotStep, psPostAuto, psFromPlayHTML,
-  pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection,
-  PS_WIND_HEAD, PS_WIND_TAIL, PS_CROSS_YPM });
+  pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection, psAir, PS_SHOT, psShot, psDelta });
