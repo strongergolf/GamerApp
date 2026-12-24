@@ -258,8 +258,8 @@ function buildPuttSVG(distFt,breakIn,dir,slope,pace){
   /* #4 lag finish "leave" halo around the cup (long putts) + #5 explicit aim target */
   const isLag=distFt>=18, leaveFt=(typeof puttLeave==='function')?puttLeave(distFt):Math.round((0.3+distFt*0.06)*10)/10;
   const fzRx=Math.min(52,10+leaveFt*9), fzRy=Math.min(26,6+leaveFt*5);
-  const finishZone = isLag ? `<ellipse cx="${cx}" cy="${holeY}" rx="${fzRx.toFixed(1)}" ry="${fzRy.toFixed(1)}" fill="rgba(120,210,150,0.12)" stroke="rgba(150,230,175,0.5)" stroke-width="1" stroke-dasharray="3,3"/><text x="${cx}" y="${(holeY+fzRy+10).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8" fill="rgba(185,235,200,0.92)">leave ≈ ${fmtFt(leaveFt)}</text>` : '';
-  const aimMark = aimPx>2 ? `<circle cx="${aimX.toFixed(1)}" cy="${holeY}" r="5.5" fill="none" stroke="#f4d47a" stroke-width="2"/><text x="${aimX.toFixed(1)}" y="${(holeY-9).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8" font-weight="700" fill="#f4d47a">aim</text>` : '';
+  const finishZone = isLag ? `<ellipse cx="${cx}" cy="${holeY}" rx="${fzRx.toFixed(1)}" ry="${fzRy.toFixed(1)}" fill="rgba(120,210,150,0.12)" stroke="rgba(150,230,175,0.5)" stroke-width="1" stroke-dasharray="3,3"/><text x="${cx}" y="${(holeY+fzRy+10).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="rgba(185,235,200,0.92)">leave ≈ ${fmtFt(leaveFt)}</text>` : '';
+  const aimMark = aimPx>2 ? `<circle cx="${aimX.toFixed(1)}" cy="${holeY}" r="5.5" fill="none" stroke="#f4d47a" stroke-width="2"/><text x="${aimX.toFixed(1)}" y="${(holeY-9).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#f4d47a">aim</text>` : '';
 
   /* Central path bezier */
   const dxAim=aimX-cx, dyAim=holeY-ballY;
@@ -365,24 +365,24 @@ function buildPuttProfileSVG(distFt, elevIn, pace, stimp){
   const surface=`<line x1="${ballX}" y1="${ballY.toFixed(1)}" x2="${holeX}" y2="${holeY.toFixed(1)}" stroke="#2f9a55" stroke-width="3" stroke-linecap="round"/>`
     +`<line x1="${holeX}" y1="${holeY.toFixed(1)}" x2="${finX.toFixed(1)}" y2="${finY.toFixed(1)}" stroke="#2f9a55" stroke-width="3" stroke-linecap="round" opacity="0.55"/>`;
   const rollLine=`<line x1="${ballX}" y1="${ballY.toFixed(1)}" x2="${holeX}" y2="${holeY.toFixed(1)}" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" stroke-dasharray="1,3" stroke-linecap="round"/>`;
-  const overrun=pastPx>3?`<line x1="${holeX}" y1="${holeY.toFixed(1)}" x2="${finX.toFixed(1)}" y2="${finY.toFixed(1)}" stroke="#f4d47a" stroke-width="1.4" stroke-dasharray="3,3"/><circle cx="${finX.toFixed(1)}" cy="${finY.toFixed(1)}" r="3" fill="none" stroke="#f4d47a" stroke-width="1.2"/><text x="${finX.toFixed(1)}" y="${(finY-6).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="7" fill="#f4d47a">${fmtIn(pace)} past</text>`:'';
+  const overrun=pastPx>3?`<line x1="${holeX}" y1="${holeY.toFixed(1)}" x2="${finX.toFixed(1)}" y2="${finY.toFixed(1)}" stroke="#f4d47a" stroke-width="1.4" stroke-dasharray="3,3"/><circle cx="${finX.toFixed(1)}" cy="${finY.toFixed(1)}" r="3" fill="none" stroke="#f4d47a" stroke-width="1.2"/><text x="${finX.toFixed(1)}" y="${(finY-6).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="var(--gold)">${fmtIn(pace)} past</text>`:'';
   const cup=`<line x1="${(holeX-4).toFixed(1)}" y1="${holeY.toFixed(1)}" x2="${(holeX-4).toFixed(1)}" y2="${(holeY+9).toFixed(1)}" stroke="#0c1a0c" stroke-width="1.5"/><line x1="${(holeX+4).toFixed(1)}" y1="${holeY.toFixed(1)}" x2="${(holeX+4).toFixed(1)}" y2="${(holeY+9).toFixed(1)}" stroke="#0c1a0c" stroke-width="1.5"/>`;
   /* flag sized to the putt: looms over a 3-footer, distant on a 60-ft lag */
   const fs=Math.max(0.55, Math.min(1.35, 1.4-distFt*0.014));
   const flag=`<line x1="${holeX}" y1="${holeY.toFixed(1)}" x2="${holeX}" y2="${(holeY-30*fs).toFixed(1)}" stroke="#d0c090" stroke-width="${(1.3*fs).toFixed(2)}"/><polygon points="${holeX},${(holeY-30*fs).toFixed(1)} ${(holeX+11*fs).toFixed(1)},${(holeY-25*fs).toFixed(1)} ${holeX},${(holeY-20*fs).toFixed(1)}" fill="var(--gold2)" opacity="0.92"/>`;
   const ball=`<circle cx="${ballX}" cy="${ballY.toFixed(1)}" r="5" fill="#f5f1e8" stroke="#666" stroke-width="1"/>`;
-  const distLabel=`<text x="${((ballX+holeX)/2).toFixed(1)}" y="${H-4}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8" fill="var(--muted)">${fmtFt(distFt)}</text>`;
+  const distLabel=`<text x="${((ballX+holeX)/2).toFixed(1)}" y="${H-4}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="var(--muted)">${fmtFt(distFt)}</text>`;
   const riseTxt=Math.abs(elevIn)<0.5?'level':`${fmtSlopeElev(elevIn)} · ${Math.abs(angleDeg).toFixed(1)}°`;
-  const slopeLabel=`<text x="${W-6}" y="12" text-anchor="end" font-family="ui-monospace,monospace" font-size="8" font-weight="700" fill="${elevIn>0.5?'#5fcf8f':elevIn<-0.5?'#e88494':'var(--muted)'}">${riseTxt}</text>`;
+  const slopeLabel=`<text x="${W-6}" y="12" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700" fill="${elevIn>0.5?'#5fcf8f':elevIn<-0.5?'#e88494':'var(--muted)'}">${riseTxt}</text>`;
   /* effective distance: the flat-equivalent stroke that produces the chosen pace */
   const eff=(typeof puttEffDist==='function')?puttEffDist(distFt,elevIn,stimp,pace):null;
   let effLabel='';
   if(eff){
-    if(!eff.ok) effLabel=`<text x="8" y="12" font-family="ui-monospace,monospace" font-size="7.5" font-weight="700" fill="#e88494">won't stop — dead-weight only</text>`;
+    if(!eff.ok) effLabel=`<text x="8" y="12" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700" fill="#e88494">won't stop — dead-weight only</text>`;
     else{
       const delta=eff.ft-distFt;
       const deltaTxt=Math.abs(delta)<0.25?'':` (${delta>0?'+':''}${delta.toFixed(1)})`;
-      effLabel=`<text x="8" y="12" font-family="ui-monospace,monospace" font-size="7.5" font-weight="700" fill="#f4d47a">stroke it as ${ftNum(eff.ft,1)} ${ftUnit()}${deltaTxt}</text>`;
+      effLabel=`<text x="8" y="12" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700" fill="var(--gold)">stroke it as ${ftNum(eff.ft,1)} ${ftUnit()}${deltaTxt}</text>`;
     }
   }
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block" xmlns="http://www.w3.org/2000/svg">

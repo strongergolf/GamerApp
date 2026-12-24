@@ -62,9 +62,11 @@ function dpEstVPlane(loft){
   return Math.round(Math.max(42, Math.min(66, 45 + (loft - 10) * 0.5)) * 10) / 10;
 }
 
-/* ---- Lateral curve estimate (yds) from spin axis + carry. CALIBRATABLE knob k. ---- */
+/* ---- Lateral curve estimate (yds) from spin axis + carry. CALIBRATABLE knob k.
+   k = 0.43 since 2026-12-24 (was 0.62, about 45% too much curve). It is TrackMan's own published
+   examples: a 200 yd shot at 10° of axis curves about 15 yd (0.43), 150 yd at 2° about 2.2 (0.42). ---- */
 function dpCurveYds(spinAxis, carryYds, k){
-  k = (k == null) ? 0.62 : k;
+  k = (k == null) ? 0.43 : k;
   return Math.sin(spinAxis * DPLANE_DEG) * (carryYds || 0) * k;
 }
 

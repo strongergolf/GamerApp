@@ -887,7 +887,7 @@ function pfDirtyInit(){
 }
 function pfMaybeSave(){ if(window.pfDirty){ window.pfDirty=false; saveProfile(); } }
 window.addEventListener('beforeunload',()=>{ if(window.pfDirty) try{ pfMaybeSave(); }catch(_){} });
-function saveCalibration(){ const el=document.getElementById('dens-k'); if(el){ STATE.densityK=Math.max(0,Math.min(2,parseFloat(el.value)||0.65)); saveState(); buildLadder(); if(typeof updateCondSummary==='function') updateCondSummary(); toast('Calibration saved'); } }
+function saveCalibration(){ const el=document.getElementById('dens-k'); if(el){ STATE.densityK=Math.max(0,Math.min(2,parseFloat(el.value)||DENSITY_K)); saveState(); buildLadder(); if(typeof updateCondSummary==='function') updateCondSummary(); toast('Calibration saved'); } }
 function generateFromSwingSpeed(){
   const target=parseFloat(document.getElementById('pf-ss')?.value);
   const base=STATE.profile.driverSwingSpeed;

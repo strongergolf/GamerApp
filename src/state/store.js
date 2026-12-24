@@ -85,7 +85,7 @@ function estThirdCarry(p){
    once per browser and then recorded, so it fixes the stale figure without ever reaching back
    over something the golfer edits later. Bump DATA_VERSION and add an entry to correct a
    number after release; anything a user can edit in My Bag stays theirs from then on. */
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 const DATA_FIXES = [
   { v:1, note:'S wedge stock shot 99 carry / 98 total', apply(st){
       const p=st.performance && st.performance.S;
@@ -107,6 +107,10 @@ const DATA_FIXES = [
         ['full','tq','half','third'].forEach(key=>{ if(pr[key]!=null) pr[key]=Math.round(pr[key]*k); });
         pr.full=67;
       }
+  }},
+  { v:3, note:'air density effect 0.65 -> 0.50 (conditions.js DENSITY_K)', apply(st){
+      /* only the old default: a value the golfer set himself stays */
+      if(st.densityK===0.65) st.densityK=0.5;
   }}
 ];
 function applyDataFixes(st, fromVersion){

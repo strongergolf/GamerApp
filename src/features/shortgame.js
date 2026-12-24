@@ -471,7 +471,7 @@ function buildChipSVG(carryYd, rollYd, loftDeg, opts){
   const lineLen=Math.min(22, carryPx*0.28);
   const launchIndicator=carryPx>12?`
     <line x1="${ballX}" y1="${groundY}" x2="${(ballX+lineLen*Math.cos(launchRad)).toFixed(1)}" y2="${(groundY-lineLen*Math.sin(launchRad)).toFixed(1)}" stroke="var(--sky)" stroke-width="1.2" opacity="0.6"/>
-    <text x="${(ballX+lineLen*Math.cos(launchRad)+3).toFixed(1)}" y="${(groundY-lineLen*Math.sin(launchRad)-1).toFixed(1)}" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="6" fill="var(--sky)" opacity="0.8">${launchDeg.toFixed(0)}°</text>`:'';
+    <text x="${(ballX+lineLen*Math.cos(launchRad)+3).toFixed(1)}" y="${(groundY-3).toFixed(1)}" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="10" fill="var(--sky)" opacity="0.8">${launchDeg.toFixed(0)}°</text>`:'';
 
   /* Labels */
   const peakY=groundY-peakH;
@@ -480,10 +480,10 @@ function buildChipSVG(carryYd, rollYd, loftDeg, opts){
      can pick out on the grass and hit, where "land it 12.1 yards" is a thing you have to
      measure first. */
   const _pctTo = (carryYd+rollYd)>0 ? Math.round(carryYd/(carryYd+rollYd)*100) : null;
-  const carryLabel=`<text x="${landX.toFixed(1)}" y="${Math.max(7,peakY-4)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="7" fill="var(--c-wedge)">${ydNum(carryYd,1)}${ydUnit()} carry</text>`
-    + (_pctTo==null?'':`<text x="${landX.toFixed(1)}" y="${Math.max(15,peakY+4)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="7" fill="var(--c-wedge)" opacity="0.85">${_pctTo}% to target</text>`);
+  const carryLabel=`<text x="${landX.toFixed(1)}" y="${Math.max(10,peakY-8)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="11" fill="var(--c-wedge)">${ydNum(carryYd,1)}${ydUnit()} carry</text>`
+    + (_pctTo==null?'':`<text x="${landX.toFixed(1)}" y="${Math.max(21,peakY+3)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="11" fill="var(--c-wedge)" opacity="0.85">${_pctTo}% to target</text>`);
   const rollMidY=Math.min(H+10, groundAt(landX+rollPx/2)+14);
-  const rollLabel=rollPx>22?`<text x="${(landX+rollPx/2).toFixed(1)}" y="${rollMidY.toFixed(1)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="7" fill="var(--green)">${ydNum(rollYd,1)}${ydUnit()} roll</text>`:'';
+  const rollLabel=rollPx>22?`<text x="${(landX+rollPx/2).toFixed(1)}" y="${rollMidY.toFixed(1)}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="11" fill="var(--green)">${ydNum(rollYd,1)}${ydUnit()} roll</text>`:'';
 
   /* Flag at the (tilted) resting point */
   const fScale=Math.max(0.7, Math.min(1.7, 1.8 - total*0.02));

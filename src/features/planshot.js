@@ -10,7 +10,7 @@
 //   Topography is geometric: yards lost ≈ Δelev / tan(landing angle), so steeper-landing shots
 //   (wedges, high balls) lose less per foot than shallow ones (long irons, knockdowns); downhill
 //   gives back ~2/3 of the uphill cost. knockdown dampens wind ~×0.6, high ball ~×1.2.
-const PS_WIND_HEAD = 0.010, PS_WIND_TAIL = 0.005, PS_CROSS_YPM = 2.0, PS_ELEV_K = 1.2;
+const PS_WIND_HEAD = 0.010, PS_WIND_TAIL = 0.005, PS_CROSS_YPM = 2.0;
 
 /* transient shot state (not persisted — a shot is planned, then forgotten).
    windAngle: deg the wind comes FROM, 0 = straight into you, clockwise (90 = off the right).
@@ -197,15 +197,6 @@ const PS_SHOT = {
 const psShotDef = () => PS_SHOT[psShot.shot] || PS_SHOT.stock;
 const psWindMult = () => psShotDef().w;
 
-function psAirDelta(S){
-  try{
-    if(typeof airDensity!=='function'||typeof currentConditions!=='function') return 0;
-    const rhoB=airDensity(STATE.baseline), rhoC=airDensity(currentConditions());
-    if(!isFinite(rhoB)||!isFinite(rhoC)||rhoC===0) return 0;
-    const k=STATE.densityK||0.65;
-    return -S*k*(rhoB/rhoC-1);   /* thinner air than baseline ⇒ ball flies farther ⇒ plays shorter */
-  }catch(e){ return 0; }
-}
 /* Effective landing angle for the planned shot: the closest club's land angle, nudged by shot
    type (knockdown lands shallower, high lands steeper). Drives trajectory-aware topography. */
 function psLandAngle(){
@@ -902,4 +893,4 @@ function buildPostShot(){
 Object.assign(window, { psRound, buildPlanShot, buildPostShot, buildPostRound, psSet, psSetSit, psPostSet, psRoundSet, psRoundStep, psApplyRoundBaselines, psOpenTerm,
   psRoundLast, psRoundSync, PS_SG_NAME, psRoundAuto, psPlayRound, psHoleOf, psShotItems, psLinked, psShotStep, psPostAuto, psFromPlayHTML,
   pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection,
-  PS_WIND_HEAD, PS_WIND_TAIL, PS_CROSS_YPM, PS_ELEV_K });
+  PS_WIND_HEAD, PS_WIND_TAIL, PS_CROSS_YPM });

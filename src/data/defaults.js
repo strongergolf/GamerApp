@@ -14,7 +14,7 @@ const DEFAULT_DATA = {
   /* Correlation between hitting one long and hitting it left, per club type — what makes a
      landing pattern lean. See STRIKE_CORR in physics/dispersion.js. Empty = use defaults. */
   dispersion: {strikeCorr:{}},
-  densityK: 0.65,
+  densityK: 0.5,
   lmSessions: [],   /* saved launch-monitor driver sessions (Driver Optimizer) */
   stimp: 9.5,
   /* Short Game Variables (Short Game tab) — selected option id per variable.

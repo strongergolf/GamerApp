@@ -17,6 +17,8 @@
 <body>
 
 <div class="header">
+  <!-- every page but Home: a compact header with the way back (body.sub-page, set by showPage) -->
+  <button type="button" class="hdr-home" onclick="goHome()"><span aria-hidden="true">‹</span> Home</button>
   <div class="header-brand hm-home-link" role="button" tabindex="0" aria-label="Home" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()">
     <!-- THE STRONGERGOLF LOGO (2026-10-24): three flights — driver, 7-iron, lob wedge — over the
          wordmark. Drawn by sgLogoMarkSVG (ui/brand.js) into #brand-mark at boot. -->
@@ -67,29 +69,27 @@
 
 <!-- PARTIALS -->
 <div id="page-partials" class="page">
-
-  <!-- 1. Distance slider -->
+  <!-- 2026-12-24 (Mark): distance, then the shots for it; everything that explains them comes after -->
+  <!-- 1. Distance -->
   <div class="calc-dist-block">
     <div class="calc-yardage-display"><div class="calc-yardage-num" id="calc-display">95</div><div class="calc-yardage-label" id="ap-total-lbl">total yd</div></div>
     <div class="calc-slider-col">
       <div class="calc-slider-limits"><span id="ap-lim-lo">37 yd</span><span id="ap-lim-hi">200 yd</span></div>
       <input type="range" class="yard-slider" id="yard-slider" min="37" max="200" value="95" step="1">
     </div>
-    <div class="calc-manual-col"><label for="yard-input" id="ap-manual-lbl">Yards</label><input type="number" id="yard-input" min="37" max="200" value="95"
-      ></div>
-    <!-- Expected shots + strokes gained, folded into the distance box -->
-    <div id="es-150" class="expected-shots-strip"></div>
+    <div class="calc-manual-col"><label for="yard-input" id="ap-manual-lbl">Yards</label><input type="number" id="yard-input" inputmode="numeric" min="37" max="200" value="95"></div>
   </div>
-
-  <!-- 1b. Plays-like adjusters -->
+  <!-- 1b. Lie, slope & green: one line, opens to the sliders -->
   <div id="ey-approach" class="ey-host"></div>
 
-  <!-- 2. Trajectory (side) + Overhead dispersion, for the selected shot option -->
-  <div id="approach-flight-wrap"></div>
-
-  <!-- 3. Shot options -->
+  <!-- 2. Shot options -->
   <div class="calc-results" id="calc-results"></div>
 
+  <!-- 3. Trajectory (side) + Overhead dispersion, for the selected shot option -->
+  <div id="approach-flight-wrap"></div>
+
+  <!-- 3b. Expected shots + strokes gained from this distance -->
+  <div id="es-150" class="expected-shots-strip"></div>
 
   <!-- 4. Distance Matrix — at-a-glance, very bottom of the tab -->
   <div class="section-label" style="display:flex;align-items:center;justify-content:space-between;gap:10px">Distance Matrix — Carry &amp; TTL <button class="print-btn" onclick="printMatrix('approach')">⎙ Print</button></div>

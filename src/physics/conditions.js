@@ -195,6 +195,14 @@ function setUnitPref(group, sys){
   if(typeof refreshAll==='function') refreshAll();
   else if(typeof buildEnvPanels==='function') buildEnvPanels();
 }
+/* DENSITY_K — how much of a change in air density reaches the carry. 0.50 since 2026-12-24, was
+   0.65, which made a cold day cost a driver 9 yd at 50 °F. Measured with the app's own flight model
+   (ballFlight, fitted to TrackMan tour data) over this bag: 40-95 °F gives 0.46-0.50 for the driver,
+   0.54-0.59 for the 7-iron, 0.49-0.54 for the P and 0.37-0.41 for the S. Published TrackMan testing
+   puts a driver at about 2-2.5 yd per 10 °F; 0.50 gives 2.8. At high altitude the model's own figure
+   falls toward 0.4, so a mile up this still reads a little long. PRESUMED, and editable in the
+   Environmental Adjustment panel. */
+const DENSITY_K = 0.5;
 function carryFactor(){
   if(!window.adjustOn) return 1;
   const rhoStd = airDensity(STD_COND), rhoC = airDensity(currentConditions());
@@ -239,7 +247,7 @@ function adjTotal(stockCarry, stockTotal){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { planCarryFactor, planEnv, planEnvTxt, STD_COND, adjCarry, adjTotal, airDensity, carryFactor, currentConditions, num, satVaporPressure,
+Object.assign(window, { DENSITY_K, planCarryFactor, planEnv, planEnvTxt, STD_COND, adjCarry, adjTotal, airDensity, carryFactor, currentConditions, num, satVaporPressure,
   UNIT_CONV, UNIT_GROUP, UNIT_SETTINGS, unitSys, unitSysFor, isMetric, unitDef, unitLabel,
   toDisplay, fromDisplay, setUnits, setUnitPref,
   ydNum, ydUnit, fmtYd, ftNum, ftUnit, fmtFt, FT_CM_CUTOFF_M, inNum, inUnit, fmtIn, mphNum, mphUnit, fmtMph, ozNum, ozUnit, fmtOz, fmtHeight });

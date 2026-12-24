@@ -323,7 +323,7 @@ function renderCalc(target){
        prefix was saying it twice; dropping it is most of the vertical saving.
        The COLOUR lives here now: how far off a practised number you are being asked to play
        is the thing worth flagging. Green = essentially your stock yardage. */
-    const color=(typeof typeHex==='function')?typeHex(clubTypeOf(o.club)):'var(--ink)';
+    const color=`var(--c-${clubTypeOf(o.club)})`;   /* the type's own variable, so dark mode brightens it */
     const clockPos=o.sw.key==='full'?'11:00':o.sw.key==='tq'?'10:00':o.sw.key==='half'?'9:00':'8:00';
     const onAnchor=o.delta===0;
     /* Coloured by CLUB TYPE — wedge green, iron blue, wood/hybrid/utility pink — so the

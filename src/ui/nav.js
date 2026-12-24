@@ -99,6 +99,7 @@ function showPage(id,tab){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
   const pg=document.getElementById('page-'+id); if(pg)pg.classList.add('active');
+  document.body.classList.toggle('sub-page', id!=='home');   /* compact header + ‹ Home everywhere but Home */
   /* the tab that owns this page lights up whether it was tapped or not — showGroup and every
      deep link arrive here without it, and that left the strip with no tab marked (Mark) */
   if(!tab) tab=document.querySelector(`#nav-sub .nav-tab[data-tab="${id}"]`);

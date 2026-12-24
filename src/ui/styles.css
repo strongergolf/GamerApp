@@ -3261,3 +3261,65 @@ body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100
 /* Approach: what the shot options are measured in, when it is not simply the distance above */
 .ap-basis{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--bg2);font-size:.8rem;line-height:1.4;color:var(--ink2)}
 .ap-basis b{color:var(--ink)}
+
+/* ================= 2026-12-24: compact header, Your Shots legibility, Approach order ================= */
+/* THE HEADER off Home: one 52px bar — ‹ Home, the logo in a line, the gear */
+.hdr-home{display:none}
+.sub-page .header{display:flex;align-items:center;justify-content:center;min-height:52px;padding:5px 12px}
+.sub-page .header-brand{flex-direction:row;align-items:flex-end;gap:8px;margin:0}
+.sub-page .brand-mark{width:78px}
+.sub-page .brand-wordmark{font-size:1.15rem;margin:0}
+.sub-page .header-app-name{display:none}
+.sub-page .hdr-modes{top:6px;right:8px}
+.sub-page .hdr-home{display:inline-flex;align-items:center;gap:5px;position:absolute;left:8px;top:6px;z-index:3;height:40px;padding:0 13px 0 10px;border:0;border-radius:12px;
+  background:rgba(255,255,255,.06);color:#f4f0e8;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:.9rem;font-weight:700;cursor:pointer}
+.sub-page .hdr-home:hover{background:rgba(255,255,255,.14)}
+.sub-page .hdr-home span{font-size:1.35rem;line-height:1;margin-top:-3px}
+/* a round is open: its Resume pill needs the room, so the wordmark gives way */
+@media(max-width:480px){ .sub-page .header:has(.pm-launch.live) .header-brand{display:none} }
+
+/* YOUR SHOTS: nothing under 11.5px. These labels were 8-10.5px, unreadable at arm's length in a bay */
+:is(#page-bag,#page-partials,#page-shortgame,#page-putting) :is(.section-label,.print-btn,.ladder-divider,.club-label small,.bar-carry span,.disp-ci-label,.ladder-chevron,
+  .cond-toggle,.cond-reset,.cond-field label,.cond-summary span,.cond-summary i,.calc-yardage-label,.calc-slider-limits span,.calc-manual-col label,.calc-stimp-col label,
+  .es-lbl,.es-sg-ctrl-label,.es-sg-ctrl-label span,.es-sg-eq,.ey-title,.ey-arrow,.ey-reset,.ey-term-label,.ey-term-val,.ey-term-val span,.ey-term-val b,.ey-unit-toggle,
+  .flight-label,.calc-club-badge small,.calc-head-main i,.sg-row i,.sa-stage-name,.sa-k,.sa-v small,table th,table td span:last-child,.carry-cell small,
+  .traj-panel-title,.traj-panel-title span,.traj-main>div[style],.sgv-sub,.sgv-eff,.sgv-readout-head,.sgv-k,.sgv-readout-foot,.sgv-reset,
+  .putt-stat-lbl,.putt-working summary,.putt-profile-label){font-size:.72rem!important}
+:is(#page-bag,#page-partials,#page-shortgame,#page-putting) :is(.es-lbl,.sa-k,.sa-stage-name,.ey-title,.sgv-k,.putt-stat-lbl,.section-label,.flight-label,.print-btn,table th){letter-spacing:.03em}
+:is(#page-partials,#page-shortgame,#page-putting) .sa-k{white-space:normal;overflow:visible}
+:is(#page-shortgame,#page-putting) .ey-term-head,#page-partials .ey-term-head{flex-wrap:wrap}
+/* the two flight drawings stack on a phone: side by side their own labels shrank to 4px */
+@media(max-width:719px){
+  #page-partials .flight-row{flex-direction:column}
+  #page-partials .flight-col-top .flight-svg-wrap{max-width:300px;margin:0 auto}
+}
+
+/* APPROACH: the lie line folds; the options follow the distance */
+.ey-fold>summary{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;list-style:none;cursor:pointer;min-height:32px}
+.ey-fold>summary::-webkit-details-marker{display:none}
+.ey-fold>summary::after{content:"▾";margin-left:auto;color:var(--muted);transition:transform .15s}
+.ey-fold[open]>summary::after{transform:rotate(180deg)}
+.ey-fold[open]>summary{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.ey-fold .ey-reset{margin-top:8px;min-height:32px;padding:4px 14px}
+.ey-state{font-size:.8rem;color:var(--ink2)}
+#page-partials .calc-results{margin-top:8px}
+#page-partials .expected-shots-strip{margin-top:12px}
+/* the expected-shots strip wraps inside its box now its labels are readable */
+:is(#page-partials,#page-shortgame,#page-putting) :is(.es-strip,.es-strip-body,.es-sg,.es-sg-control,.es-stat,.es-sg-stat){min-width:0}
+:is(#page-partials,#page-shortgame,#page-putting) .es-strip{max-width:100%;box-sizing:border-box}
+:is(#page-partials,#page-shortgame,#page-putting) :is(.es-sg-ctrl-label,.es-sg-eq,.es-lbl,.es-strip-label){white-space:normal;letter-spacing:.02em}
+:is(#page-partials,#page-shortgame,#page-putting) .es-strip-label{font-size:.72rem}
+:is(#page-partials,#page-shortgame,#page-putting) .es-stat{flex:1 1 0}
+@media(max-width:600px){ :is(#page-partials,#page-shortgame,#page-putting) .es-strip-label{flex:1 0 100%;margin:0 0 6px}
+  :is(#page-partials,#page-shortgame,#page-putting) :is(.es-sg-control,.es-sg-stat){flex:1 1 0}
+  :is(#page-partials,#page-shortgame,#page-putting) .es-sg input[type=range]{width:100%} }
+/* Stock Shots: "yd carry" and "total" stay on their number's line */
+#page-bag .bar-carry span,#page-bag .bar-total span{font-family:'Arial Narrow',Arial,sans-serif!important;letter-spacing:0}
+#page-bag .bar-carry{white-space:nowrap}
+@media(max-width:719px){ :is(#page-partials,#page-bag) .flight-col-main svg text{font-size:12px} }
+.ey-fold>summary{position:relative;padding-right:22px}
+.ey-fold>summary::after{position:absolute;right:2px;top:6px;margin:0}
+/* phone: the expected-shots numbers take their own full row above the assumed result */
+@media(max-width:600px){ :is(#page-partials,#page-shortgame,#page-putting) .es-strip-body{flex:1 0 100%;align-items:flex-start;gap:10px}
+  #page-shortgame .traj-main svg text,#page-putting .putt-profile-wrap svg text{font-size:12px} }
+.putt-result-card .putt-working summary{color:#9fd0bd!important;opacity:1}

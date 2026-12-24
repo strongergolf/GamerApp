@@ -86,7 +86,7 @@ function onEnvInput(key,val){
 function envRestoreDefault(){
   STATE.baseline={ tempF:STD_COND.tempF, altitudeFt:STD_COND.altitudeFt,
                    humidity:STD_COND.humidity, pressureInHg:STD_COND.pressureInHg, adjust:!!window.adjustOn };
-  STATE.densityK=0.65;
+  STATE.densityK=DENSITY_K;
   saveState();
   buildEnvPanels(); envRefreshDeps();
   if(typeof toast==='function') toast('Conditions back to the reference day');
