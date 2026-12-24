@@ -176,7 +176,8 @@ function refreshAll(){
   if(typeof buildEsCompareToggle==='function') buildEsCompareToggle();
   buildGames();
   buildRoundGames();
-  renderCalc(95);
+  /* the distance that is set, not a fixed 95: a refresh used to leave the options for 95 under a slider reading 110 */
+  renderCalc(parseInt(document.getElementById('yard-slider')?.value)||95);
   updateDriverOpt();
 }
 function renderAll(){
