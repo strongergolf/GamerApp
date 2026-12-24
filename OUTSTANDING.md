@@ -8,10 +8,9 @@ item is settled or a new one turns up. Last updated 2026-12-24.
    +4 above / +2 below the feet, stinger +3, knockdown +8, high +2, flop +10. All presumed.
 2. **Up/downhill stance at 10 / 20 yd** (Approach's figures, now on both pages) is a club-change estimate,
    the same for a wedge as for a long iron. Not derived from the flight.
-3. **Driver panel "best"** is fixed at 12 degrees and the lowest spin; its own model keeps gaining to 16+.
-4. **Stored apex heights** do not fit the stored launch and spin: the woods and long irons are stored at 90 ft where
-   their launch and spin fly 120 to 150, and X at 69 ft where the flight gives about 45-50. The Lab scales its height
-   to the stored number, so this shows there. Either the apexes or the launch and spin are off.
+3. **7-iron Vert. Face**: Mark said about 35; stored as 28, because 35 would launch it about 24 degrees and well over
+   110 ft. His call if 35 is a measured figure.
+4. **G, S and X heights** come out at 82, 72 and 44 ft from their carries. They would need a higher launch to reach 90.
 
 ## B. Needs measuring (TrackMan or course)
 5. **Crosswind drift.** No measured figures are published, only rules of thumb of 1 to 1.2 yd per mph. The
@@ -22,10 +21,10 @@ item is settled or a new one turns up. Last updated 2026-12-24.
    shown as 0 where the sign would be wrong. Their launch and spin are estimates.
 8. **Part-swing rungs.** All but the S 9:00 are unmeasured; G 9:00 / 8:00 (76 / 50) are out of line with P and X.
    The Ladder Test measures them.
-9. **7-iron Vert. Face 45** gives a launch near 30 against the stored 19.
-10. **S wedge** Horiz. Face blank and path -5; **driver** Vert. Face 8 against a launch of 12.
-11. **Stored spin and launch** for most clubs are estimates. They now decide each club's wind number, so
-    measured ones improve the wind too.
+9. **Stock ball speed, launch, spin, apex and Vert. Face** are worked back from carry, not measured (marked fitted). Driver
+   attack 3 up is what its launch and spin imply. A TrackMan import replaces them, and sharpens the wind numbers too.
+10. **S wedge** Horiz. Face blank and path -5.
+11. **Woods' roll** (25 / 20 / 15 yd) needs a firm fairway: the Lab's own estimate, a green's, is 10 / 7 / 6.
 
 ## C. Known limits of the wind model
 12. One steady wind for the whole flight (as TrackMan's tables): no gusts, no change with height, no shelter
@@ -50,3 +49,8 @@ item is settled or a new one turns up. Last updated 2026-12-24.
 - 2026-12-24 One flight model. The D-Plane Lab now flies the same ball as the rest of the app (its own was up to
   ~14 yd longer on the long clubs and landed 3-4 degrees shallower). Curve added to the main model and fitted to
   TrackMan's published figures; tested.
+- 2026-12-24 Driver panel "best" rebuilt: searched for at your ball speed and attack, along launch and spin a driver
+  can produce; matches TrackMan's optimizer within 0.8 degrees and 190 rpm on six rows. Tested.
+- 2026-12-24 Stock shots worked back from Mark's carries and totals: launch, spin and ball speed now fly each club its
+  carry and peak at 93-106 ft from driver to P (woods and hybrids had been flying 113-133). Model height corrected
+  for its 9% over-read against TrackMan. 7-iron face fixed (was 45, 13 yd right). Tested.

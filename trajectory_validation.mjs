@@ -99,6 +99,27 @@ const lab=TM.map(([n,b,l,s])=>Math.abs(window.dpFlightSim(b,l,0,s,0).carry-windo
 const cOk = cWorst<0.2 && Math.abs(mir.driftYd+mi2.driftYd)<1e-6 && mi2.driftYd>0 && Math.max(...lab)<1e-6;
 console.log(`curve: ${CV.length} TrackMan figures, average ${(100*cR.reduce((a,b)=>a+b,0)/cR.length).toFixed(0)}% of published, furthest ${(100*cWorst).toFixed(0)}% off (${cName}); left and right mirror, Lab = main model:`, cOk?'ok':'WRONG');
 
+/* THE STOCK BAG has to describe one shot: each club's ball speed, launch and spin fly its carry (the
+   driver short by the model's own 5.7), driver to P peak at 90-110 ft, the stored apex is that height,
+   and the Lab's impact numbers give the stored launch. */
+let bBad=[]; for(const c of window.STATE.clubs){ if(c.type==='putter') continue; const p=window.perf(c.id), d=window.STATE.dplane[c.id], f=window.ballFlight(p.bspd,p.launch,p.spin);
+  const gap=f.carry-p.carry+(c.id==='D'?5.7:0), L=window.dpSolve(+d.hFace||0,+d.hPath||0,+d.vFace,+d.aoa||0,150).vLaunch;
+  if(Math.abs(gap)>1||Math.abs(f.apexFt-p.ht)>1.5||Math.abs(L-p.launch)>0.5||(p.carry>=128&&(f.apexFt<90||f.apexFt>110))) bBad.push(`${c.label}: gap ${gap.toFixed(1)} apex ${f.apexFt.toFixed(0)}/${p.ht} launch ${L.toFixed(1)}/${p.launch}`); }
+let aB=0; for(const [,b,l,q,,a] of TM) aB+=(window.ballFlight(b,l,q).apexFt/a-1)*100/TM.length;
+const bOk=!bBad.length && Math.abs(aB)<2;
+console.log(`stock bag: every club flies its own carry and height; tour heights ${aB.toFixed(1)}% off on average:`, bOk?'ok':'WRONG '+bBad.join('; '));
+
+/* DRIVER BEST, against TrackMan's optimizer output: [ball speed, attack, launch, spin]. Started from a
+   drive with the wrong loft at that attack, the search has to come back to TrackMan's numbers. */
+const DB=[[154,-5,8.7,3680],[154,0,11.2,3040],[154,5,14.5,2560],[178,-5,6.1,3430],[178,0,9.3,2890],[178,5,12.6,2340]];
+let dL=0,dS=0,dBad=0;
+for(const [b,a,L,sp] of DB) for(const off of [-2,0,3]){ const L0=L+off, s0=window.DRV_SPIN_K*b*(L0-a), r=window.driverBest(b,L0,s0);
+  dL=Math.max(dL,Math.abs(r.launch-L)); dS=Math.max(dS,Math.abs(r.spin-sp)); if(r.carry<r.now-1e-9) dBad++; }
+/* and whatever is on the sliders, best is never shorter than now */
+for(let b=110;b<=190;b+=40) for(let L=6;L<=20;L+=7) for(let q=1500;q<=4500;q+=1500){ const r=window.driverBest(b,L,q); if(!(r.gain>=0)||r.carry<r.now-1e-9||r.launch<2||r.launch>25) dBad++; }
+const dOk=dL<=1 && dS<=250 && !dBad;
+console.log(`driver best: TrackMan's optimum found within ${dL.toFixed(1)} deg and ${Math.round(dS)} rpm on ${DB.length} rows; never shorter than now:`, dOk?'ok':'WRONG '+dBad);
+
 /* PLAYS-LIKE SIGNS on Pre-Shot, and that lie and stance are Approach's own numbers. + = more club.
    They were backwards until 2026-12-24 and nothing noticed. */
 const P=window.psShot, D=window.psDelta, set=o=>Object.assign(P,{static:150,lie:'fairway',stanceX:0,stanceY:0,windspd:'',windAngle:0,elev:'',shot:'stock'},o);
@@ -114,6 +135,6 @@ console.log('plays-like signs:', sg.length?'WRONG '+sg.join(', '):'ok');
 
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || !cOk;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || !cOk || !dOk || !bOk;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

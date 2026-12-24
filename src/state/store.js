@@ -85,7 +85,7 @@ function estThirdCarry(p){
    once per browser and then recorded, so it fixes the stale figure without ever reaching back
    over something the golfer edits later. Bump DATA_VERSION and add an entry to correct a
    number after release; anything a user can edit in My Bag stays theirs from then on. */
-const DATA_VERSION = 3;
+const DATA_VERSION = 5;
 const DATA_FIXES = [
   { v:1, note:'S wedge stock shot 99 carry / 98 total', apply(st){
       const p=st.performance && st.performance.S;
@@ -111,6 +111,37 @@ const DATA_FIXES = [
   { v:3, note:'air density effect 0.65 -> 0.50 (conditions.js DENSITY_K)', apply(st){
       /* only the old default: a value the golfer set himself stays */
       if(st.densityK===0.65) st.densityK=0.5;
+  }},
+  { v:5, note:'launch, spin, ball speed and apex worked back from carry; 7-iron Vert. Face 45 was wrong', apply(st){
+      /* [bspd, cspd, launch, spin, ht, land] old and new, then Vert. Face old and new. A club is only
+         touched while its numbers are still the old ones, so an edit or a TrackMan import stays. */
+      const K=['bspd','cspd','launch','spin','ht','land'], T={
+        D:[[165,110,12,2500,100,42],[167,111,11.5,2300,102,42],[8],13.5],
+        Fwy:[[157,105,13,4300,90,41],[158,105,10,3600,104,44],[14],12.5],
+        H:[[145,99,15,5100,90,42],[146,99,12,4500,106,47],[17],15.5],
+        U:[[137,98,15,5300,90,43],[139,98,13,5000,103,49],[20],17.5],
+        '5i':[[130,95,17,5700,90,44],[131,95,15,5300,102,49],[23],21],
+        '6i':[[125,93,18,6200,90,45],[125,93,16.5,6100,102,50],[26],24],
+        '7i':[[120,91,19,6700,85,46],[119,91,18.5,7000,102,50],[45,35],28],
+        '8i':[[115,89,21,7200,85,47],[112,89,21,7600,100,51],[32],33.5],
+        '9i':[[110,87,23,7800,85,48],[105,87,24,8100,98,52],[35],38],
+        P:[[100,85,25,8500,75,49],[98,85,26.5,8800,93,52],[38],42],
+        W:[[90,83,27,9000,75,49],[90,83,28,9000,82,52],[41],44.5],
+        S:[[80,81,29,9500,75,49],[81,81,31,9500,72,52],[50.5],46.5],
+        X:[[60,76,32.2,10000,69,49],[63,76,32.7,10000,44,48],[53],52.5]
+      };
+      Object.keys(T).forEach(id=>{
+        const [was,now,vWas,vNow]=T[id], p=st.performance && st.performance[id], d=st.dplane && st.dplane[id];
+        if(p && p.prov!=='captured' && K.slice(0,4).every((k,i)=>+p[k]===was[i])){
+          K.forEach((k,i)=>{ if(i<4 || +p[k]===was[i]) p[k]=now[i]; });
+          p.fitted={bspd:true, launch:true, spin:true};
+        }
+        if(d && vWas.includes(+d.vFace)){
+          d.vFace=vNow;
+          if(id==='D' && !+d.aoa) d.aoa=3;
+          if(id==='7i'){ if(d.aoa==null||d.aoa==='') d.aoa=-2.5; if(+d.hFace===3.6) d.hFace=0.1; }
+        }
+      });
   }}
 ];
 function applyDataFixes(st, fromVersion){

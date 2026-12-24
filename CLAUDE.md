@@ -45,7 +45,7 @@ src/
     dispersion.js       ← lateral dispersion model + club colour/label helpers
     chip.js             ← chip rollout model (launch = 75% loft, archetype ratios)
     putting.js          ← AimPoint break model (pace factor, slope multipliers)
-    driver.js           ← Driver Optimizer (Foresight table) + trajectory SVG
+    driver.js           ← Driver Optimizer (best launch + spin for your ball speed and attack) + trajectory SVG
     sg.js               ← Strokes Gained (Broadie baselines, handicap-adjusted)
   features/
     bag.js              ← Stock Shots tab (ladder, dispersion SVGs)
@@ -104,7 +104,7 @@ All full-swing long-club trajectory SVGs use an **asymmetric cubic bezier** refl
 - Landing angle = **42°** (Mark's measured average for his driver)
 - Peak at ~**72%** of carry, NOT the midpoint
 - Higher spin shortens ascent / lengthens descent slightly; lower spin the reverse
-- Symmetric handles are vacuum physics and are WRONG. See `buildDriverTrajSVG` (driver.js) and `buildSideSVG` (bag.js).
+- Symmetric handles are vacuum physics and are WRONG. See `buildSideSVG` (bag.js); `buildDriverTrajSVG` (driver.js) draws the flight model's own path.
 
 ### Chip rollout (chip.js)
 - Launch angle = **75% of loft** (StrongerGolf rule)
@@ -112,10 +112,12 @@ All full-swing long-club trajectory SVGs use an **asymmetric cubic bezier** refl
 - Roll ratio by archetype: Low Runner (loft 26°) 1:5 → S-wedge ~1:0.5 → X-wedge ~1:0.2. Piecewise-linear anchors in `CHIP_ROLL_ANCHORS`.
 - Default stimp = **9.5** (the calibration anchor)
 
+### Stock shots (defaults.js)
+- Mark's **carry and total are the reference**. Ball speed, launch, spin, apex, landing and Vert. Face were worked back from them and must stay consistent: `trajectory_validation.mjs` fails if a club's numbers stop flying its carry, or driver to P leave 90–110 ft.
+
 ### Driver Optimizer (driver.js)
-- Calibrated to the **Foresight Sports published reference table** (`FS_TABLE`, 12 anchors 100–210 mph ball speed). Do not substitute generic numbers.
-- Launch window 10–14° across all speeds; spin window narrows as ball speed rises.
-- Neutral attack angle assumed. Mark hits up on driver — a positive-AoA input is a known future enhancement that would add carry beyond model output.
+- "Best" is searched for along what a driver can produce: `spin = 1.745 × ball speed × (launch − attack)` (TrackMan's optimizer output). `driverBest(bspd, launch, spin)` holds ball speed and the attack those numbers imply, and varies loft. Carries come from `ballCarry`.
+- Checked against six TrackMan optimizer rows in `trajectory_validation.mjs`. Do not bring back a fixed 12° / lowest-spin target.
 
 ### AimPoint putting (putting.js)
 - `aimBreakIn(distFt, grade, stimp, slope, paceIn)` returns break relative to the **hole centre** (start line finishes in the cup centre).
@@ -199,7 +201,6 @@ Mark describes changes in plain golf terms and reviews each revision closely —
 ## Known future work
 - Cloud sync + auth (Supabase suggested) — currently the single biggest gap; data lives in one browser only.
 - D-plane 3-view rendering (Overhead / Down-the-Line / Side Profile) — framework/placeholders exist in diagnose.js L2.
-- Positive-AoA input for Driver Optimizer.
 - Launch-monitor CSV import.
 - Course management (My Courses tab — currently "coming soon").
 - Practice log tied to a block/random framework.

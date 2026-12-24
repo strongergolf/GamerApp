@@ -136,7 +136,7 @@ const PRACTICE_AREAS=[
        ${ballLawsRef()}
        ${buildGearEffectL2()}
 
-       <div class="chain-caption" style="margin-top:14px">Driver distance optimization (Foresight launch &amp; spin windows) now lives under the <strong>Driver</strong> in <strong>Stock Shots</strong>.</div>`},
+       <div class="chain-caption" style="margin-top:14px">Your best driver launch and spin now live under the <strong>Driver</strong> in <strong>Stock Shots</strong>.</div>`},
     {n:3,id:'forces',title:'Forces &amp; Torques — Grip &amp; Hands',cause:'Kinematic sequence',status:'live',
      assess:()=>`<div class="chain-caption">After Nesbit: the club only "knows" the forces and torques applied to it. Anything you can do to a golf club can be described by combining three actions — Pull, Push, and Twist — each characterised by its type, timing, direction, and magnitude. Each is tracked across three downswing stages.</div>
        <div class="force-legend">Each stage: <b>top field</b> = direction · <b>bottom field</b> = magnitude</div>

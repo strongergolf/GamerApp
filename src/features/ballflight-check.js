@@ -110,12 +110,15 @@ function bfcClearFitted(clubId){
    1.5 yd, so anything inside 3 is the model's noise rather than the bag's. */
 const BFC_TOLERANCE_YD = 3;
 
+/* a driver the model leaves short by its own known shortfall agrees too */
+function bfcAgrees(r){ return Math.abs(r.loft<=13 && r.gap<0 ? Math.min(0,r.gap+BFC_DRIVER_RESIDUAL_YD) : r.gap)<=BFC_TOLERANCE_YD; }
+
 function buildBallFlightCheck(){
   const wrap=document.getElementById('bfc-wrap'); if(!wrap) return;
   if(typeof ballFlight!=='function'){ wrap.innerHTML=''; return; }
   const rows=bfcClubs().map(bfcRow).filter(Boolean);
   if(!rows.length){ wrap.innerHTML='<p class="gen-note">No club has a full set of ball speed, launch, spin and carry yet.</p>'; return; }
-  const off=rows.filter(r=>Math.abs(r.gap)>BFC_TOLERANCE_YD);
+  const off=rows.filter(r=>!bfcAgrees(r));
   const long=off.filter(r=>r.gap>0).length, short=off.filter(r=>r.gap<0).length;
   const captured=rows.filter(r=>r.p.prov==='captured').length;
 
@@ -135,7 +138,7 @@ function buildBallFlightCheck(){
       <span class="bfc-lever-d">${ds}</span></button>`;
   };
   const body=rows.map(r=>{
-    const agree=Math.abs(r.gap)<=BFC_TOLERANCE_YD;
+    const agree=bfcAgrees(r);
     const fitted=r.p.fitted?Object.keys(r.p.fitted):[];
     const cap=r.p.prov==='captured';
     return `<div class="bfc-row${agree?' ok':''}">
@@ -170,4 +173,4 @@ function buildBallFlightCheck(){
 }
 
 Object.assign(window, { BFC_SPIN_PER_DEG_MAX, BFC_SPIN_PER_DEG_MIN, BFC_LAUNCH_SHIFT_MAX,
-  BFC_DRIVER_RESIDUAL_YD, BFC_FIT_MAX_LOFT, BFC_TOLERANCE_YD, bfcSpeedPlausible, bfcModelNote, bfcCorroboration, bfcClubs, bfcRow, bfcApply, bfcClearFitted, buildBallFlightCheck });
+  BFC_DRIVER_RESIDUAL_YD, BFC_FIT_MAX_LOFT, BFC_TOLERANCE_YD, bfcSpeedPlausible, bfcModelNote, bfcCorroboration, bfcClubs, bfcRow, bfcAgrees, bfcApply, bfcClearFitted, buildBallFlightCheck });

@@ -1,103 +1,45 @@
-// Driver Optimizer — calibrated to the Foresight Sports published reference table.
-// Launch window 10-14 deg; spin window narrows with ball speed; neutral AoA assumed.
+// Driver Optimizer — the best launch and spin for YOUR ball speed and YOUR attack angle.
 
 /* ============================================================
-   DRIVER OPTIMIZER
-   Anchored to Foresight Sports optimized driver launch reference table.
-   Launch 10-14° applies across all ball speeds (not speed-dependent).
-   Spin window decreases with speed. Within-window carry interpolates
-   between max carry (low spin) and min carry (high spin).
-   Outside the window, penalties applied per 100rpm above/below range.
-   Source: Foresight Sports Driver Launch Data, corroborated by
-   Trackman, FlightScope, and published fitting research.
-   Note: assumes neutral AoA. Positive AoA adds carry beyond model output.
+   DRIVER OPTIMIZER (rebuilt 2026-12-24)
+   Every carry is the app's one flight model (ballCarry, physics/trajectory.js). "Best" is searched
+   for, not looked up, and only along combinations a driver can produce:
+
+     launch and spin do not move separately. Add loft at the same attack angle and the ball goes up
+     AND spins more. In TrackMan's own optimizer output (two club speeds, attack -5 / 0 / +5) the spin
+     is the same multiple every time: spin = 1.745 x ball speed (mph) x (launch - attack), within 1%.
+     So a degree of launch costs 1.745 x ball speed in rpm: about 290 at 165 mph.
+
+   The search therefore runs along the line through the numbers on the sliders: same ball speed, same
+   attack, more or less loft. Along it this finds TrackMan's optimum to within 0.8 deg and 190 rpm on
+   all six rows (trajectory_validation.mjs).
+
+   It replaced a fixed target of 12 deg with the LOWEST spin in a Foresight reference window, which no
+   swing delivers together and which could come out shorter than the drive it was grading.
+
+   NOT IN IT: the little ball speed extra loft costs (leaving it out matches TrackMan better), and what
+   hitting up more is worth. TrackMan has that at 2 to 3 yd of carry a degree; this model gives about 1,
+   its known shortness on high, low-spin drives, so no figure is shown for it.
    ============================================================ */
-const FS_TABLE = [
-  /* [bspd, spin_low (max carry), spin_high (min carry), carry_max, carry_min] */
-  [100, 2500, 3500, 142, 130],
-  [110, 2400, 3400, 170, 157],
-  [120, 2300, 3300, 197, 183],
-  [130, 2200, 3200, 223, 207],
-  [140, 2110, 3100, 249, 231],
-  [150, 2000, 3000, 275, 254],
-  [160, 1900, 2900, 301, 276],
-  [170, 1800, 2800, 325, 298],
-  [180, 1700, 2700, 349, 320],
-  [190, 1600, 2600, 372, 342],
-  [200, 1500, 2500, 389, 360],
-  [210, 1400, 2400, 408, 383],
-];
-
-function fsInterp(bspd){
-  if(bspd<=FS_TABLE[0][0]) return FS_TABLE[0];
-  if(bspd>=FS_TABLE[FS_TABLE.length-1][0]) return FS_TABLE[FS_TABLE.length-1];
-  for(let i=0;i<FS_TABLE.length-1;i++){
-    if(FS_TABLE[i][0]<=bspd&&bspd<=FS_TABLE[i+1][0]){
-      const t=(bspd-FS_TABLE[i][0])/(FS_TABLE[i+1][0]-FS_TABLE[i][0]);
-      return FS_TABLE[i].map((v,j)=>v+t*(FS_TABLE[i+1][j]-v));
-    }
-  }
-  return FS_TABLE[FS_TABLE.length-1];
-}
-
-/* THE CARRY NUMBER NOW COMES FROM THE FLIGHT MODEL, not from this table.
-   The table is an OPTIMIZED-launch reference — best case, not expected case — and seeding the
-   optimizer with a real golfer's own numbers made that impossible to miss: it credited 165 mph
-   / 12° / 2,500 rpm with 296 yd of carry against a measured 275. At tour ball speeds it is
-   further out still: 170 mph reads 325 where tour AVERAGE at 167 is 275. No set of physical
-   drag and lift coefficients reproduces it, which is the tell.
-   physics/trajectory.js integrates the flight from the same three inputs and is fitted to
-   TrackMan's measured tour averages across the whole bag (1.5 yd mean error). It puts that
-   same drive at 266 — 9 short of measured, most of which is the model's own known driver bias.
-   The table stays for what it is good for: the LAUNCH AND SPIN WINDOWS below, which are a
-   fitting reference and do not depend on the carry figure attached to them. */
-function driverCarryModel(bspd, launch, spin){
-  if(typeof ballCarry==='function'){
-    const c=ballCarry(bspd, launch, spin);
-    if(c!=null) return Math.round(c);
-  }
-  return driverCarryModelFS(bspd, launch, spin);
-}
-/* The Foresight table's own carry interpolation, kept so the windows and the fallback have a
-   definition and so the two models can be compared rather than one quietly replacing the other. */
-function driverCarryModelFS(bspd, launch, spin){
-  const [,spLo,spHi,cMax,cMin] = fsInterp(bspd);
-  /* Spin: within window interpolates carry; outside applies distance penalty */
-  let baseCarry;
-  if(spin>=spLo && spin<=spHi){
-    const t=(spin-spLo)/(spHi-spLo);
-    baseCarry=cMax-t*(cMax-cMin);
-  } else if(spin<spLo){
-    /* Below optimal — ball can balloon and drop; ~1.2yd per 100rpm under */
-    baseCarry=cMax-0.012*(spLo-spin);
-  } else {
-    /* Above optimal — excess spin kills carry; ~1.8yd per 100rpm over */
-    baseCarry=cMin-0.018*(spin-spHi);
-  }
-  /* Launch: optimal window 10-14°, centre 12°.
-     Within window: small penalty. Outside: steeper quadratic. */
-  const laDev=launch-12;
-  const laPenalty=(launch>=10&&launch<=14) ? -0.3*laDev*laDev : -1.2*laDev*laDev;
-  return Math.round(baseCarry+laPenalty);
-}
-
-/* The WINDOWS come from the Foresight table; the CARRIES at their edges are computed by the
-   flight model, so every carry on this panel is produced by one model. Mixing them was what
-   made "leaving on the table" read 30 yd for a drive that was fine. */
-function driverOptimalZones(bspd){
-  const [,spLo,spHi,cMax,cMin] = fsInterp(bspd);
-  const loSpin=Math.round(spLo/50)*50, hiSpin=Math.round(spHi/50)*50;
-  const model=(sp)=> (typeof ballCarry==='function') ? ballCarry(bspd, 12, sp) : null;
-  const mMax=model(loSpin), mMin=model(hiSpin);
-  return {
-    bestCarry: Math.round(mMax!=null?mMax:cMax),   /* best = lowest spin in the window */
-    bestLaunch: 12,                                /* centre of the 10–14° window */
-    bestSpin: loSpin,
-    spinLo: loSpin,
-    spinHi: hiSpin,
-    carryMax: Math.round(mMax!=null?mMax:cMax),
-    carryMin: Math.round(mMin!=null?mMin:cMin),
-  };
+const DRV_SPIN_K = 1.745;      /* rpm per mph of ball speed per degree of (launch - attack) */
+const DRV_LOFT_SHARE = 0.85;   /* degrees of launch per degree of loft at impact */
+function driverCarryModel(bspd, launch, spin){ const c=ballCarry(bspd, launch, spin); return c==null?0:c; }
+/* The attack angle these three numbers imply. Not a measurement: a strike high or low on the face
+   moves launch and spin too, and reads here as attack. */
+function driverImpliedAttack(bspd, launch, spin){ return launch - spin/(DRV_SPIN_K*bspd); }
+const DRV_BEST = new Map();
+function driverBest(bspd, launch, spin){
+  const key=[bspd,launch,spin].join('|'); if(DRV_BEST.has(key)) return DRV_BEST.get(key);
+  const k=DRV_SPIN_K*bspd, now=driverCarryModel(bspd,launch,spin), spinAt=L=>spin+k*(L-launch);
+  const at=L=>({launch:L, spin:spinAt(L), carry:driverCarryModel(bspd,L,spinAt(L))});
+  let best={launch, spin, carry:now};
+  const pts=[]; for(let L=3;L<=24;L+=0.5){ if(spinAt(L)<1200||spinAt(L)>7000) continue; const r=at(L); pts.push(r); if(r.carry>best.carry) best=r; }
+  const c=best.launch; for(let L=c-0.4;L<=c+0.41;L+=0.1){ if(spinAt(L)<1200) continue; const r=at(L); if(r.carry>best.carry) best=r; }
+  const near=pts.filter(r=>r.carry>=best.carry-1);      /* everything within a yard of it is as good */
+  const out={ launch:best.launch, spin:best.spin, carry:best.carry, now, gain:Math.max(0,best.carry-now),
+    lo:near.length?Math.min(...near.map(r=>r.launch)):best.launch, hi:near.length?Math.max(...near.map(r=>r.launch)):best.launch,
+    attack:driverImpliedAttack(bspd,launch,spin), rpmPerDeg:k, loft:(best.launch-launch)/DRV_LOFT_SHARE };
+  if(DRV_BEST.size>300) DRV_BEST.clear(); DRV_BEST.set(key,out); return out;
 }
 
 /* START FROM THE GOLFER'S OWN DRIVER. The three sliders opened at 153 mph / 11° / 2,400 rpm
@@ -116,15 +58,15 @@ function buildDriverOptimizerHTML(p){
       <div class="drv-opt-body">
         <div class="drv-result-display" id="drv-carry-display">
           <div class="drv-carry-num" id="drv-carry-num">—</div>
-          <div class="drv-carry-lbl">yards carry</div>
+          <div class="drv-carry-lbl">${isMetric('distance')?'metres':'yards'} carry</div>
           <div class="drv-carry-sub" id="drv-carry-sub"></div>
-          ${p&&p.carry!=null?`<div class="drv-carry-meas" title="What this driver actually carries, from your stock shot. The model above assumes a neutral angle of attack and clean contact, so a gap is information — not an error in either number.">you carry <b>${ydNum(p.carry)}</b> ${ydUnit()}</div>`:''}
+          ${p&&p.carry!=null?`<div class="drv-carry-meas" title="What this driver actually carries, from your stock shot. The flight model reads a few yards short on drivers; the gain below compares the model with itself, so that cancels out.">you carry <b>${ydNum(p.carry)}</b> ${ydUnit()}</div>`:''}
         </div>
         <div class="drv-controls">
           <div class="drv-slider-group">
-            <div class="drv-slider-label"><span>Ball Speed</span><span class="drv-val" id="drv-bspd-val">${bspd} mph</span></div>
+            <div class="drv-slider-label"><span>Ball Speed</span><span class="drv-val" id="drv-bspd-val">${fmtMph(bspd)}</span></div>
             <input type="range" class="drv-slider" id="drv-bspd" min="100" max="200" step="1" value="${bspd}" oninput="updateDriverOpt()">
-            <div class="drv-slider-limits"><span>100</span><span>200 mph</span></div>
+            <div class="drv-slider-limits"><span>${mphNum(100)}</span><span>${fmtMph(200)}</span></div>
           </div>
           <div class="drv-slider-group">
             <div class="drv-slider-label"><span>Launch Angle</span><span class="drv-val" id="drv-launch-val">${launch}°</span></div>
@@ -149,105 +91,46 @@ function updateDriverOpt(){
   const launch= parseFloat(document.getElementById('drv-launch').value) || 11;
   const spin  = parseInt(document.getElementById('drv-spin').value)   || 2400;
 
-  document.getElementById('drv-bspd-val').textContent   = bspd + ' mph';
+  document.getElementById('drv-bspd-val').textContent   = fmtMph(bspd);
   document.getElementById('drv-launch-val').textContent = launch + '°';
   document.getElementById('drv-spin-val').textContent   = spin.toLocaleString() + ' rpm';
 
-  const carry = driverCarryModel(bspd, launch, spin);
-  document.getElementById('drv-carry-num').textContent = carry;
+  const B = driverBest(bspd, launch, spin), there = B.gain < 1;
+  document.getElementById('drv-carry-num').textContent = ydNum(B.now);
+  const sub = document.getElementById('drv-carry-sub');
+  sub.textContent = there ? 'At your best' : fmtYd(B.gain)+' to gain';
+  sub.style.color = there ? 'var(--green)' : B.gain<5 ? 'var(--sky)' : 'var(--gold)';
 
-  const opt = driverOptimalZones(bspd);
-  const delta = carry - opt.bestCarry;
-  const inSpinWindow = spin >= opt.spinLo && spin <= opt.spinHi;
-  const inLaunchWindow = launch >= 10 && launch <= 14;
-  const deltaStr = inSpinWindow && inLaunchWindow
-    ? (delta >= -3 ? 'In optimal window' : delta + ' yd from peak')
-    : 'Outside optimal window';
-  document.getElementById('drv-carry-sub').textContent = deltaStr;
-  document.getElementById('drv-carry-sub').style.color =
-    inSpinWindow && inLaunchWindow ? 'var(--green)' : delta >= -10 ? 'var(--sky)' : 'var(--gold)';
+  const half=v=>Math.round(v*2)/2, rpm=v=>(Math.round(v/50)*50).toLocaleString();
+  const inLaunch = launch>=B.lo-0.01 && launch<=B.hi+0.01;
+  const zone=(ok,label,val,note)=>`<div class="drv-zone ${ok?'best':'lose'}"><div class="drv-zone-label">${label}</div><div class="drv-zone-val">${val}</div><div class="drv-zone-delta" style="color:var(--ink2)">${note}</div></div>`;
+  const att = Math.round(B.attack), attTxt = att===0?'level':(att>0?'about '+att+'° up':'about '+(-att)+'° down');
+  const odd = B.attack>8 ? ' That is more than a swing gives: spin this low for the launch usually means a strike high on the face.'
+            : B.attack<-6 ? ' That is more than a swing gives: spin this high for the launch usually means a strike low on the face.' : '';
+  document.getElementById('drv-opt-zones').innerHTML =
+     zone(inLaunch,'Best launch',half(B.launch)+'°',`${half(B.lo)}–${half(B.hi)}° is within ${fmtYd(1)}`)
+    +zone(inLaunch,'Best spin',rpm(B.spin)+'<small> rpm</small>','what that launch brings')
+    +zone(true,'Best carry',fmtYd(B.carry),`at ${fmtMph(bspd)}`)
+    +zone(there,'You would gain',there?'0 '+ydUnit():fmtYd(B.gain),there?'already there':`${Math.max(1,Math.round(Math.abs(B.loft)))}° ${B.loft>0?'more':'less'} loft at impact`)
+    +`<p class="drv-how">Best for this ball speed at your attack angle, which your launch and spin put at <b>${attTxt}</b>. Launch and spin move together: each degree higher adds about <b>${Math.round(B.rpmPerDeg/10)*10} rpm</b>.${odd}</p>`;
 
-  /* Zones */
-  const zones = document.getElementById('drv-opt-zones');
-  const laStatus = inLaunchWindow ? '✓ In window' : (launch<10?'↑ Too low':'↓ Too high');
-  const spStatus = inSpinWindow ? '✓ In window' : (spin<opt.spinLo?'↓ Too low':spin>opt.spinHi?'↑ Too high':'');
-  zones.innerHTML = `
-    <div class="drv-zone ${inLaunchWindow?'best':'lose'}">
-      <div class="drv-zone-label">Launch Window</div>
-      <div class="drv-zone-val">10–14°</div>
-      <div class="drv-zone-delta" style="color:${inLaunchWindow?'var(--green)':'var(--gold)'}">${laStatus} · current ${launch}°</div>
-    </div>
-    <div class="drv-zone ${inSpinWindow?'best':'lose'}">
-      <div class="drv-zone-label">Spin Window</div>
-      <div class="drv-zone-val">${opt.spinLo}–${opt.spinHi}</div>
-      <div class="drv-zone-delta" style="color:${inSpinWindow?'var(--green)':'var(--gold)'}">${spStatus} · current ${spin.toLocaleString()}</div>
-    </div>
-    <div class="drv-zone best">
-      <div class="drv-zone-label">Carry Range</div>
-      <div class="drv-zone-val">${opt.carryMin}–${opt.carryMax} yd</div>
-      <div class="drv-zone-delta" style="color:var(--muted)">at ${bspd} mph · flight model</div>
-    </div>
-    <div class="drv-zone ${carry>=opt.carryMin?'best':'lose'}">
-      <div class="drv-zone-label">Leaving on Table</div>
-      <div class="drv-zone-val" style="color:${carry>=opt.carryMax-3?'var(--green)':carry>=opt.carryMin?'var(--sky)':'var(--gold)'}">${Math.max(0,opt.carryMax-carry)} yd</div>
-      <div class="drv-zone-delta" style="color:var(--muted)">${carry>=opt.carryMax-3?'Maximised':carry>=opt.carryMin?'In range':'below window'}</div>
-    </div>`;
-
-  /* Trajectory SVG */
-  const svgWrap = document.getElementById('drv-traj-svg');
-  svgWrap.innerHTML = buildDriverTrajSVG(bspd, launch, spin, carry, opt);
+  document.getElementById('drv-traj-svg').innerHTML = buildDriverTrajSVG(bspd, launch, spin, B);
 }
 
-function buildDriverTrajSVG(bspd, launch, spin, carry, opt){
-  const W=320, H=90, PAD=10, groundY=78;
-  const optCarry = opt.bestCarry;
-
-  /* Physics-informed driver arc: drag causes asymmetric shape.
-     - Ascent handle long (lazy climb under drag)
-     - Descent handle short (steep 42° landing, Mark's measured average)
-     - Peak lands at ~70-72% of carry, not midpoint
-     Spin affects peak height but not the landing angle geometry. */
-  function arcPath(c, la, sp, color, opacity){
-    const spanX = W - PAD*2;
-    const carryPx = PAD + spanX * (c / Math.max(c, optCarry+20));
-    const span = carryPx - PAD;
-    const lRad = la * Math.PI/180;
-    const landRad = 42 * Math.PI/180;   /* 42° = Mark's measured landing angle */
-    const spinT = Math.min(1, Math.max(0,(sp-1500)/3000));
-
-    /* Long ascent handle → lazy climb; short descent → steep landing */
-    const aH = span * (0.72 - spinT*0.06);   /* more spin = slightly shorter ascent */
-    const dH = span * (0.28 + spinT*0.04);   /* more spin = slightly longer descent */
-
-    const p1x = PAD + aH*Math.cos(lRad);
-    const p1y = groundY - aH*Math.sin(lRad);
-    const p2x = carryPx - dH*Math.cos(landRad);
-    const p2y = groundY - dH*Math.sin(landRad);
-
-    return `<path d="M ${PAD},${groundY} C ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)} ${carryPx.toFixed(1)},${groundY}"
-      fill="none" stroke="${color}" stroke-width="2" opacity="${opacity}" stroke-linecap="round"/>
-    <circle cx="${carryPx.toFixed(1)}" cy="${groundY}" r="2.5" fill="${color}" opacity="${opacity}"/>
-    <text x="${carryPx.toFixed(1)}" y="${groundY+11}" text-anchor="middle" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="7" fill="${color}" opacity="${opacity}">${c}yd</text>`;
-  }
-
-  const currentPath = arcPath(carry, launch, spin, '#d96070', 0.92);
-  const optPath = carry !== optCarry ? arcPath(optCarry, opt.bestLaunch, opt.bestSpin, '#00a84f', 0.45) : '';
-
-  /* Launch angle indicator at ball */
-  const lRad = launch * Math.PI/180;
-  const liLen = 20;
-  const lix = PAD + liLen*Math.cos(lRad), liy = groundY - liLen*Math.sin(lRad);
-
-  return `<svg viewBox="0 0 ${W} ${H+12}" style="width:100%;display:block" xmlns="http://www.w3.org/2000/svg">
-    <line x1="${PAD-3}" y1="${groundY}" x2="${W-PAD+3}" y2="${groundY}" stroke="var(--border2)" stroke-width="1"/>
-    ${optPath}
-    ${currentPath}
-    <line x1="${PAD}" y1="${groundY}" x2="${lix.toFixed(1)}" y2="${liy.toFixed(1)}" stroke="var(--sky)" stroke-width="1.2" opacity="0.6"/>
-    <text x="${(PAD+2).toFixed(1)}" y="${(groundY-liLen*Math.sin(lRad)-3).toFixed(1)}" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="6" fill="var(--sky)" opacity="0.8">${launch}°</text>
-    <circle cx="${PAD}" cy="${groundY}" r="3" fill="var(--c-wood)"/>
-    ${optPath?`<line x1="216" y1="14" x2="228" y2="14" stroke="#00a84f" stroke-width="1.5" opacity="0.5"/><text x="230" y="17" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="6.5" fill="#00a84f" opacity="0.7">Optimal</text>`:''}
-    <line x1="216" y1="24" x2="228" y2="24" stroke="#d96070" stroke-width="1.5"/>
-    <text x="230" y="27" font-family="ui-monospace,'SF Mono','Courier New',monospace" font-size="6.5" fill="#d96070">Current</text>
+/* Both drives as the flight model flies them, one scale for height and distance. */
+function buildDriverTrajSVG(bspd, launch, spin, B){
+  const W=340, PAD=14, GY=84, YD=1.0936133;
+  const fly=(L,s)=>{ const path=[]; ballFlight(bspd,L,s,{path}); return path.map(q=>[q.z*YD,q.y*YD]); };
+  const cur=fly(launch,spin), opt=B.gain>=1?fly(B.launch,B.spin):null, all=opt?cur.concat(opt):cur;
+  const k=Math.min((W-2*PAD-8)/Math.max(...all.map(q=>q[0]),1), (GY-20)/Math.max(...all.map(q=>q[1]),1));
+  const draw=(pts,col,op)=>{ const e=pts[pts.length-1];
+    return `<path d="M ${pts.map(q=>(PAD+q[0]*k).toFixed(1)+','+(GY-q[1]*k).toFixed(1)).join(' L ')}" fill="none" stroke="${col}" stroke-width="2" opacity="${op}" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${(PAD+e[0]*k).toFixed(1)}" cy="${GY}" r="3" fill="${col}" opacity="${op}"/>`; };
+  const key=(y,col,txt)=>`<text x="${PAD}" y="${y}" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="${col}">${txt}</text>`;
+  return `<svg viewBox="0 0 ${W} ${GY+10}" style="width:100%;display:block" xmlns="http://www.w3.org/2000/svg">
+    <line x1="${PAD-6}" y1="${GY}" x2="${W-PAD+6}" y2="${GY}" stroke="var(--border2)" stroke-width="1"/>
+    ${opt?draw(opt,'var(--green)',0.75):''}${draw(cur,'var(--c-wood)',0.95)}
+    ${key(12,'var(--c-wood)',`${opt?'Now':'Now, and your best'} ${fmtYd(B.now)}`)}${opt?key(26,'var(--green)',`Best ${fmtYd(B.carry)}`):''}
   </svg>`;
 }
 
@@ -402,6 +285,6 @@ function lmParseImport(text,name){
   if(typeof toast==='function') toast('Imported — review, then Save session');
 }
 
-Object.assign(window, { FS_TABLE, LM_BRANDS, DRV_FALLBACK, driverCarryModelFS, buildDriverOptimizerHTML, buildDriverTrajSVG, driverCarryModel, driverOptimalZones, fsInterp, updateDriverOpt,
+Object.assign(window, { LM_BRANDS, DRV_FALLBACK, DRV_SPIN_K, buildDriverOptimizerHTML, buildDriverTrajSVG, driverCarryModel, driverImpliedAttack, driverBest, updateDriverOpt,
   lmTrackmanDriver, lmTmCardHTML, lmLoadTM, lmSaveTM, lmOpenTrackman,
   lmSessions, lmSectionHTML, lmRenderSection, lmSaveSession, lmLoadSession, lmDeleteSession, lmImportFile, lmMapFields, lmParseImport });

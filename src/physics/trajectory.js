@@ -1,7 +1,7 @@
 // Ball-flight integrator: carry, apex and landing angle from launch conditions.
 //
 // WHY THIS EXISTS. Until now the app could only answer "what should this carry?" for the
-// DRIVER, from the Foresight optimized-launch table (physics/driver.js). Every other club's
+// DRIVER, from a Foresight optimized-launch table (retired 2026-12-24). Every other club's
 // launch, spin, apex and landing angle sat in the bag unchecked — nothing connected them to
 // the carry beside them, so a typed 6,700 rpm and a measured 167 yd could disagree by twenty
 // yards and neither number would ever know.
@@ -20,7 +20,7 @@
 // a MEASURED set of ball speed, launch, spin and the carry that went with it. That set spans
 // the whole bag, which is what this has to serve.
 //     carry: mean absolute error 1.5 yd, worst 5.4 yd (the driver, see below)
-// Fitting instead to the Foresight optimized-launch table in physics/driver.js was tried
+// Fitting instead to that Foresight optimized-launch table was tried
 // first and could not be made to work: no physical coefficients reproduce it, because it is
 // a table of OPTIMAL outcomes rather than expected ones. It has 170 mph of ball speed
 // carrying 325 yd, where tour average at 167 mph is 275 — fifty yards of daylight. That is
@@ -28,9 +28,9 @@
 //
 // KNOWN LIMITS, in the order they matter:
 //   · wind, start direction and curve are in (2026-12-24, see ballFlight); carry was fitted without them
-//   · apex reads ~8% high and landing angle ~2° shallow against the same tour data: the
-//     model holds its lift a little too well late in the flight. Carry is what it was fitted
-//     on and what it is trusted for.
+//   · the bare equations peak ~9% high against the same tour data, so the height given out is
+//     scaled by APEX_FIT; irons still land ~2° shallow. Refitting the coefficients to height as
+//     well (2026-12-24) fixed the height only by landing them shallower still, so it was not kept.
 //   · the driver still lands ~5 yd short of tour average, the one systematic residual —
 //     driver-speed drag is the hardest part of the curve and the least well resolved
 //   · landing angle is the flight's, not the bounce's
@@ -67,6 +67,9 @@ const CD_V_SLOPE = 0.515;/* drag lost per 50 m/s above it */
    than TrackMan publishes (about 0.7% of the carry per degree of spin axis: 7 yd at 200 for 5°, 15 at
    200 for 10°, 11 at 150 for 10°), so the sideways share is fitted to those. Only a tilted axis uses it. */
 const SIDE_FIT = 0.74;
+/* APEX_FIT — the height given out against the height the equations reach: 1 / 1.09, the mean over the
+   twelve tour clubs. Carry, wind and landing do not use it. */
+const APEX_FIT = 0.917;
 function ballCl(S){ return CL_K * S / (CL_SAT + S); }
 function ballCd(S, v){
   const cl=ballCl(S);
@@ -127,14 +130,14 @@ function ballFlight(bspd, launch, spin, opts){
     prevX=x; prevY=y; prevZ=z; prevVx=vx; prevVy=vy;
     vx += ax*dt; vy += ay*dt; vz += az*dt; x += vx*dt; y += vy*dt; z += vz*dt; t += dt;
     if(y>apex) apex=y;
-    if(path && ++n%80===0 && y>endY) path.push({x:z,y,z:x});
+    if(path && ++n%80===0 && y>endY) path.push({x:z,y:y*APEX_FIT,z:x});
     if(y<=endY && vy<0){
       /* land between the last two steps rather than at whichever step overshot */
       const f=(prevY-endY)/((prevY-y)||1);
       const xl=prevX+(x-prevX)*f, vxl=prevVx+(vx-prevVx)*f, vyl=prevVy+(vy-prevVy)*f;
       const zl=prevZ+(z-prevZ)*f, vhl=Math.hypot(vxl,vz);
       if(path) path.push({x:zl,y:endY,z:xl});
-      return { carry: xl*M_TO_YD, driftYd: zl*M_TO_YD, apexFt: apex*M_TO_FT,
+      return { carry: xl*M_TO_YD, driftYd: zl*M_TO_YD, apexFt: apex*APEX_FIT*M_TO_FT,
                landAngle: Math.abs(Math.atan2(vyl,vhl)*180/Math.PI),
                timeS: t, descentMph: Math.hypot(vhl,vyl)/MPH_TO_MS };
     }
@@ -204,5 +207,5 @@ function solveBallSpeedForCarry(launch, spin, targetCarry, opts){
 }
 
 Object.assign(window, { BALL_MASS_KG, BALL_RADIUS_M, BALL_AREA_M2, SPIN_DECAY_S,
-  CD_0, CL_K, CL_SAT, CD_SPIN, CD_V_CRIT, CD_V_SLOPE, SIDE_FIT, ballCl, ballCd, ballFlight, ballCarry,
+  CD_0, CL_K, CL_SAT, CD_SPIN, CD_V_CRIT, CD_V_SLOPE, SIDE_FIT, APEX_FIT, ballCl, ballCd, ballFlight, ballCarry,
   solveSpinForCarry, solveLaunchForCarry, solveBallSpeedForCarry });

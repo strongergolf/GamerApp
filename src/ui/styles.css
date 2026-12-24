@@ -3327,3 +3327,9 @@ body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100
 /* a three-digit distance keeps clear of the box beside it */
 .calc-dist-block .calc-yardage-display{flex:0 0 auto;min-width:max-content}
 @media(max-width:480px){.calc-dist-block .calc-yardage-num{font-size:2.6rem}}
+.drv-opt-zones .drv-zone{flex:1 1 calc(50% - 8px);box-sizing:border-box}
+.drv-zone-val small{font-size:.7rem;font-weight:700}
+.drv-opt-zones :is(.drv-zone-label,.drv-zone-delta),.drv-opt-wrap :is(.drv-carry-lbl,.drv-carry-sub,.drv-carry-meas,.drv-slider-label,.drv-slider-limits,.drv-traj-label){font-size:.72rem}
+.drv-how{flex:1 0 100%;margin:4px 0 2px;font:400 .78rem/1.45 Arial,sans-serif;color:var(--ink2)}
+@media(min-width:720px){.drv-opt-zones .drv-zone{flex:1 1 0}}
+@media(max-width:560px){.drv-opt-body{flex-direction:column;align-items:stretch}.drv-result-display{flex:none}}

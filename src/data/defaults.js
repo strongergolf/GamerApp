@@ -73,24 +73,24 @@ const DEFAULT_DATA = {
     {id:'X',  type:'wedge', label:'X',  make:'Callaway', model:'MD3 PM',         shaft:'ProjX 5.5',      length:'35"',    loft:'65°', origLoft:'64° (11)',lie:'64°',   swt:'D5',   year:2015},
     {id:'Pu', type:'putter',label:'Pu', make:'Odyssey',  model:'Toulon Garage Azalea', shaft:'Stroke Lab', length:'34"',  loft:'3°',  origLoft:'3°',      lie:'70°',   swt:'C3',   year:2019, grip:'Golf Pride Pistol', weightOz:'18.25'}
   ],
-  /* per-golfer performance keyed by club id */
+  /* per-golfer performance keyed by club id.
+     CARRY AND TOTAL are Mark's own and are the reference. Ball speed, launch, spin, apex and landing
+     angle were worked back from them (2026-12-24): the smallest change from the old figures that makes
+     the flight model carry each club its number at his real heights (90-110 ft, driver to P). */
   performance: {
-    D:      {carry:275, total:300, bspd:165, cspd:110, launch:12, spin:2500, ht:100, land:42, prov:"input"},
-    Fwy:    {carry:245, total:265, bspd:157, cspd:105, launch:13, spin:4300, ht:90, land:41, prov:"input"},
-    H:      {carry:220, total:235, bspd:145, cspd:99, launch:15, spin:5100, ht:90, land:42, prov:"input"},
-    U:      {carry:206, total:214, bspd:137, cspd:98, launch:15, spin:5300, ht:90, land:43, prov:"input"},
-    '5i':   {carry:193, total:200, bspd:130, cspd:95, launch:17, spin:5700, ht:90, land:44, prov:"input"},
-    '6i':   {carry:180, total:186, bspd:125, cspd:93, launch:18, spin:6200, ht:90, land:45, prov:"input"},
-    '7i':   {carry:167, total:172, bspd:120, cspd:91, launch:19, spin:6700, ht:85, land:46, prov:"input"},
-    '8i':   {carry:154, total:158, bspd:115, cspd:89, launch:21, spin:7200, ht:85, land:47, prov:"input"},
-    '9i':   {carry:141, total:144, bspd:110, cspd:87, launch:23, spin:7800, ht:85, land:48, prov:"input"},
-    P:      {carry:128, total:130, bspd:100, cspd:85, launch:25, spin:8500, ht:75, land:49, prov:"input"},
-    W:      {carry:115, total:116, bspd:90, cspd:83, launch:27, spin:9000, ht:75, land:49, prov:"input"},
-    S:      {carry:99, total:98, bspd:80, cspd:81, launch:29, spin:9500, ht:75, land:49, prov:"input"},
-    /* Re-set by Mark to 70/67. Ball speed follows the carry through carry ~ ballSpeed^1.35
-       (64 -> 60), and club speed then follows from the loft's expected smash, 60/0.79 = 76.
-       Spin tracks club speed at unchanged spin loft; apex tracks carry. */
-    X:      {carry:70, total:67, bspd:60, cspd:76, launch:32.2, spin:10000, ht:69, land:49, prov:"input"},
+    D:      {carry:275, total:300, bspd:167, cspd:111, launch:11.5, spin:2300, ht:102, land:42, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    Fwy:    {carry:245, total:265, bspd:158, cspd:105, launch:10, spin:3600, ht:104, land:44, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    H:      {carry:220, total:235, bspd:146, cspd:99, launch:12, spin:4500, ht:106, land:47, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    U:      {carry:206, total:214, bspd:139, cspd:98, launch:13, spin:5000, ht:103, land:49, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    '5i':   {carry:193, total:200, bspd:131, cspd:95, launch:15, spin:5300, ht:102, land:49, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    '6i':   {carry:180, total:186, bspd:125, cspd:93, launch:16.5, spin:6100, ht:102, land:50, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    '7i':   {carry:167, total:172, bspd:119, cspd:91, launch:18.5, spin:7000, ht:102, land:50, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    '8i':   {carry:154, total:158, bspd:112, cspd:89, launch:21, spin:7600, ht:100, land:51, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    '9i':   {carry:141, total:144, bspd:105, cspd:87, launch:24, spin:8100, ht:98, land:52, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    P:      {carry:128, total:130, bspd:98, cspd:85, launch:26.5, spin:8800, ht:93, land:52, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    W:      {carry:115, total:116, bspd:90, cspd:83, launch:28, spin:9000, ht:82, land:52, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    S:      {carry:99, total:98, bspd:81, cspd:81, launch:31, spin:9500, ht:72, land:52, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
+    X:      {carry:70, total:67, bspd:63, cspd:76, launch:32.7, spin:10000, ht:44, land:48, prov:"input", fitted:{bspd:true, launch:true, spin:true}},
     Pu:     {carry:null, total:null, bspd:null, cspd:null, launch:null, spin:null, ht:null, land:null}
   },
   /* partial swings — total distances (carry + green rollout), single source.
@@ -113,7 +113,7 @@ const DEFAULT_DATA = {
      hFace/hPath: left(−)/right(+) of target. Stock shape & curve derived (face vs path,
      loft-scaled). Seeds a mild draw bias for long clubs → neutral wedges. Edit in the
      Practice → D-Plane Tendencies grid; consumed by Bag dispersion and Plan overlays. */
-  dplane: {D:{hFace:-0.5, hPath:-1, aoa:0, vFace:8}, Fwy:{hFace:0.4, hPath:0, aoa:0, vFace:14}, H:{hFace:0.3, hPath:1.2, aoa:-0.5, vFace:17}, U:{hFace:0.5, aoa:-1, vFace:20, hPath:0}, "5i":{hFace:0.2, hPath:1, aoa:-1.5, vFace:23}, "6i":{hFace:0.2, hPath:0.9, aoa:-2, vFace:26}, "7i":{hPath:0.9, hFace:3.6, vFace:45}, "8i":{hFace:0.1, hPath:0.7, aoa:-3, vFace:32}, "9i":{hFace:0, hPath:0.6, aoa:-3.5, vFace:35}, P:{hFace:0, hPath:0.5, aoa:-4, vFace:38}, W:{hFace:-0.1, hPath:0.4, aoa:-4.5, vFace:41}, S:{hPath:-5, vFace:50.5, aoa:0.5}, X:{hFace:-0.3, hPath:0.2, aoa:-5.5, vFace:53}},
+  dplane: {D:{hFace:-0.5, hPath:-1, aoa:3, vFace:13.5}, Fwy:{hFace:0.4, hPath:0, aoa:0, vFace:12.5}, H:{hFace:0.3, hPath:1.2, aoa:-0.5, vFace:15.5}, U:{hFace:0.5, aoa:-1, vFace:17.5, hPath:0}, "5i":{hFace:0.2, hPath:1, aoa:-1.5, vFace:21}, "6i":{hFace:0.2, hPath:0.9, aoa:-2, vFace:24}, "7i":{hFace:0.1, hPath:0.9, aoa:-2.5, vFace:28}, "8i":{hFace:0.1, hPath:0.7, aoa:-3, vFace:33.5}, "9i":{hFace:0, hPath:0.6, aoa:-3.5, vFace:38}, P:{hFace:0, hPath:0.5, aoa:-4, vFace:42}, W:{hFace:-0.1, hPath:0.4, aoa:-4.5, vFace:44.5}, S:{hPath:-5, vFace:46.5, aoa:0.5}, X:{hFace:-0.3, hPath:0.2, aoa:-5.5, vFace:52.5}},
   /* swing data — causation chain, placeholder labels pending StrongerGolf terms */
   swing: {impact:{faceAngle:"", clubPath:"", faceToPath:"", strikeH:"", strikeV:"", dynamicLoft:"", attackAngle:""}, forces:{pull:{transition:{direction:"", magnitude:""}, mid:{direction:"", magnitude:""}, impact:{direction:"", magnitude:""}}, push:{transition:{direction:"", magnitude:""}, mid:{direction:"", magnitude:""}, impact:{direction:"", magnitude:""}}, twist:{transition:{direction:"", magnitude:""}, mid:{direction:"", magnitude:""}, impact:{direction:"", magnitude:""}}}, kinematics:{sequenceOrder:"", peakTiming:"", speedGain:"", transitionTrigger:"", pelvis:{bs:"", trans:"", mid:"", imp:"", ft:""}, thorax:{bs:"", trans:"", mid:"", imp:"", ft:""}, arm:{bs:"", trans:"", mid:"", imp:"", ft:""}, club:{bs:"", trans:"", mid:"", imp:"", ft:""}}, forcePlate:{wtAddress:"", wtTop:"", wtImpact:"", loadingPattern:"", transitionTrigger:"", peakLeadTiming:"", peakTrailTiming:"", pushOffMagnitude:"", copPath:"", notes:""}, tpi:{overheadSquat:"", pelvicTilt:"", pelvicRotation:"", thoracicRotation:"", hipInternal:"", hipExternal:"", hamstring:"", wristHinge:"", singleLegBalance:"", seatedTrunkRot:"", lowerQuarterRot:"", notes:""}, planes:{hsp:"", vsp:"", pathTendH:"", pathTendV:""}, grip:{strength:3, depth:3, notes:""}, psych:{mindtrak:{focus:"", commitment:"", emotional:"", routine:"", errors:"", recovery:""}, vision54:{thinkBox:"", playBox:"", humanSkills:"", bestScore:"", notes:""}, fearless:{orientation:"", courage:"", identity:"", fear:"", notes:""}, goals:{daily:"", weekly:"", monthly:"", season:"", career:""}}, notes:""},
   /* other bags inventory — for replacement matching */
