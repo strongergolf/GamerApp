@@ -3357,3 +3357,8 @@ body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100
 #page-reference #escmp-toggle{display:block;border:0;border-radius:0;overflow:visible;margin-top:10px}
 #page-reference .escmp-btns{flex-wrap:wrap;overflow:visible}
 #page-reference .escmp-btns .unit-btn{min-height:38px;flex:1 1 40%}
+/* the range from the rough, under an Approach option's numbers; and its table on My Data */
+.calc-rough{display:block;font-family:Arial,sans-serif;font-size:.74rem;font-weight:400;color:var(--ink2);letter-spacing:0;text-transform:none;margin-top:2px}
+.calc-rough b{color:var(--ink)}
+.rough-tw{overflow-x:auto;margin:8px 0}
+.rough-t th,.rough-t td{font-size:.68rem;padding:6px 3px;letter-spacing:0;text-transform:none;text-align:left;white-space:nowrap}

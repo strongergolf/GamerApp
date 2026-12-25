@@ -54,6 +54,23 @@ function pmDistShots(){
   });
   return {shots:out, skip};
 }
+/* FROM THE ROUGH: the same stock swings pmDistShots counts, but played from the rough, in finished rounds: how far each
+   went against that club's stock total. physics/rough.js blends them into its ranges by how many there are. */
+let pmRoughMemo=null;
+function pmRoughShots(){
+  const P=STATE.play||{}, R=(P.rounds||[]).filter(r=>r.endedAt), key=R.length+'|'+R.map(r=>r.endedAt).join(',')+'|'+(window.stratCacheEpoch||0);
+  if(pmRoughMemo&&pmRoughMemo.key===key) return pmRoughMemo;
+  const list=[]; let gps=0;
+  R.forEach(r=>{ const c=(STATE.courses||[]).find(x=>(x.id||x.name)===r.courseKey); if(!c) return;
+    (c.holes||[]).forEach((h,i)=>{ const e=(r.holes||{})[pmHoleNum(h,i)], S=(e&&e.shots)||[], ypu=cfYardsPerUnit(h);
+      S.forEach((sh,k)=>{ const nx=S[k+1], club=sh.club&&pmBagClub(sh.club), cx=sh.cx||{};
+        if(sh.lie!=='rough'||!nx||sh.pen||nx.lie==='recovery'||!club||club.type==='putter'||cx.shape||cx.height||cx.swing||cx.grip) return;
+        const a=pmShotPt(h,sh), b=pmShotPt(h,nx), p=STATE.performance[club.id]||{}, stock=p.total||p.carry; if(!a||!b||!ypu||!(stock>0)) return;
+        const yd=Math.hypot(b.x-a.x, b.y-a.y)*ypu; if(yd<stock*0.3||yd>stock*1.3) return;      /* a chip with a 7-iron, or a wrong mark */
+        if(sh.src==='gps'&&nx.src==='gps') gps++;
+        list.push({ yd, stock, club:club.id, mv:pmPtErrYd(sh)**2+pmPtErrYd(nx)**2 }); }); }); });
+  return (pmRoughMemo={key, list, gps});
+}
 function pmMedian(a){ const s=a.slice().sort((x,y)=>x-y), n=s.length; return n ? (n%2 ? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2) : null; }
 function pmQuart(a, q){ const s=a.slice().sort((x,y)=>x-y); if(!s.length) return null; const p=(s.length-1)*q, lo=Math.floor(p), hi=Math.ceil(p); return s[lo]+(s[hi]-s[lo])*(p-lo); }
 function pmDistClub(id, list){
@@ -614,7 +631,7 @@ function pmDispStdApply(){
   pmDispChanged('Dispersion: the standard for your index, updated by your shots');
   renderDispStd();
 }
-Object.assign(window, { pmDispFactorOf, renderDispStd, pmDispStdApply, pmDispStdOff, PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
+Object.assign(window, { pmRoughShots, pmDispFactorOf, renderDispStd, pmDispStdApply, pmDispStdOff, PM_BIAS_MIN_N, PM_BIAS_K, PM_BIAS_MIN_YD, pmBiasProposal, pmBiasApply,
   PM_DIST_MIN_N, PM_DIST_MATCH_YD, pmDistShots, pmMedian, pmQuart, pmDistClub, pmDistLog, pmDistApply,
   pmDistUndo, pmDistCardHTML, PM_MAP_ERR_YD, PM_DISP_MIN_DOF, pmPtErrYd, pmShotTarget, pmDispClub,
   pmDispPool, pmDispCal, PM_DISP_SRC, PM_DISP_SRC_LBL, PM_DISP_MODES, pmDispSources, pmDispMode,

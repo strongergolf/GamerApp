@@ -326,6 +326,7 @@ function renderCalc(target){
     const estTotal=o.target, estCarry=o.target-estRoll;
     const aimTxt=Math.abs(o.aim||0)>=0.5?`aim ${ydNum(Math.abs(o.aim))} ${ydUnit()} ${o.aim>0?'right':'left'}`:'';
     const backs=estRoll<0;
+    const rg=air&&typeof rungRange==='function' ? rungRange(o.club,o.sw.key,o.anchor,o.target,target,air.cond) : null;   /* from the rough: 8 in 10 finish between these */
     const checkDesc=(()=>{if(backs)return'Backs up';const hs=fl.spin>=8500,ms=fl.spin>=6500,hh=fl.height>=70,mh=fl.height>=50;if(hs&&hh)return'Stops quickly';if(hs&&mh)return'Checks up';if(hs)return'Bites on landing';if(ms&&hh)return'Some check';if(ms&&mh)return'Moderate release';if(ms)return'Low release';if(hh)return'Soft landing';return'Runs out';})();
     /* Anchor / Diff — the headline, and now it sits ON the club line rather than in a row of
        its own. The clock reading already says which swing this is, so the old "⅓ swing —"
@@ -385,13 +386,14 @@ function renderCalc(target){
       extra:[
         /* the landing angle is drawn on the trajectory picture; this row keeps what you plan with (Mark) */
         {k:'L/R 86%', v:(typeof disp86==='function'&&estCarry>0)?`\u00b1${ydNum(disp86(estCarry),1)} ${ydUnit()}`:null, dim:true},
-        {k:'', v:checkDesc, dim:true}   /* the description says it all: no label (Mark) */
+        rg?{k:'Carry from this lie', v:`${ydNum(rg.carryShort)}\u2013${ydNum(rg.carryLong)} ${ydUnit()}`}:null,
+        rg?null:{k:'', v:checkDesc, dim:true}   /* the description says it all: no label (Mark) */
       ]
     }) : '';
     return `<div class="calc-result-card ${selected?'best':''}" onclick="selectApproachResult(${i})" style="cursor:pointer">
       <div class="calc-card-header">
         <div class="calc-club-badge" style="color:${color}">${o.club.label}<small>${o.club.loft}</small></div>
-        <div class="calc-head-main">${ydNum(estCarry)}<i>carry</i> <em>${backs?'&minus;':'+'}</em> ${ydNum(Math.abs(estRoll))}<i>${backs?'back':'roll'}</i> <i>${ydUnit()}</i>${aimTxt?`<small class="calc-aim">${aimTxt}</small>`:''}</div>
+        <div class="calc-head-main">${ydNum(estCarry)}<i>carry</i> <em>${backs?'&minus;':'+'}</em> ${ydNum(Math.abs(estRoll))}<i>${backs?'back':'roll'}</i> <i>${ydUnit()}</i>${aimTxt?`<small class="calc-aim">${aimTxt}</small>`:''}${rg?`<small class="calc-rough">short <b>${ydNum(rg.short)}</b> · middle <b>${ydNum(target)}</b> · long <b>${ydNum(rg.long)}</b></small>`:''}</div>
         <div class="calc-head-anchor anchor-lead" style="color:${color}">${clockPos}<span>${diffStr}</span></div>
       </div>
       ${anatomy}

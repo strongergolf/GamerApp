@@ -36,7 +36,7 @@ const EY_DEFAULTS = { situation:'fairway', lieq:'standard', stance:'level', elev
 /* Situation = Strokes-Gained status (where you're playing from) → effective-yardage cost.
    Rough/sand/recovery cost distance (+, club up); a teed-up lie flies a touch farther (−).
    Also drives the Expected Strokes / Strokes-Gained lie via approachLie(). */
-const EY_SITUATION = { tee:-2, fairway:0, rough:+6, bunker:+8, recovery:+15 };
+const EY_SITUATION = { tee:-2, fairway:0, rough:0, bunker:+8, recovery:+15 };   /* rough is a range: physics/rough.js */
 /* Lie quality → effective yardage for APPROACH. Short Game uses half (EY_WEIGHT).
    Hardpan/sitting-down/buried cost distance (+, club up); a clean sit-up flies farther (−).
    Buried & sitting-down also cut spin / add roll on a real shot (display only for now). */
@@ -98,8 +98,14 @@ const EY_SHOT = {
    (the green-slope it rolls out on, ±6°). eyTerms(ctx) returns the context's list. */
 const EY_TERM_SITUATION = { key:'situation', label:'Situation', type:'step', opts:[
       ['tee','Tee'],['fairway','Fairway'],['rough','Rough'],['bunker','Bunker'],['recovery','Recovery']] };
-const EY_TERM_LIE = { key:'lieq', label:'Lie', type:'step', opts:[
-      ['clean','Clean / up'],['standard','Standard'],['hardpan','Hardpan'],['down','Sitting down'],['buried','Buried / thick']] };
+/* The lies that can happen depend on where the ball is. In the rough they are ranges (ROUGH_LIES), not yards. */
+const EY_AP_LIES = {
+  rough:    [['mix','Not sure'],['up','Sitting up'],['down','Sitting down'],['buried','Buried']],
+  bunker:   [['standard','Standard'],['clean','Clean / up'],['down','Sitting down'],['buried','Plugged']],
+  recovery: [['standard','Standard'],['clean','Clean / up'],['hardpan','Hardpan'],['down','Sitting down'],['buried','Buried / thick']],
+  fairway:  [['standard','Standard'],['clean','Clean / up'],['hardpan','Hardpan / divot']]
+};
+const eyApLies=()=>EY_AP_LIES[EY.approach.situation]||EY_AP_LIES.fairway;
 const EY_TERM_STANCE = { key:'stance', label:'Stance', type:'step', opts:[
       ['welldownhill','Well downhill'],['downhill','Downhill'],['level','Level'],['uphill','Uphill'],['welluphill','Well uphill']] };
 const EY_TERM_ELEV = { key:'elev', label:'Elevation', type:'range', min:-30, max:30, step:1, noContrib:false,
@@ -135,7 +141,7 @@ function eyTerms(ctx){
       elevTerm('shortgame'), EY_TERM_LEVEL, EY_TERM_FIRM
     ];
   }
-  return [EY_TERM_SITUATION, EY_TERM_LIE, EY_TERM_SLOPE, elevTerm('approach'), EY_TERM_WIND, EY_TERM_WINDFROM, EY_TERM_FIRM];
+  return [EY_TERM_SITUATION, { key:'lieq', label:'Lie', type:'step', opts:eyApLies() }, EY_TERM_SLOPE, elevTerm('approach'), EY_TERM_WIND, EY_TERM_WINDFROM, EY_TERM_FIRM];
 }
 
 function eyBase(ctx){
@@ -147,11 +153,11 @@ function eyBase(ctx){
    plain shot takes exactly the path it always did. cond.mod is the same shot, for the options' own numbers. */
 function eyAir(ctx,S){
   if(ctx!=='approach' || !(S>0)) return null;
-  const st=EY.approach, sit=EY_SITUATION[st.situation]||0, lie=EY_LIE[st.lieq]||0, slope=st.stance||0;
+  const st=EY.approach, rough=st.situation==='rough'?(ROUGH_LIES[st.lieq]?st.lieq:'mix'):null, sit=EY_SITUATION[st.situation]||0, lie=rough?0:EY_LIE[st.lieq]||0, slope=st.stance||0;
   const cond={wind:st.wind||0, from:st.windFrom||0, riseYd:elevBaseVal(ctx,S)||0};
-  if(!cond.wind && !cond.riseYd && !sit && !lie && !slope) return null;
-  if(sit||lie||slope) cond.mod={lieYd:sit+lie, slope};
-  return Object.assign({cond}, playsLike(S, cond, [['situation',sit?{lieYd:sit}:null], ['lieq',lie?{lieYd:lie}:null], ['stance',slope?{slope}:null]]));
+  if(!cond.wind && !cond.riseYd && !sit && !lie && !slope && !rough) return null;
+  if(sit||lie||slope||rough) cond.mod=Object.assign({lieYd:sit+lie, slope}, rough?{rough}:{});
+  return Object.assign({cond}, playsLike(S, cond, [['situation',sit?{lieYd:sit}:null], ['lieq',rough?{rough}:lie?{lieYd:lie}:null], ['stance',slope?{slope}:null]]));
 }
 const EY_TERM_WIND = { key:'wind', label:'Wind', type:'range', min:0, max:30, step:1, noContrib:false,
       fmt:v=> v>0?fmtMph(v):'calm' };
@@ -203,7 +209,7 @@ function buildEyPanel(ctx){
     let control;
     if(term.type==='step'){
       const idx=Math.max(0,term.opts.findIndex(o=>o[0]===EY[ctx][term.key]));
-      control=`<input type="range" min="0" max="${term.opts.length-1}" step="1" value="${idx}" oninput="eySet('${ctx}','${term.key}',this.value)">`;
+      control=`<input type="range" id="ey-${ctx}-${term.key}" min="0" max="${term.opts.length-1}" step="1" value="${idx}" oninput="eySet('${ctx}','${term.key}',this.value)">`;
     } else {
       control=`<input type="range" min="${term.min}" max="${term.max}" step="${term.step}" value="${EY[ctx][term.key]}" oninput="eySet('${ctx}','${term.key}',this.value)">`;
     }
@@ -280,6 +286,11 @@ function eySet(ctx,key,raw){
     buildEyPanel('shortgame'); eyHostRender('shortgame');
     return;
   }
+  /* the lies on offer change with the situation: swap that one slider in place, so this one can keep being dragged */
+  if(ctx==='approach' && key==='situation'){
+    const L=eyApLies(); if(!L.some(o=>o[0]===EY.approach.lieq)) EY.approach.lieq=L[0][0];
+    const r=document.getElementById('ey-approach-lieq'); if(r){ r.max=L.length-1; r.value=L.findIndex(o=>o[0]===EY.approach.lieq); }
+  }
   if(key==='firmness' || (ctx==='shortgame'&&(key==='lieq'||key==='stance'))) eySyncFirmness(ctx);
   eyRefreshSummary(ctx);
   eyHostRender(ctx);
@@ -307,5 +318,5 @@ function eyReset(ctx){
 }
 
 // Expose for inline handlers and the renderAll orchestrator.
-Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_SITUATION, EY_LIE, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyAir, eyTotal, eyEffective, eyBase,
+Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_SITUATION, EY_LIE, EY_AP_LIES, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyAir, eyTotal, eyEffective, eyBase,
   buildEyPanel, eyRefreshSummary, eyHostRender, eySet, eyReset, eySyncFirmness, eyToggleElevUnit, elevBaseVal });

@@ -126,9 +126,8 @@ const eyset=o=>Object.assign(EYA,{situation:'fairway',lieq:'standard',stance:0,e
 const sg=[]; const chk=(n,o,k,lo,hi)=>{ set(o); const v=D(k); if(!(v>=lo&&v<=hi)) sg.push(`${n} ${v.toFixed(1)} (${lo}..${hi})`); return v; };
 /* the lie figures hold at 150, within half a yard, and shrink and grow with the shot */
 const SI=window.EY_SITUATION, LI=window.EY_LIE, near=(n,o,w)=>chk(n,o,'lie',w-0.6,w+0.6);
-near('heavy rough',{lie:'heavyrough'},SI.rough); near('bunker',{lie:'bunker'},SI.bunker); near('tee',{lie:'tee'},SI.tee); near('hardpan',{lie:'hardpan'},LI.hardpan);
-const r60=chk('rough from 60',{lie:'heavyrough',static:60},'lie',0.5,4), r190=chk('rough from 190',{lie:'heavyrough',static:190},'lie',5,11); if(Math.abs(r190/r60-190/60)>0.8) sg.push('rough not in proportion');
-chk('flyer 7-iron',{lie:'lightrough',static:167},'lie',-16,-4); chk('flyer 5-iron',{lie:'lightrough',static:193},'lie',-2,1);
+near('bunker',{lie:'bunker'},SI.bunker); near('tee',{lie:'tee'},SI.tee); near('hardpan',{lie:'hardpan'},LI.hardpan);
+const r60=chk('sand from 60',{lie:'bunker',static:60},'lie',2,5), r190=chk('sand from 190',{lie:'bunker',static:190},'lie',8,13); if(Math.abs(r190/r60-190/60)>0.8) sg.push('sand not in proportion');
 /* slope: uphill longer; a wedge's hill is smaller than a long iron's; steeper is more */
 const u5=chk('uphill 5',{stanceY:0.5},'stance',2,12), u10=chk('uphill 10',{stanceY:1},'stance',5,24); if(!(u10>u5)) sg.push('steeper hill not more');
 chk('downhill 5',{stanceY:-0.5},'stance',-12,0);
@@ -141,10 +140,34 @@ set({}); if(['lie','stance','shot','wind','topo'].some(k=>Math.abs(D(k))>1e-9)||
 chk('knockdown',{shot:'knockdown'},'shot',-3,20); /* high = one club, 3-4 deg up (Mark) */ for(const S of [128,154,167,180,193]) chk('high '+S,{shot:'high',static:S},'shot',6,17); chk('flop 40',{shot:'flop',static:40},'shot',8,90);
 chk('into',{windspd:10},'wind',4,30); chk('down',{windspd:10,windAngle:180},'wind',-25,-2); chk('up',{elev:10},'topo',4,14); chk('below',{elev:-10},'topo',-14,-4);
 /* terms add up to a shot that finishes at the number, and the two pages agree */
-const mix=[['up',{stanceY:0.6},{stance:6}],['down',{stanceY:-0.4},{stance:-4}],['rough + wind',{lie:'heavyrough',windspd:12,windAngle:30},{situation:'rough',wind:12,windFrom:30}],['bunker up into',{lie:'bunker',stanceY:0.5,windspd:15,elev:8},{situation:'bunker',stance:5,wind:15,elev:8}]];
+const mix=[['up',{stanceY:0.6},{stance:6}],['down',{stanceY:-0.4},{stance:-4}],['rough + wind',{lie:'roughdown',windspd:12,windAngle:30},{situation:'rough',lieq:'down',wind:12,windFrom:30}],['rough mix up',{lie:'roughmix',stanceY:0.3},{situation:'rough',lieq:'mix',stance:3}],['bunker up into',{lie:'bunker',stanceY:0.5,windspd:15,elev:8},{situation:'bunker',stance:5,wind:15,elev:8}]];
 for(const [n,a,b] of mix) for(const S of [80,150,190]){ set({static:S,...a}); eyset(b); const x=window.psEffective(), y=S+window.eyTotal('approach',S); if(Math.abs(x-y)>0.1) sg.push(`${n} ${S}: Pre-Shot ${x.toFixed(1)} Approach ${y.toFixed(1)}`); }
 eyset({}); if(window.eyTotal('approach',150)!==0) sg.push('Approach plain shot is not itself'); set({});
 console.log('plays-like terms:', sg.length?'WRONG '+sg.join(', '):'ok');
+
+/* THE ROUGH IS A RANGE (physics/rough.js). The starting ranges Mark approved 2026-12-25: carry against stock, short /
+   middle / long, 8 in 10 between. The buried short end is loose: it is a wild shot, and flown on a coarser grid. */
+const ro=[], W=window, close=(n,got,want,tol)=>{ if(Math.abs(got-want)>tol) ro.push(`${n} ${got.toFixed(1)} (want ${want})`); };
+if(W.roughFit().n===0) for(const [n,l,sp,c,T] of [['P',26.5,8800,128,{up:[-3,0,3],down:[-17,-7,4],buried:[-38,-21,-4]}],['7',18.5,7000,167,{up:[-3,1,6],down:[-19,-6,6],buried:[-48,-26,-5]}],['5',15,5300,193,{up:[-4,1,6],down:[-25,-10,4],buried:[-57,-33,-8]}]])
+  for(const k in T){ const r=W.roughRange(l,sp,c,{},{rough:k},{}); [r.carryShort,r.carryMid,r.carryLong].forEach((v,i)=>close(`${n} ${k} ${i}`, r.midCarry+v-c, T[k][i], k==='buried'?5:2)); close(`${n} ${k} middle`, r.mid, 0, 1); }
+for(const d of [40,99,150,190,240]){ close(`reach ${d}`, W.approachLieReachYd('rough', d+W.approachLieCostYd('rough',d)), d, 0.1);
+  const a=W.roughDepth(d,-1.28), b=W.roughDepth(d,1.28), f=W.aimSigmaDist(d)*1.28; if(!(a<-f&&b>f*0.8&&-a>b)) ro.push(`engine pattern at ${d}: ${a.toFixed(0)}/${b.toFixed(0)}`);
+  let last=-1e9; for(let z=-3;z<=3;z+=0.5){ const v=W.roughDepth(d,z); if(!(v>last)) ro.push(`pattern folds at ${d}`); last=v; } }
+/* Abraham's TrackMan pair from ~160: the flyer (+12) and the one sitting down (-21) are both things these lies do */
+{ const u=W.roughStrikes('mix').nodes.map(k=>W.ballFlight(W.plShape(18.5,7000,160)*k.k,18.5+k.up,7000*k.s).carry-160); if(!(Math.max(...u)>=8&&Math.min(...u)<=-21)) ro.push(`published pair outside ${Math.min(...u).toFixed(0)}..${Math.max(...u).toFixed(0)}`); }
+/* the engine: water right up to the front takes the rough past the middle, water behind never does, and neither moves the fairway */
+{ const ring=(rx,ry)=>Array.from({length:24},(_,i)=>({x:300+Math.cos(i*Math.PI/12)*rx, y:200+Math.sin(i*Math.PI/12)*ry})), box=(y0,y1)=>[{x:230,y:y0},{x:370,y:y0},{x:370,y:y1},{x:230,y:y1}];
+  const mk=(w,fw)=>({num:1, par:4, scaleYpu:1, tee:{x:300,y:600}, pin:{x:300,y:200}, green:ring(14,17), fairway:fw?box(330,420):[], hazards:w?[{type:'water',pts:w}]:[]});
+  const from={x:300,y:360}, off=(w,fw)=>{ const r=W.optimiseShot(mk(w,fw),from,{noCache:true}); return r&&r.best&&r.best.aim?200-r.best.aim.y:null; };
+  const front=off(box(219,245)), back=off(box(155,181)), none=off(null), fair=off(box(219,245),true);
+  if(!(front>=4&&back<=0&&Math.abs(none)<=4&&Math.abs(fair)<1)) ro.push(`aim past the middle: water short ${front}, long ${back}, none ${none}, fairway ${fair}`); console.log('rough aim past the middle: water short',front,'· water long',back,'· no water',none,'· from the fairway',fair); }
+/* own shots: none change nothing; more of them count for more; matching shots leave it where it was */
+{ const keep=W.pmRoughShots, base=W.roughMix(160), own=(n,mid,sd)=>{ W.pmRoughShots=()=>({key:[n,mid,sd].join(), gps:n, list:Array.from({length:n},(_,i)=>({stock:160, yd:160*(1+mid+sd*W.normInv((i+0.5)/n)), mv:4}))}); return W.roughFit(); };
+  const f4=own(4,-0.2,0.05), f10=own(10,-0.1,0.09), m10=W.roughMix(160).med, f100=own(100,-0.1,0.09), m100=W.roughMix(160).med;
+  if(f4.w!==0||f4.shift!==0) ro.push('4 shots already count'); if(!(f100.w>f10.w&&m100<m10&&m10<base.med)) ro.push(`own shots ${m10}/${m100}/${base.med}`); close('100 shots 10% short', m100*100, -10*0.8+base.med*20, 2.5);
+  const s2=Math.hypot(base.sd, W.aimSigmaDist(160)/160), same=own(100,base.med,s2); close('matching shots move it', same.shift*100, 0, 0.3); close('matching shots widen it', same.widen, 1, 0.12);
+  W.pmRoughShots=keep; if(Math.abs(W.roughMix(160).med-base.med)>1e-9) ro.push('did not go back'); }
+console.log('rough ranges:', ro.length?'WRONG '+ro.join(', '):'ok');
 
 /* SHAPE NINE judges height by launch: 2 deg either side of stock, for every club, and the app's own high and
    knockdown shots must count. A shot typed in as a height before 2026-12-25 keeps its old score. */
@@ -161,6 +184,6 @@ console.log('Shape Nine launch:', sn.length?'WRONG '+sn.join(', '):'ok');
 
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || sn.length>0 || !cOk || !dOk || !bOk;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || sn.length>0 || ro.length>0 || !cOk || !dOk || !bOk;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

@@ -34,6 +34,7 @@ import './physics/shortgame-vars.js';
 import './physics/putting.js';
 import './physics/trajectory.js';
 import './physics/playslike.js';
+import './physics/rough.js';
 import './physics/driver.js';
 
 import './features/bag.js';

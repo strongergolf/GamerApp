@@ -932,6 +932,11 @@ const MY_DATA_SOURCES = [
     host:'disp-std-wrap',
     status:()=> (STATE.dispCalSources&&Object.keys(STATE.dispCalSources).length)?'captured':'presumed',
     render:()=>{ if(typeof renderDispStd==='function') renderDispStd(); } },
+  { id:'rough', title:'The rough — how the ball comes out',
+    drives:'Rough on Approach and Pre-Shot, and every shot from the rough on the Plan page.',
+    host:'rough-wrap',
+    status:()=>{ const F=roughFit(); return F.w<0.5?'presumed':pmRoughShots().gps===F.n?'captured':'input'; },
+    render:()=>{ if(typeof renderRough==='function') renderRough(); } },
   { id:'strike', title:'Dispersion — how your pattern leans',
     drives:'The shape of every dispersion oval, and the aim optimiser behind the Plan page.',
     host:'strike-cal-wrap',
@@ -1139,6 +1144,21 @@ function buildUnitToggle(){
     <p class="gen-note" style="margin:10px 2px 0">Mix them freely — yards off the tee with °C and grams is a perfectly normal combination. Stored data never changes; only the display converts, so switching back and forth is lossless.</p>`;
 }
 
+/* My Data: the ranges the app is using from the rough, and how much of them is yours yet. */
+function renderRough(){
+  const w=document.getElementById('rough-wrap'); if(!w) return;
+  const F=roughFit(), bag=plBag().filter(f=>f.key==='full'), at=d=>bag.reduce((a,f)=>Math.abs(f.carry-d)<Math.abs(a.carry-d)?f:a, bag[0]); if(!bag.length){ w.innerHTML=''; return; }
+  const cols=[...new Set([at(128),at(167),at(193)])], y=v=>`${v>=0?'+':'−'}${ydNum(Math.abs(v))}`;
+  const rows=[['up','Sitting up'],['down','Sitting down'],['buried','Buried'],['mix','Not sure']].map(([k,l])=>`<tr><th>${l}</th>${cols.map(f=>{ const r=roughRange(f.launch,f.spin,f.carry,{},{rough:k},f);
+    return `<td>${r?`${y(r.midCarry+r.carryShort-f.carry)} to ${y(r.midCarry+r.carryLong-f.carry)}`:'—'}</td>`; }).join('')}</tr>`).join('');
+  const share=Math.round(F.w*100);
+  w.innerHTML=`<p class="gen-note">Carry against your stock shot, in ${ydUnit()}: 8 shots in 10 land between the two. Each lie is a range of ball speeds and spins, flown. This is the lie only; your normal swing-to-swing spread comes on top.</p>
+    <div class="rough-tw"><table class="ref-table rough-t"><tr><th></th>${cols.map(f=>`<th>${ydNum(f.carry)} ${ydUnit()}</th>`).join('')}</tr>${rows}</table></div>
+    <p class="gen-note">"Not sure" is ${Math.round(ROUGH_MIX.up*100)}% sitting up, ${Math.round(ROUGH_MIX.down*100)}% down, ${Math.round(ROUGH_MIX.buried*100)}% buried, and is what the Plan page uses: a map cannot see how the ball sits.</p>
+    <p class="gen-note">${F.n<ROUGH_FIT_MIN ? `<b>${F.n} of your own shots</b> from the rough so far. From ${ROUGH_FIT_MIN} they start to count; at ${ROUGH_FIT_K} they are half of it.`
+      : `<b>${F.n} of your own shots</b> make up ${share}% of these ranges. Yours finish ${ydNum(Math.abs(F.measured.med*150))} ${ydUnit()} ${F.measured.med<0?'short':'long'} of stock at 150, the starting figures say ${ydNum(Math.abs(F.measured.modelMed*150))} ${F.measured.modelMed<0?'short':'long'}.`} Full swings with nothing changed, in finished rounds, count.</p>`;
+}
+
 /* ---- Strike correlation: the one number that decides how a landing pattern leans ----
    Exposed as the correlation itself rather than as an angle, because the correlation is what
    a golfer can measure: take a block of tracked shots, plot lateral miss against distance
@@ -1291,7 +1311,7 @@ function logHcpSnapshot(){
 
 // Expose top-level declarations on window so inline handlers and
 // other modules can resolve them during the staged ES-module migration.
-Object.assign(window, { pfSetModelSource, CLUB_SPEC_FIELDS, CLUB_PERF_FIELDS, clubField, clubEditGrid, clubFieldSave, clubSaveAll,
+Object.assign(window, { renderRough, pfSetModelSource, CLUB_SPEC_FIELDS, CLUB_PERF_FIELDS, clubField, clubEditGrid, clubFieldSave, clubSaveAll,
   bagEditOn, bagEditStart, bagEditCancel, bagEditToggleOut, bagEditToggleIn,
   bagEditApply, bagEditBar, bagEditCount, bagRemoveClub, bagAddFromCollection, bagClubToRecord,
   bagNewClubId, bagLadderRatios, seedPartialsFor,

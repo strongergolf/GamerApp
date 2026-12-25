@@ -176,9 +176,9 @@ function cbHoleSVG(course, h, pl, d){
   /* where the tee shot lands: your 86% pattern, centred where it is aimed to finish */
   const sig=d.r1.sig||{};
   if(sig.sigmaYd && typeof aimSigmaLat==='function'){
-    const rx=aimSigmaLat(sig.sigmaYd)*(sig.latMult||1)*1.48/ypu, ry=aimSigmaDist(sig.sigmaYd)*(sig.depthMult||1)*1.48/ypu;
+    const rx=aimSigmaLat(sig.sigmaYd)*(sig.latMult||1)*1.48/ypu, dS=aimDepthSpan(sig,1.48), ry=dS.r/ypu;
     const dx=s1.aim.x-s1.from.x, dy=s1.aim.y-s1.from.y, L=Math.hypot(dx,dy)||1, b=(+sig.biasLat||0)/ypu;
-    const cx=s1.aim.x+(-dy/L)*b, cy=s1.aim.y+(dx/L)*b, ang=Math.atan2(dy,dx)*180/Math.PI+90;
+    const cx=s1.aim.x+(-dy/L)*b+dx/L*dS.off/ypu, cy=s1.aim.y+(dx/L)*b+dy/L*dS.off/ypu, ang=Math.atan2(dy,dx)*180/Math.PI+90;
     o+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${ang.toFixed(1)} ${cx} ${cy})" fill="#0C2340" fill-opacity=".07" stroke="#0C2340" stroke-width="${0.7*u}" stroke-dasharray="${2*u},${1.5*u}"/>`;
   }
   /* reach / carry from the tee on the hazards in the tee shot's range, as a yardage book has them */
@@ -340,9 +340,9 @@ function cbGreenSVG(course, h, d){
     s+=`<line x1="${F.x}" y1="${F.y}" x2="${ap.aim.x}" y2="${ap.aim.y}" stroke="#0C2340" stroke-width="${1.1*u}" stroke-dasharray="${5*u},${3*u}"/>`;
     const sig=(R&&R.sig)||{};
     if(sig.sigmaYd && typeof aimSigmaLat==='function'){
-      const rx=aimSigmaLat(sig.sigmaYd)*(sig.latMult||1)*1.48/ypu, ry=aimSigmaDist(sig.sigmaYd)*(sig.depthMult||1)*1.48/ypu;
+      const rx=aimSigmaLat(sig.sigmaYd)*(sig.latMult||1)*1.48/ypu, dS=aimDepthSpan(sig,1.48), ry=dS.r/ypu;
       const dx=ap.aim.x-F.x, dy=ap.aim.y-F.y, L=Math.hypot(dx,dy)||1, b=(+sig.biasLat||0)/ypu;
-      const cx=ap.aim.x+(-dy/L)*b, cy=ap.aim.y+(dx/L)*b, ang=Math.atan2(dy,dx)*180/Math.PI+90;
+      const cx=ap.aim.x+(-dy/L)*b+dx/L*dS.off/ypu, cy=ap.aim.y+(dx/L)*b+dy/L*dS.off/ypu, ang=Math.atan2(dy,dx)*180/Math.PI+90;
       s+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${ang.toFixed(1)} ${cx} ${cy})" fill="#0C2340" fill-opacity=".06" stroke="#0C2340" stroke-width="${0.8*u}" stroke-dasharray="${2.5*u},${2*u}"/>`;
     }
     s+=`<circle cx="${ap.aim.x}" cy="${ap.aim.y}" r="${3*u}" fill="#ffffff" stroke="#0C2340" stroke-width="${1.1*u}"/>`;

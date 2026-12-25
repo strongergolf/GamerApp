@@ -18,8 +18,7 @@
 //   ball above / below     the whole swing leans over with the slope, so the ball starts and curves toward the
 //                          low side: more with loft. GEOMETRY above; below is taken at half, since you cannot
 //                          lengthen the club to match (PRESUMED).
-//   flyer                  spin down to 60%, launch up 2.5 deg, on a 7-iron and shorter; nothing on a 5-iron or
-//                          longer. From two small published TrackMan tests (Abraham, Dooley).
+//   rough                  a RANGE of ball speeds and spins, physics/rough.js; the number here is its middle strike.
 //   other lies             lost speed. The size is the old presumed figure at 150 yd, now in proportion.
 //   shot types             PL_SHOT below. PRESUMED launch and spin; the distance follows from them.
 // Each is counted where the ball FINISHES: the change in carry plus the change in roll, the roll from the
@@ -66,10 +65,10 @@ function plLieSpeed(b0, launch, spin, yd){
   return plPut(PL_LIE,k,(lo+hi)/2);
 }
 /* A calm shot changed by `mod`: { slope deg (+ uphill), side deg (+ ball above the feet), lieYd (yards it plays
-   longer at 150), flyer, shot }. `f` is the bag entry it came from (tq, vf). */
+   longer at 150), rough (a lie of ROUGH_LIES or 'mix'; strike = one strike of it), shot }. `f` is the bag entry it came from (tq, vf). */
 function plMod(f, mod, b0){
   let L=f.launch, s=f.spin, k=1, hl=0, ax=0;
-  if(mod.flyer){ const t=Math.max(0,Math.min(1,(f.launch-15)/3.5)); L+=2.5*t; s*=1-0.4*t; }
+  if(mod.rough){ const r=mod.strike||roughMid(mod.rough); L+=r.up; s*=r.s; k*=r.k; }
   if(mod.lieYd) k*=plLieSpeed(b0, f.launch, f.spin, mod.lieYd);
   const T=PL_SHOT[mod.shot];
   if(T&&T!==PL_SHOT.stock){
@@ -93,7 +92,7 @@ const plRoll = (r,s)=> dpRollEst(r.landAngle, s, r.carry);
    the published figures measure; sideYd / driftYd = sideways, + = right, from the lie and from the wind. */
 function flightShift(launch, spin, carry, cond, mod, f){
   const w=cond.wind||0, from=cond.from||0, rise=cond.riseYd||0;
-  const k=[launch.toFixed(1),Math.round(spin),carry.toFixed(1),w,from,rise.toFixed(2),mod?JSON.stringify(mod)+(f&&f.tq||'')+'/'+(f&&f.vf||''):''].join('|');
+  const k=[launch.toFixed(1),Math.round(spin),carry.toFixed(1),w,from,rise.toFixed(2),mod?JSON.stringify(mod)+(f&&f.tq||'')+'/'+(f&&f.vf||'')+(mod.rough?roughFit().shift.toFixed(4)+'/'+roughFit().widen.toFixed(3):''):''].join('|');
   if(PL_SHIFT.has(k)) return PL_SHIFT.get(k);
   const b0=plShape(launch,spin,carry), a0=ballFlight(b0,launch,spin);
   if(!a0) return plPut(PL_SHIFT,k,null);
@@ -159,7 +158,11 @@ function playsLike(S, cond, stages){
   const windYd=cond.wind?step({wind:cond.wind, from:cond.from||0, riseYd:0}):0;
   const elevYd=cond.riseYd?step({wind:cond.wind||0, from:cond.from||0, riseYd:cond.riseYd}):0;
   if(!r) r=at(S,calm,null);
-  return { plays:X, parts, windYd, elevYd, aimYd:r?-r.driftYd:0, sideYd:side, rollYd:roll, landAngle:r?r.landAngle:null, over:X>bag[bag.length-1].carry+5 };
+  /* from the rough: where the short and long ones finish, flown with the club that plays the number */
+  let range=null;
+  if(mod&&mod.rough){ const f=bag.find(b=>b.carry>=X)||bag[bag.length-1], g=roughRange(Math.max(3,Math.min(60,f.launch)), f.spin, f.carry, cond, mod, f), q=X/f.carry;
+    if(g) range={ short:S+g.short*q, long:S+g.long*q }; }
+  return { plays:X, range, parts, windYd, elevYd, aimYd:r?-r.driftYd:0, sideYd:side, rollYd:roll, landAngle:r?r.landAngle:null, over:X>bag[bag.length-1].carry+5 };
 }
 /* The same question for ONE practised swing (an Approach option): what must this club, on this rung,
    be swung to so it finishes S away? `total` is the rung's own number; the shot and the wind work in proportion to
@@ -171,10 +174,18 @@ function rungNeeds(club, key, total, S, cond){
   const plays=(S-r.elevYd)/Math.max(0.3, 1+(r.windYd+r.modYd)/total);
   return { plays, aimYd:-(r.driftYd+r.sideYd)*plays/total };
 }
+/* That swing's short and long from the rough: where they finish and pitch (roughRange, physics/rough.js). Flown only for
+   the options shown, and kept: it is the same for every distance that swing is asked for. */
+function rungRange(club, key, total, plays, S, cond){
+  if(!cond||!cond.mod||!cond.mod.rough) return null;
+  const L=apLadder(club.id)[key], x=plExtra(club.id), q=plays/total;
+  const g=roughRange(club.launch[key], club.spin[key], Math.max(10,L?L.carry:total), cond, cond.mod, {tq:x.tq, vf:club.launch[key]*x.vfk});
+  return g&&{ short:S+g.short*q, long:S+g.long*q, carryShort:(g.midCarry+g.carryShort)*q, carryLong:(g.midCarry+g.carryLong)*q, apexLow:g.apexLow, apexHigh:g.apexHigh };
+}
 /* 0 = into, + = off the right, − = off the left, ±180 = behind */
 function windFromTxt(deg){
   let a=((parseFloat(deg)||0)%360+540)%360-180; const m=Math.abs(a), side=a>0?'right':'left';
   return m<=10?'into':m<80?`into, off the ${side}`:m<=100?`off the ${side}`:m<170?`helping, off the ${side}`:'helping';
 }
 
-Object.assign(window, { WIND_HEAD_FIT, PL_SHOT, PL_LIE_REF, plMod, flightShift, playsLike, rungNeeds, windFromTxt, plBag });
+Object.assign(window, { WIND_HEAD_FIT, PL_SHOT, PL_LIE_REF, plMod, plShape, flightShift, playsLike, rungNeeds, rungRange, windFromTxt, plBag });

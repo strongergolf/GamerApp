@@ -99,7 +99,7 @@ function pmFourWayOne(job){
         out.tgt={E:ri.mean, Eat:ri.expAtAim, yd:Math.round(ri.geoYd), aimTxt:pmPlanAimTxt(h,a,sh.tgt)};
         /* the pattern the model gives this shot, one sd each way — to set against where they finish */
         if(ri.sig && typeof aimSigmaLat==='function') out.sd={ lat:Math.round(aimSigmaLat(ri.sig.sigmaYd)*(ri.sig.latMult||1)*10)/10,
-                                                           along:Math.round(aimSigmaDist(ri.sig.sigmaYd)*(ri.sig.depthMult||1)*10)/10 };
+                                                           along:Math.round(aimDepthSpan(ri.sig,1).r*10)/10 };
       }
     }catch(_){}
     /* WHERE IT FINISHED against the aim, in the line of the shot: + right, + long. Not after a

@@ -5,9 +5,8 @@ item is settled or a new one turns up. Last updated 2026-12-25.
 
 ## A. Needs Mark's decision
 1. **Shot types** (stinger, knockdown, flop): the launch and spin are presumed, and the distance follows from them.
-2. **Lies**: rough 6, bunker 8, hardpan 4, sitting down 8, buried 12 are presumed sizes at 150, now in proportion. One
-   published test has a ball down in the rough 21 yd short of 160. Their lower spin is not counted. Mark (2026-12-25): a ball
-   in the rough is a wider range of ball speeds and spins, not one known cost. Proposal with him.
+2. **Sand and bare lies**: bunker 8, hardpan 4 (and sitting down 8, plugged 12 in sand) are still one presumed size at
+   150, in proportion to the shot. Their lower spin is not counted. The rough is now a range instead (item 16).
 
 ## B. Needs measuring (TrackMan or course)
 3. **Crosswind drift.** No measured figures are published, only rules of thumb of 1 to 1.2 yd per mph. The
@@ -29,9 +28,12 @@ item is settled or a new one turns up. Last updated 2026-12-25.
 11. The roll part of every number is the Lab's green estimate from landing angle and spin, not measured.
 12. Dispersion does not widen into the wind (Ping: about 7% per 10 mph for a driver).
 13. Short Game has no wind. Play, the round plan and the caddy book never will: Rule 4.3a.
-14. Slope assumes you swing with the hill. Ball below the feet is counted at half of ball above (presumed); the flyer
-    (40% less spin, 2.5 degrees more launch) rests on two small published tests.
+14. Slope assumes you swing with the hill. Ball below the feet is counted at half of ball above (presumed).
 15. Air density may still be a little strong around a mile up.
+16. **The rough's ranges are presumed** until enough shots are logged from it: ball speed and spin per lie, the 50/40/10
+    split between sitting up, down and buried, and 20% more left-right spread. Buried 7-iron and 5-iron run 2 to 4 yd
+    shorter at the short end than the figures Mark approved. Only finished rounds count, and the lie is not recorded in
+    Play, so his own shots move all three lies together.
 
 ## Settled
 - 2026-12-24 Approach options match the Distance Matrix. Air density 0.65 -> 0.50. Curve 0.62 -> 0.43.
@@ -59,3 +61,8 @@ item is settled or a new one turns up. Last updated 2026-12-25.
   Restore first on App & Data, buttons at least 38 px on Your Clubs, Pre-Shot and App & Data, a Ladder Test link under
   Approach's Distance Matrix, and the old "Games tab" wording gone.
 - 2026-12-25 G, S and X stay at 82, 72 and 44 ft: Mark is happy with lower wedge apexes.
+- 2026-12-25 The rough is a range, not a yardage (Mark; physics/rough.js): sitting up, sitting down, buried or not sure,
+  each a spread of ball speeds and spins that is flown. Approach and Pre-Shot pick the club for the middle and show short
+  and long; a flyer is the long end. The strategy engine's pattern from the rough is lopsided short, and it may aim up to
+  12 yd past the middle of the green when that saves 0.03 strokes or more. Replaced rough 6, sitting down 8, buried 12
+  and the separate flyer. Tested.

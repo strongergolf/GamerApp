@@ -186,8 +186,10 @@ const psNum = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
 function psLieMod(k){
   switch(k){
     case 'tee':        return {lieYd:EY_SITUATION.tee};
-    case 'lightrough': return {flyer:true};
-    case 'heavyrough': return {lieYd:EY_SITUATION.rough};
+    case 'roughmix':   return {rough:'mix'};
+    case 'roughup':    return {rough:'up'};
+    case 'roughdown':  return {rough:'down'};
+    case 'roughburied':return {rough:'buried'};
     case 'bunker':     return {lieYd:EY_SITUATION.bunker};
     case 'divot': case 'hardpan': return {lieYd:EY_LIE.hardpan};
   }
@@ -225,6 +227,8 @@ function psDelta(key){
   const a=psAir();
   return key==='wind' ? a.windYd : key==='topo' ? a.elevYd : (a.parts[key]||0);
 }
+/* from the rough: where 8 in 10 finish */
+function psRoughTxt(){ const S=psNum(psShot.static), r=S>0&&psAir().range; return r?`From here 8 in 10 finish between <b>${ydNum(r.short)}</b> and <b>${ydNum(r.long)} ${ydUnit()}</b>, with ${ydNum(S)} in the middle.`:''; }
 function psEffective(){ return ['static','lie','stance','wind','topo','shot'].reduce((s,k)=>s+psDelta(k),0); }
 /* Lateral picture: crosswind drift + where the slope sends the ball, each as an AIM offset in yards
    (+ = aim right, − = aim left). */
@@ -377,10 +381,10 @@ function psDetailHTML(key){
       `<input id="ps-static" type="number" value="${escapeHtml(psShot.static)}" oninput="psSet('static',this.value)" placeholder="e.g. 155">`)
       +psNote('The base, dead-flat, no-wind, baseline-air number to your target.');
     case 'lie': return psField('Ball lie', psSel('lie',[
-        ['fairway','Fairway / tee box — clean'],['lightrough','Light or wet rough — flyer (−, flies longer)'],
-        ['heavyrough','Heavy rough — can\'t compress (+, comes up short)'],['bunker','Fairway bunker (+, pick it clean)'],
+        ['fairway','Fairway / tee box — clean'],['roughup','Rough — sitting up'],['roughdown','Rough — sitting down'],
+        ['roughburied','Rough — buried'],['roughmix','Rough — not sure yet'],['bunker','Fairway bunker (+, pick it clean)'],
         ['divot','Divot / tight (+, ball-first, flighted)'],['hardpan','Hardpan (+, lower, less spin)'],['tee','Off a tee (−, optimal launch)']]))
-      +psNote('Flyers from light/wet rough or down-grain lose backspin — they fly and release <b>longer</b>, so take less club. Heavy rough steals clubhead speed and comes up short: more club. <b>+</b> plays longer, <b>−</b> plays shorter. The flyer is flown with 40% less spin (7-iron and shorter; a 5-iron or longer hardly changes); the rest are the Approach page\'s numbers, in proportion to the distance.')
+      +psNote(`From the rough there is no one number: the grass takes some ball speed and some spin, and how much varies from shot to shot. So the whole range is flown, and the club is chosen for the <b>middle</b> one. ${psRoughTxt()||'Pick a rough lie and a distance to see how short and how long it can finish.'} A flyer is the long end. The other lies are the Approach page\'s numbers, in proportion to the distance: <b>+</b> plays longer, <b>−</b> plays shorter.`)
       +psContrib('lie');
     case 'stance': return `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
         ${psStanceDialSVG()}
