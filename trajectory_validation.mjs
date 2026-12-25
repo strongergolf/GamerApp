@@ -138,7 +138,7 @@ const ab=dirOf({stanceX:-1}), be=dirOf({stanceX:1}), abW=dirOf({stanceX:-1,stati
 if(!(ab<-10&&be>4&&-ab>be)) sg.push(`side slope ${ab.toFixed(0)}/${be.toFixed(0)}`); if(!(abW<abL)) sg.push('wedge should move more per yard than a hybrid');
 /* flat, straight, stock: nothing at all */
 set({}); if(['lie','stance','shot','wind','topo'].some(k=>Math.abs(D(k))>1e-9)||Math.abs(window.psEffective()-150)>1e-9) sg.push('plain shot is not itself');
-chk('knockdown',{shot:'knockdown'},'shot',-3,20); chk('high',{shot:'high'},'shot',4,35); chk('flop 40',{shot:'flop',static:40},'shot',8,90);
+chk('knockdown',{shot:'knockdown'},'shot',-3,20); /* high = one club, 3-4 deg up (Mark) */ for(const S of [128,154,167,180,193]) chk('high '+S,{shot:'high',static:S},'shot',6,17); chk('flop 40',{shot:'flop',static:40},'shot',8,90);
 chk('into',{windspd:10},'wind',4,30); chk('down',{windspd:10,windAngle:180},'wind',-25,-2); chk('up',{elev:10},'topo',4,14); chk('below',{elev:-10},'topo',-14,-4);
 /* terms add up to a shot that finishes at the number, and the two pages agree */
 const mix=[['up',{stanceY:0.6},{stance:6}],['down',{stanceY:-0.4},{stance:-4}],['rough + wind',{lie:'heavyrough',windspd:12,windAngle:30},{situation:'rough',wind:12,windFrom:30}],['bunker up into',{lie:'bunker',stanceY:0.5,windspd:15,elev:8},{situation:'bunker',stance:5,wind:15,elev:8}]];

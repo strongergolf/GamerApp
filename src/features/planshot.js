@@ -199,7 +199,7 @@ const PS_SHOT = {
   stinger:  { label:'Stinger — lowest flight, lots of release',         note:'Stinger / driving shot at your 10:00 speed: minimal height, carries less, runs a lot on landing. The wind is also lighter down there, which is not counted.' },
   knockdown:{ label:'Knockdown / ¾ — lower, carries less, runs more', note:'Knockdown at your 10:00 speed: lower, carries less, runs more. The wind is also lighter down there, which is not counted.' },
   stock:    { label:'Stock — your normal full flight',                 note:'Stock: your normal full-flight trajectory.' },
-  high:     { label:'High / soft — stops fast, holds uphill',          note:'High / soft: launched a third higher with added loft, so it takes more club; stops fast, and the wind has more time to act.' },
+  high:     { label:'High / soft — stops fast, holds uphill',          note:'High / soft: launched 3 to 4° higher with added loft, so it takes about one more club and stops faster.' },
   flop:     { label:'Flop — max height, lands almost vertically',      note:'Flop / max height: most of the speed goes into height, so a short flop needs a long swing.' }
 };
 const psShotDef = () => PS_SHOT[psShot.shot] || PS_SHOT.stock;

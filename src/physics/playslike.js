@@ -44,14 +44,14 @@ function plShape(launch, spin, carry){
   for(let i=0;i<18;i++){ const m=(lo+hi)/2, c=ballCarry(m,launch,spin); if(c==null||c<carry) lo=m; else hi=m; }
   return plPut(PL_SHAPE,k,(lo+hi)/2);
 }
-/* Shot types against the same club's stock shot. lm / sm = launch and spin. Speed: 'tq' is your own 10:00
+/* Shot types against the same club's stock shot. lm / sm = launch and spin, add = degrees of launch on top. Speed: 'tq' is your own 10:00
    swing's (these are held-back shots; the little that less loft adds is left out, as gripping down costs
    about the same), 'loft' is what the extra loft leaves of a full one (expectedSmash). */
 const PL_SHOT = {
   stock:     { lm:1.00, sm:1.00 },
   stinger:   { lm:0.50, sm:0.75, speed:'tq' },
   knockdown: { lm:0.60, sm:0.80, speed:'tq' },
-  high:      { lm:1.35, sm:1.15, speed:'loft' },
+  high:      { lm:1.00, add:3.5, sm:1.08, speed:'loft' },   /* Mark: 3-4 deg above stock, about one club */
   flop:      { lm:1.60, sm:1.15, speed:'loft' }
 };
 const PL_SIDE_BELOW = 0.5;                       /* how much of a ball-below slope reaches the swing */
@@ -73,7 +73,7 @@ function plMod(f, mod, b0){
   if(mod.lieYd) k*=plLieSpeed(b0, f.launch, f.spin, mod.lieYd);
   const T=PL_SHOT[mod.shot];
   if(T&&T!==PL_SHOT.stock){
-    const L0=L; L*=T.lm; s*=T.sm;
+    const L0=L; L=L*T.lm+(T.add||0); s*=T.sm;
     if(T.speed==='tq') k*=speedRatioForCarry(f.tq||0.92);
     if(T.speed==='loft'){ const v=f.vf||f.launch*1.5; k*=expectedSmash(v+(L-L0)/0.85)/expectedSmash(v); }
   }
