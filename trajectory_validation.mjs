@@ -146,8 +146,21 @@ for(const [n,a,b] of mix) for(const S of [80,150,190]){ set({static:S,...a}); ey
 eyset({}); if(window.eyTotal('approach',150)!==0) sg.push('Approach plain shot is not itself'); set({});
 console.log('plays-like terms:', sg.length?'WRONG '+sg.join(', '):'ok');
 
+/* SHAPE NINE judges height by launch: 2 deg either side of stock, for every club, and the app's own high and
+   knockdown shots must count. A shot typed in as a height before 2026-12-25 keeps its old score. */
+const sn=[]; for(const c of window.STATE.clubs.filter(c=>c.type!=='putter')){
+  const p=window.STATE.performance[c.id]; if(!p||!p.launch) continue;
+  const pt=(ht,shot)=>window.simShapeScore({club:c.id,calls:[{sh:'straight',ht}],shots:[[{side:'L',curve:0,...shot}],[]]},0,0)-1;
+  const L=p.launch, want=(n,got,w)=>{ if(got!==w) sn.push(`${c.id} ${n} ${got}`); };
+  want('high +3.5',pt('high',{la:L+3.5}),1); want('high +2',pt('high',{la:L+2}),1); want('high +1.9',pt('high',{la:L+1.9}),0);
+  want('low -2',pt('low',{la:L-2}),1); want('low -1.9',pt('low',{la:L-1.9}),0); want('stock',pt('mid',{la:L+1.9}),1); want('stock +2',pt('mid',{la:L+2}),0);
+  want('knockdown',pt('low',{la:Math.round(L*window.PL_SHOT.knockdown.lm*10)/10}),1);
+  if(p.ht){ want('old high',pt('high',{ht:p.ht*1.2}),1); want('old mid',pt('mid',{ht:p.ht}),1); }
+}
+console.log('Shape Nine launch:', sn.length?'WRONG '+sn.join(', '):'ok');
+
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */
-const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || !cOk || !dOk || !bOk;
+const fail = mae>3 || worst>8 || rtMax>1 || apexWorst>25 || landWorst>6 || wMae>5 || wWorst>16 || !wShape || sg.length>0 || sn.length>0 || !cOk || !dOk || !bOk;
 console.log(fail ? 'TRAJECTORY VALIDATION: FAIL' : 'TRAJECTORY VALIDATION: PASS');
 process.exit(fail?1:0);

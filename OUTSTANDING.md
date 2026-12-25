@@ -5,37 +5,36 @@ item is settled or a new one turns up. Last updated 2026-12-25.
 
 ## A. Needs Mark's decision
 1. **Shot types** (stinger, knockdown, flop): the launch and spin are presumed, and the distance follows from them.
-2. **Sim Golf's Shape Nine** counts a shot as high at 12% above stock height; a high 7-iron is now about 9% above.
-3. **Lies**: rough 6, bunker 8, hardpan 4, sitting down 8, buried 12 are presumed sizes at 150, now in proportion. One
+2. **Lies**: rough 6, bunker 8, hardpan 4, sitting down 8, buried 12 are presumed sizes at 150, now in proportion. One
    published test has a ball down in the rough 21 yd short of 160. Their lower spin is not counted.
-4. **G, S and X heights** come out at 82, 72 and 44 ft from their carries. They would need a higher launch to reach 90.
+3. **G, S and X heights** come out at 82, 72 and 44 ft from their carries. They would need a higher launch to reach 90.
 
 ## B. Needs measuring (TrackMan or course)
-5. **Crosswind drift.** No measured figures are published, only rules of thumb of 1 to 1.2 yd per mph. The
+4. **Crosswind drift.** No measured figures are published, only rules of thumb of 1 to 1.2 yd per mph. The
    model gives 1.3 (wedge) to 1.8 (driver). Check: a full 7-iron in a steady 10 mph crosswind should move ~15 yd.
-6. **Driver in strong wind.** At 30 mph into, Ping's two published figures are -75 and -55 (model -60).
+5. **Driver in strong wind.** At 30 mph into, Ping's two published figures are -75 and -55 (model -60).
    Downwind the model is about 10% light on the driver.
-7. **Part swings under ~70 yd in wind.** Distance change is a yard or two and its direction is not reliable;
+6. **Part swings under ~70 yd in wind.** Distance change is a yard or two and its direction is not reliable;
    shown as 0 where the sign would be wrong. Their launch and spin are estimates.
-8. **Part-swing rungs.** All but the S 9:00 are unmeasured; G 9:00 / 8:00 (76 / 50) are out of line with P and X.
+7. **Part-swing rungs.** All but the S 9:00 are unmeasured; G 9:00 / 8:00 (76 / 50) are out of line with P and X.
    The Ladder Test measures them.
-9. **Stock ball speed, launch, spin, apex and Vert. Face** are worked back from carry, not measured (marked fitted). Driver
+8. **Stock ball speed, launch, spin, apex and Vert. Face** are worked back from carry, not measured (marked fitted). Driver
    attack 3 up is what its launch and spin imply. A TrackMan import replaces them, and sharpens the wind numbers too.
-10. **S wedge** Horiz. Face blank and path -5.
-11. **Woods' roll** (25 / 20 / 15 yd) needs a firm fairway: the Lab's own estimate, a green's, is 10 / 7 / 6.
+9. **S wedge** Horiz. Face blank and path -5.
+10. **Woods' roll** (25 / 20 / 15 yd) needs a firm fairway: the Lab's own estimate, a green's, is 10 / 7 / 6.
 
 ## C. Known limits of the wind model
-12. One steady wind for the whole flight (as TrackMan's tables): no gusts, no change with height, no shelter
+11. One steady wind for the whole flight (as TrackMan's tables): no gusts, no change with height, no shelter
     from trees. Head-height wind is usually about a third lighter than what the ball flies through.
-13. The roll part of every number is the Lab's green estimate from landing angle and spin, not measured.
-14. Dispersion does not widen into the wind (Ping: about 7% per 10 mph for a driver).
-15. Short Game has no wind. Play, the round plan and the caddy book never will: Rule 4.3a.
-16. Slope assumes you swing with the hill. Ball below the feet is counted at half of ball above (presumed); the flyer
+12. The roll part of every number is the Lab's green estimate from landing angle and spin, not measured.
+13. Dispersion does not widen into the wind (Ping: about 7% per 10 mph for a driver).
+14. Short Game has no wind. Play, the round plan and the caddy book never will: Rule 4.3a.
+15. Slope assumes you swing with the hill. Ball below the feet is counted at half of ball above (presumed); the flyer
     (40% less spin, 2.5 degrees more launch) rests on two small published tests.
-17. Air density may still be a little strong around a mile up.
+16. Air density may still be a little strong around a mile up.
 
 ## D. Layout
-18. Small buttons on Current Gamers; long Pre-Shot and App & Data pages; Sim Golf's old "Games tab" wording;
+17. Small buttons on Current Gamers; long Pre-Shot and App & Data pages; Sim Golf's old "Games tab" wording;
     a Ladder Test link from Approach.
 
 ## Settled
@@ -59,3 +58,4 @@ item is settled or a new one turns up. Last updated 2026-12-25.
   above or below the feet starts and curves by geometry. Roll counted. Both pages tested to agree. The strategy
   engine's rough and sand cost is in proportion to the shot too.
 - 2026-12-25 High shot set to 3.5 degrees above stock, about one more club (Mark). It was a third more launch.
+- 2026-12-25 Shape Nine judges low, stock and high by launch angle, 2 degrees either side of stock (was 12% of height).

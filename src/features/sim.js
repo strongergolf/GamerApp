@@ -10,7 +10,7 @@
 //             the shots, compared with the bag and applied to it on request. Captured data.
 //   GAMES     Sim Round   a TrackMan virtual-course round logged shot by shot for strokes gained;
 //                         head to head it is scored against each player's own expected score.
-//             Shape Nine  nine called shots with one club, scored from TrackMan's Curve and Height.
+//             Shape Nine  nine called shots with one club, scored from TrackMan's Curve and Launch Angle.
 //             Ladder Test targets drawn from your own partial-swing ladder; scores distance
 //                         control and offers to correct the ladder from what you carried.
 // The practice combines (Games tab) stay where they are; these are the simulator's own.
@@ -437,7 +437,7 @@ const SIM_GAMES = {
   round: { label:'Sim Round', icon:'⛳', hcp:true,
     blurb:'Play any TrackMan course and log each shot: where it was played from and how far from the hole. Strokes gained by category at the end. Head to head, each player is measured against their own expected score, so it is fair at any handicap.' },
   shape: { label:'Shape Nine', icon:'⇄', hcp:false,
-    blurb:'Nine called shots with one club: low, stock and high, each drawn, straight and faded. Score each from TrackMan’s Curve and Height. A point for the shape, a point for the height.' },
+    blurb:'Nine called shots with one club: low, stock and high, each drawn, straight and faded. Score each from TrackMan’s Curve and Launch Angle. A point for the shape, a point for the height, judged by launch.' },
   ladder:{ label:'Ladder Test', icon:'≡', hcp:false,
     blurb:'Targets drawn from your own partial-swing ladder: the club, the swing, and the number your ladder says it carries, each hit two or three times in random order. Score how close you carry it, then put what you actually carried back into the ladder.' }
 };
@@ -628,8 +628,10 @@ function simRoundResultHTML(){
 /* ---------- SHAPE NINE ----------
    Tiger's nine-shot drill as a game. The shape point: TrackMan's Curve, against a threshold of
    3% of the club's carry (3 yd minimum). A draw curves toward the trail side, so left for a
-   right-hander. The height point: max height against the club's stock height from the bag,
-   low under 88%, high over 112%. */
+   right-hander. The height point: LAUNCH ANGLE against the club's stock launch from the bag, 2 degrees
+   or more under is low, 2 or more over is high (2026-12-25; it was max height, but a wedge launched
+   higher does not peak higher, so its high shots could never count). */
+const SIM_LAUNCH_BAND=2;
 const SIM_SHAPES=['draw','straight','fade'], SIM_HEIGHTS=['low','mid','high'];
 const SIM_SH_LBL={draw:'Draw', straight:'Straight', fade:'Fade', low:'Low', mid:'Stock', high:'High'};
 function simShapeStart(){
@@ -642,7 +644,7 @@ function simShapeSet(f,v){ const g=simG('shape'); if(g.started) return; g[f]=v; 
 function simShapeIn(p,i,f,v){
   const g=simG('shape'); const s=g.shots[p][i]=g.shots[p][i]||{};
   if(f==='side'){ s.side=v; }
-  else { const n=parseFloat(v); s[f]=isFinite(n)&&n>=0 ? (f==='curve'?fromDisplay('distance',n):fromDisplay('short',n)) : null; }
+  else { const n=parseFloat(v); s[f]=isFinite(n)&&n>=0 ? (f==='curve'?fromDisplay('distance',n):n) : null; }
   saveState();
   if(f==='side') buildSim();
   else { const el=document.getElementById('sim-shape-tot'); if(el) el.innerHTML=simShapeTotHTML(g);
@@ -650,17 +652,20 @@ function simShapeIn(p,i,f,v){
 }
 function simShapeStock(g,p){
   const p1=(STATE.performance[g.club]||{});
-  if(p===1 && parseFloat(g.p2ht)>0) return fromDisplay('short', parseFloat(g.p2ht));
-  return p1.ht||null;
+  if(p===1 && parseFloat(g.p2la)>0) return parseFloat(g.p2la);
+  return p1.launch||null;
 }
 function simShapeScore(g,p,i){
-  const s=(g.shots[p]||[])[i], c=g.calls[i]; if(!s||s.curve==null||!s.side||s.ht==null) return null;
+  const s=(g.shots[p]||[])[i], c=g.calls[i]; if(!s||s.curve==null||!s.side||(s.la==null&&s.ht==null)) return null;
   const carry=(STATE.performance[g.club]||{}).carry||150, T=Math.max(3, 0.03*carry);
   const lh=p===0 ? ((STATE.profile&&STATE.profile.handedness)==='LH') : !!g.p2lh;
   const signed=(s.side==='L'?-1:1)*s.curve, toTrail=lh?signed:-signed;   /* + = curving toward the trail side: a draw */
   const shapeOk = c.sh==='straight' ? Math.abs(signed)<=T : c.sh==='draw' ? toTrail>T : -toTrail>T;
   const st=simShapeStock(g,p); let htOk=false;
-  if(st){ const r=s.ht/st; htOk = c.ht==='low' ? r<0.88 : c.ht==='high' ? r>1.12 : (r>=0.88&&r<=1.12); }
+  const is=(low,high)=> c.ht==='low' ? low : c.ht==='high' ? high : !low&&!high;
+  if(s.la!=null){ if(st){ const d=Math.round((s.la-st)*10)/10; htOk=is(d<=-SIM_LAUNCH_BAND, d>=SIM_LAUNCH_BAND); } }
+  else { const h=p===1&&parseFloat(g.p2ht)>0?fromDisplay('short',parseFloat(g.p2ht)):(STATE.performance[g.club]||{}).ht;   /* a shot entered before the change */
+    if(h) htOk=is(s.ht/h<0.88, s.ht/h>1.12); }
   return (shapeOk?1:0)+(htOk?1:0);
 }
 function simShapeTotHTML(g){
@@ -675,10 +680,10 @@ function simShapeHTML(){
     return `${simGameHead(k)}<p class="pm-note">${SIM_GAMES[k].blurb}</p>
       <div class="sim-card">
         <label class="pm-field">Club<select onchange="simShapeSet('club', this.value)"><option value="">Choose</option>${clubs.map(c=>`<option value="${escapeHtml(c.id)}"${g.club===c.id?' selected':''}>${escapeHtml(c.label)}${c.loft?' · '+String(c.loft).replace(/°/g,'')+'°':''}</option>`).join('')}</select></label>
-        ${g.club?`<p class="pm-note">Stock height ${p.ht?`<b>${toDisplay('short',p.ht,0)} ${unitLabel('short')}</b>`:'not in your bag yet'} · a shape needs ${ydNum(Math.max(3,0.03*(p.carry||150)))} ${ydUnit()} of curve.</p>`:''}
+        ${g.club?`<p class="pm-note">Stock launch ${p.launch?`<b>${p.launch}°</b>: low is ${+(p.launch-SIM_LAUNCH_BAND).toFixed(1)}° or under, high ${+(p.launch+SIM_LAUNCH_BAND).toFixed(1)}° or over`:'not in your bag yet'} · a shape needs ${ydNum(Math.max(3,0.03*(p.carry||150)))} ${ydUnit()} of curve.</p>`:''}
         <div class="sim-modes">${[[false,'In order'],[true,'Random order']].map(([v,l])=>`<button type="button" class="${!!g.random===v?'on':''}" onclick="simShapeSet('random', ${v})">${l}</button>`).join('')}</div>
         ${simPlayersHTML(k,g)}
-        ${g.mode==='vs'?`<label class="pm-field">${escapeHtml(simPName(g,1))}: stock height with this club, ${unitLabel('short')} (blank = yours)<input type="number" inputmode="numeric" class="sim-text" value="${escapeHtml(String(g.p2ht||''))}" onchange="simShapeSet('p2ht', this.value)"></label>
+        ${g.mode==='vs'?`<label class="pm-field">${escapeHtml(simPName(g,1))}: stock launch with this club, degrees (blank = yours)<input type="number" inputmode="decimal" step="0.1" class="sim-text" value="${escapeHtml(String(g.p2la||''))}" onchange="simShapeSet('p2la', this.value)"></label>
           <label class="pm-plan-use"><input type="checkbox"${g.p2lh?' checked':''} onchange="simShapeSet('p2lh', this.checked)"> ${escapeHtml(simPName(g,1))} is left-handed</label>`:''}
         <button type="button" class="btn btn-primary pm-go" onclick="simShapeStart()">Start</button>
       </div>`;
@@ -689,10 +694,10 @@ function simShapeHTML(){
         return `<div class="sim-call-p">${simNP(g)>1?`<span class="sim-call-n">${escapeHtml(simPName(g,p))}</span>`:''}
           <div class="sim-lr">${['L','R'].map(sd=>`<button type="button" class="${s.side===sd?'on':''}" onclick="simShapeIn(${p},${i},'side','${sd}')">${sd}</button>`).join('')}</div>
           <input type="number" inputmode="decimal" min="0" value="${s.curve!=null?ydNum(s.curve):''}" placeholder="curve" onchange="simShapeIn(${p},${i},'curve',this.value)" aria-label="Curve">
-          <input type="number" inputmode="decimal" min="0" value="${s.ht!=null?toDisplay('short',s.ht,0):''}" placeholder="height" onchange="simShapeIn(${p},${i},'ht',this.value)" aria-label="Max height">
+          <input type="number" inputmode="decimal" min="0" step="0.1" value="${s.la!=null?s.la:''}" placeholder="launch°" onchange="simShapeIn(${p},${i},'la',this.value)" aria-label="Launch angle, degrees">
           <b class="sim-pts" id="sim-sp-${p}-${i}">${v==null?'':v}</b></div>`; }).join('')}
     </div>`).join('');
-  return `${simGameHead(k)}<p class="pm-note">${escapeHtml(club?club.label:'')} · the curve's side and size in ${ydUnit()}, and the max height in ${unitLabel('short')}, from the TrackMan screen.</p>
+  return `${simGameHead(k)}<p class="pm-note">${escapeHtml(club?club.label:'')} · the curve's side and size in ${ydUnit()}, and the launch angle, from the TrackMan screen.${simShapeStock(g,0)?` Stock ${simShapeStock(g,0)}°: low is ${+(simShapeStock(g,0)-SIM_LAUNCH_BAND).toFixed(1)}° or under, high ${+(simShapeStock(g,0)+SIM_LAUNCH_BAND).toFixed(1)}° or over.`:''}</p>
     <div class="sim-tot" id="sim-shape-tot">${simShapeTotHTML(g)}</div>
     ${rows}
     <div class="pm-plan-row"><button type="button" class="btn btn-primary pm-plan-btn" onclick="simShapeFinish()">Finish</button>
