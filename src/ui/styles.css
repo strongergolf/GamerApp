@@ -1585,7 +1585,7 @@ body.theme-dark .bfc-gap.ok{color:var(--green2);background:rgba(0,133,63,.16)}
 .bfc-fitted{grid-column:1/-1;font-family:ui-monospace,monospace;font-size:.56rem;color:var(--gold2);
   text-transform:uppercase;letter-spacing:.06em}
 .bfc-fitted button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;
-  font-family:inherit;font-size:inherit;text-transform:none;letter-spacing:0;padding:0 0 0 6px}
+  font-family:inherit;font-size:.68rem;text-transform:none;letter-spacing:0;padding:0 12px;min-height:38px;min-width:52px}
 @media(max-width:480px){.bfc-row{grid-template-columns:1fr}.bfc-club{grid-column:1/-1}}
 
 /* ---- HOLE OVERLAY LAYOUT (2026-10): title line, layers, map sized to the screen, sheet ---- */
@@ -3333,3 +3333,27 @@ body.theme-dark .hm6-play:not(.live){background:radial-gradient(120% 140% at 100
 .drv-how{flex:1 0 100%;margin:4px 0 2px;font:400 .78rem/1.45 Arial,sans-serif;color:var(--ink2)}
 @media(min-width:720px){.drv-opt-zones .drv-zone{flex:1 1 0}}
 @media(max-width:560px){.drv-opt-body{flex-direction:column;align-items:stretch}.drv-result-display{flex:none}}
+
+/* ---- FOLDS (2026-12-25): long cards closed to one line that says what is set inside (foldHTML, ui/fold.js) ---- */
+.fold>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center;align-content:center;min-height:44px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:'▸';grid-column:2;grid-row:1/span 2;color:var(--muted);font-size:.9rem}
+.fold[open]>summary::after{content:'▾'}
+.fold-t{grid-column:1;font-family:Arial,sans-serif;font-size:.86rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);line-height:1.25}
+.fold-s{grid-column:1;font-family:Arial,sans-serif;font-size:.74rem;color:var(--muted);line-height:1.35;margin-top:2px}
+.fold-s:empty{display:none}
+.profile-card.fold{padding-top:8px;padding-bottom:8px}
+.profile-card.fold[open]{padding-bottom:16px}
+.fold[open]>summary{margin-bottom:10px}
+.ps-step{border-top:1px solid var(--border);margin-top:8px;padding-top:4px}
+.ps-step .fold-t{font-size:.8rem;letter-spacing:.02em;text-transform:none;color:var(--ink)}
+.ps-step+.edit-subhead{border-top:1px solid var(--border);padding-top:12px;margin-top:8px}
+
+/* ---- Room for a thumb on Your Clubs, Pre-Shot and App & Data ---- */
+:is(#page-specs,#page-backups,#page-preshot,#page-reference) :is(.btn,.print-btn,.pm-dc-undo,.edit-field input,.edit-field select){min-height:38px}
+:is(#page-specs,#page-backups,#page-preshot,#page-reference) .print-btn{font-size:.66rem;border-radius:19px;padding:3px 14px}
+#page-preshot .sgv-reset{min-height:38px;padding-left:14px;padding-right:14px}
+#page-specs .bfc-lever{min-height:38px}
+#page-reference #escmp-toggle{display:block;border:0;border-radius:0;overflow:visible;margin-top:10px}
+#page-reference .escmp-btns{flex-wrap:wrap;overflow:visible}
+#page-reference .escmp-btns .unit-btn{min-height:38px;flex:1 1 40%}

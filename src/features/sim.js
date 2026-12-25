@@ -13,7 +13,7 @@
 //             Shape Nine  nine called shots with one club, scored from TrackMan's Curve and Launch Angle.
 //             Ladder Test targets drawn from your own partial-swing ladder; scores distance
 //                         control and offers to correct the ladder from what you carried.
-// The practice combines (Games tab) stay where they are; these are the simulator's own.
+// The practice combines (Practice Golf) stay where they are; these are the simulator's own.
 
 /* ==================== STATE ==================== */
 function simState(){
@@ -481,7 +481,7 @@ function simGamesHTML(){
     return `<button type="button" class="sim-game" onclick="simGameOpen('${k}')"><span class="sim-game-i" aria-hidden="true">${G.icon}</span>
       <span><b>${G.label}${g&&g.started?' <em>in progress</em>':''}</b><i>${G.blurb}</i></span></button>`; }).join('');
   const H=S.history.slice(-8).reverse();
-  return `<p class="pm-note sim-lead">Games for the TrackMan bay that its own programs do not have, scored the way the rest of this app scores. The practice combines are still on the Games tab.</p>
+  return `<p class="pm-note sim-lead">Games for the TrackMan bay that its own programs do not have, scored the way the rest of this app scores. The practice combines are in Practice Golf.</p>
     ${cards}
     ${H.length?`<div class="sim-card"><h3>Recent</h3>${H.map(h=>`<div class="sim-hist"><b>${SIM_GAMES[h.game]?SIM_GAMES[h.game].label:h.game}</b>
       <span>${h.res.map(r=>`${escapeHtml(r.name)} <b>${escapeHtml(r.score)}</b>${r.extra?` <i>${escapeHtml(r.extra)}</i>`:''}`).join(' · ')}</span>

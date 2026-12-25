@@ -264,6 +264,7 @@ async function psExportPlayers(ids){
   const name = players.length===1 ? `strongergolf-${psSlug(players[0].name)}-${psDay(Date.now())}.json` : `strongergolf-all-players-${psDay(Date.now())}.json`;
   psDownload(name, JSON.stringify(psEnvelope(players), null, 1), 'application/json');
   players.forEach(p=>{ try{ localStorage.setItem('sg_backup:'+p.id, String(Date.now())); }catch(_){} });
+  psRenderCard();   /* the date beside Backup */
 }
 /* TrackMan shots, every session, as one sheet */
 function psExportTrackman(){
@@ -329,8 +330,7 @@ function psPaintCard(wrap, info){
       ${p.id===id?'':`<button type="button" class="pm-dc-undo" onclick="psSwitch('${p.id}')">Switch</button>`}
       <button type="button" class="pm-dc-undo" onclick="psRename('${p.id}')">Rename</button>
       ${p.id===id?'':`<button type="button" class="pm-dc-undo" onclick="psDeleteProfile('${p.id}')" aria-label="Delete ${escapeHtml(psNameOf(p))}">✕</button>`}</div>`).join('');
-  wrap.innerHTML=`<div class="profile-card ps-card">
-      <h3>Your Data <span class="card-sub">where it lives, its history, and how to take it with you</span></h3>
+  wrap.innerHTML=foldHTML('yourdata', 'Your Data', `${P.length>1?`${P.length} players`:escapeHtml(psActiveName())} · history, players, exports, cloud`, `
       <div class="ps-sec"><h4>On this device</h4>
         <div class="rd-chips">
           <span>${escapeHtml(psActiveName())} <b>${psBytes(json.length)}</b></span>
@@ -358,8 +358,9 @@ function psPaintCard(wrap, info){
           <label class="btn">⬆ Import<input type="file" accept=".json,application/json" hidden onchange="psImportFile(this)"></label>
         </div>
         <p class="pm-note">The JSON is everything, and restores the app exactly; it is plain, documented JSON (format "${PS_EXPORT_FORMAT}"), readable without this app. The CSVs are for spreadsheets and other tools.</p></div>
-      <div id="sg-cloud-wrap"></div>
-    </div>`;
+      <div id="sg-cloud-wrap"></div>`, 'profile-card ps-card');
+  const age=document.getElementById('backup-age');
+  if(age){ let t=0; try{ t=+localStorage.getItem('sg_backup:'+id)||0; }catch(_){} age.textContent=t?`last one ${new Date(t).toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'})}`:'none made yet'; }
   if(typeof sgCloudRender==='function') sgCloudRender();
 }
 

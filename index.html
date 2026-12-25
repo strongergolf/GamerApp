@@ -94,6 +94,7 @@
   <!-- 4. Distance Matrix — at-a-glance, very bottom of the tab -->
   <div class="section-label" style="display:flex;align-items:center;justify-content:space-between;gap:10px">Distance Matrix — Carry &amp; TTL <button class="print-btn" onclick="printMatrix('approach')">⎙ Print</button></div>
   <div class="partials-table-wrap"><table class="partials" id="partials-table"></table></div>
+  <div class="help-xlink"><button type="button" onclick="rdPlanGo('sim:ladder')">Measure these swings on TrackMan: the Ladder Test<span class="hm2-chev" aria-hidden="true">›</span></button></div>
 </div>
 
 <!-- SHORT GAME -->
@@ -478,18 +479,26 @@
 <!-- MY APP -->
 <div id="page-reference" class="page">
   <div class="section-label" style="margin-top:0">App &amp; Data Settings</div>
-  <div id="imagery-wrap"></div>
-  <p class="intro-note">App-level preferences — separate from your golfer profile (that lives under <strong>Golfer Profile</strong>). The StrongerGolf vocabulary &amp; launch-monitor cross-map live in <strong>Help &amp; FAQ</strong>.</p>
+  <!-- Order (2026-12-25): what gets used first. The long cards are folds (ui/fold.js) that say on the closed line
+       what is set inside. Backup and Restore stay in the open: the Home footer points here for them. -->
+  <div class="profile-card">
+    <h3>Backup <span class="card-sub" id="backup-age"></span></h3>
+    <p class="gen-note">Everything, for the loaded player, in one file. Keep it somewhere other than this device.</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="exportData()">Backup JSON</button>
+      <button class="btn" onclick="triggerImportFile()">Restore</button>
+      <input type="file" id="import-file" accept="application/json" style="display:none" onchange="importData(event)">
+    </div>
+  </div>
   <div class="profile-card">
     <h3>Appearance</h3>
     <div class="set-row">
       <div><div class="set-label">Dark mode</div><div class="set-sub">Easier on the eyes indoors / at night.</div></div>
       <label class="set-switch"><input type="checkbox" id="set-dark" onchange="sgToggleTheme(this.checked)"><span class="set-slider"></span></label>
     </div>
-    <div class="set-row set-row-stack">
-      <div><div class="set-label">Units</div><div class="set-sub">Set each kind of measurement independently — golf in yards while the weather is in °C, if that is how you think. Stored values never change; only what you see.</div></div>
-      <div class="unit-toggle" id="unit-toggle"></div>
-    </div>
+    <details class="fold ps-step" id="fold-units" ontoggle="foldState.units=this.open"><summary><span class="fold-t">Units</span><span class="fold-s" id="fold-s-units"></span></summary>
+      <div class="set-row set-row-stack"><div class="unit-toggle" id="unit-toggle"></div></div>
+    </details>
   </div>
   <!-- Its own card: this is not an appearance preference. It changes the benchmark every
        expected-shots and strokes-gained figure in the app is read against, which is a
@@ -499,11 +508,12 @@
     <p class="gen-note">The benchmark every &ldquo;Shots Expected&rdquo; and strokes-gained figure is measured against, across the whole app. Your own numbers always come from <em>your</em> handicap and stats — this only sets what sits beside them.</p>
     <div class="unit-toggle" id="escmp-toggle"></div>
   </div>
+  <!-- Where the data lives, its history, other players, export, and the cloud (state/storage.js, state/cloud.js). -->
+  <div id="sg-data-wrap"></div>
   <!-- One page that answers "what is feeding the model, and how good is that data". Built in
        JS (buildMyData) because the list of sources is going to keep growing. -->
   <div id="mydata-wrap"></div>
-  <!-- Where the data lives, its history, other players, export, and the cloud (state/storage.js, state/cloud.js). -->
-  <div id="sg-data-wrap"></div>
+  <div id="imagery-wrap"></div>
 </div>
 
 <div class="toast" id="toast"></div>

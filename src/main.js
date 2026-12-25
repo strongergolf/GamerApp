@@ -16,6 +16,7 @@
    CLAUDE.md for the recommended sequence.
    ============================================================ */
 
+import './ui/fold.js';
 import './data/defaults.js';
 import './state/store.js';
 import './state/storage.js';

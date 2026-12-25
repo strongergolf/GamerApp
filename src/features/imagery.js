@@ -86,8 +86,7 @@ function buildImagery(){
   const status = dev ? 'On · using the key saved on this device'
                : app ? 'On · using the app’s key'
                : 'Off · no key yet';
-  w.innerHTML=`<div class="profile-card img-card">
-      <h3>Map imagery</h3>
+  w.innerHTML=foldHTML('imagery', 'Map imagery', status, `
       <p class="set-sub">Aerial photos under every georeferenced hole, on the Plan page and the Play map: Esri World Imagery. The mapped shapes stay on top as outlines.</p>
       <div class="img-status${dev||app?' on':''}">${status}</div>
       <div class="img-row">
@@ -96,8 +95,7 @@ function buildImagery(){
         ${dev?`<button type="button" class="btn" onclick="imgClearKey()">Remove</button>`:''}
         <button type="button" class="btn" onclick="imgTest()">Test</button>
       </div>
-      <div id="img-test" class="img-test"></div>
-    </div>`;
+      <div id="img-test" class="img-test"></div>`, 'profile-card img-card');
 }
 function imgSaveKey(){
   const v=((document.getElementById('img-key')||{}).value||'').trim();

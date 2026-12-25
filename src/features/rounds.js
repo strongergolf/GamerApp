@@ -232,10 +232,10 @@ function rdPriorityHTML(D, S){
   const avg=RD_CATS.map(([k,l])=>({k, l, v:rdMean(D.filter(d=>d.per18).map(d=>d.per18[k]))})).filter(x=>x.v!=null);
   if(!avg.length) return '';
   const worst=avg.slice().sort((a,b)=>a.v-b.v)[0];
-  const tools={ ott:'the Driver combine (Games → Practice) and Shape Nine (Sim)',
-                app:'the Irons and Wedges combines (Games → Practice) and the Ladder Test (Sim)',
+  const tools={ ott:'the Driver combine (Practice Golf) and Shape Nine (Sim)',
+                app:'the Irons and Wedges combines (Practice Golf) and the Ladder Test (Sim)',
                 arg:'the Short Game tab’s setup model, then the Wedges combine from 30–45 yd',
-                putt:'the Putting combine (Games → Practice)' };
+                putt:'the Putting combine (Practice Golf)' };
   let detail='';
   if(worst.k==='app'){ const B=rdBand(S.filter(s=>s.cat==='app'), [[50,100,'50–100'],[100,150,'100–150'],[150,200,'150–200'],[200,9e9,'200+']], 'yd').filter(b=>b.n>=3).sort((a,b)=>a.sg-b.sg)[0]; if(B) detail=` Inside it, ${B.lbl} ${ydUnit()} costs the most: ${rdSg(B.sg)} a shot over ${B.n}.`; }
   if(worst.k==='putt'){ const F=S.filter(s=>s.cat==='putt'); const B=rdBand(F.map(s=>Object.assign({},s,{ft:s.yd*3})), [[0,6,'inside 6 ft'],[6,20,'6–20 ft'],[20,9e9,'20 ft and longer']], 'ft').filter(b=>b.n>=4).sort((a,b)=>a.sg-b.sg)[0]; if(B) detail=` Inside it, ${B.lbl} costs the most: ${rdSg(B.sg)} a putt over ${B.n}.`; }

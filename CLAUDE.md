@@ -33,6 +33,7 @@ src/
   ui/
     styles.css          ← all CSS (design tokens + component styles)
     nav.js              ← navigation, toast, renderAll() orchestrator, init helpers
+    fold.js     ← long cards closed to one line saying what is set (`foldHTML`, `foldSum`); loaded first
   data/
     defaults.js         ← DEFAULT_DATA: Mark's Gamer Bag, performance, profile, swing tree
   state/

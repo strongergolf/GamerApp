@@ -951,8 +951,7 @@ function buildMyData(){
       <div class="src-body"><div id="${src.host}"></div></div>
     </details>`).join('');
   wrap.innerHTML=`
-    <div class="profile-card">
-      <h3>My Data <span class="card-sub">what is feeding the model, and how good it is</span></h3>
+    ${foldHTML('mydata', 'My Data', `${MY_DATA_SOURCES.length} sources feeding the model, and how good each is`, `
       <p class="gen-note">Anything measured earns <span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">Captured</span>; anything typed in earns <span class="sg-prov" style="color:var(--sky);background:rgba(26,90,170,.12)">Input</span>. Everything else is an app default, and says so. Calibrating a source replaces a default with your own golf.</p>
       <div class="src-list">${cards}</div>
       <!-- PROVENANCE was its own card saying what the badges above mean, and DATA a third one
@@ -962,17 +961,12 @@ function buildMyData(){
       <h4 class="mydata-sub">How every number is sourced</h4>
       <div class="help-xlink"><button type="button" onclick="helpGo('numbers')">What Captured, Verified, Synced, Input and Presumed mean — in Help &amp; FAQ<span class="hm2-chev" aria-hidden="true">›</span></button></div>
       <h4 class="mydata-sub">Where it lives</h4>
-      <p class="gen-note">All of it — bag, performance numbers, swing data, courses, rounds and profile — is saved in this device's database, with a history of snapshots, and in your own cloud if you turn it on. <b>Your Data</b>, below, has the details, other players on this device, and every export. Backup and restore also sit at the foot of <b>My Clubs</b>.</p>
+      <p class="gen-note">All of it — bag, performance numbers, swing data, courses, rounds and profile — is saved in this device's database, with a history of snapshots, and in your own cloud if you turn it on. <b>Your Data</b>, above, has the details, other players on this device, and every export. Backup and Restore are at the top of this page and at the foot of <b>Your Clubs</b>.</p>
       <div class="btn-row">
-        <button class="btn" onclick="exportData()">Backup JSON</button>
-        <button class="btn" onclick="triggerImportFile()">Restore</button>
         <button class="btn" onclick="exportClubsCsv()">Clubs CSV</button>
         <button class="btn" onclick="resetData()">Reset to Demo</button>
-        <input type="file" id="import-file" accept="application/json" style="display:none" onchange="importData(event)">
-      </div>
-    </div>
-    <div class="profile-card">
-      <h3>Connected Sources <span class="card-sub">launch monitor, TPI, 3D motion — verify to earn Captured</span></h3>
+      </div>`)}
+    ${foldHTML('sources', 'Connected Sources', 'launch monitor, TPI, 3D motion: coming soon', `
       <p class="gen-note">Connect a source, confirm it's your account, and StrongerGolf folds the session into your data with a <span class="sg-prov" style="color:var(--green);background:rgba(0,133,63,.12)">Captured</span> badge. Sessions are weighted (a 50-ball block on one club ≠ 50 independent shots) and tracked over time for trends.</p>
       <div class="prov-legend" style="margin-bottom:10px">
         <div class="prov-legend-item"><b style="color:var(--ink)">Trackman / Foresight / FlightScope</b> — shot-by-shot ball &amp; club data</div>
@@ -980,8 +974,7 @@ function buildMyData(){
         <div class="prov-legend-item"><b style="color:var(--ink)">MindTrak</b> — focus / arousal data</div>
         <div class="prov-legend-item"><b style="color:var(--ink)">GEARS / 3D motion</b> — kinematic-sequence capture</div>
       </div>
-      <div class="btn-row"><button class="btn" disabled style="opacity:.55;cursor:not-allowed">Connect a source — coming soon</button></div>
-    </div>`;
+      <div class="btn-row"><button class="btn" disabled style="opacity:.55;cursor:not-allowed">Connect a source — coming soon</button></div>`)}`;
   MY_DATA_SOURCES.forEach(src=>{ try{ src.render(); }catch(e){} });
   if(typeof psRenderCard==='function') psRenderCard();
   buildUnitToggle();
@@ -1133,6 +1126,7 @@ function buildUnitToggle(){
       <div class="unit-row-btns">${btn('imperial',cfg.imperial)}${btn('metric',cfg.metric)}</div>
     </div>`;
   }).join('');
+  foldSum('units', allImperial?'all imperial':allMetric?'all metric':'mixed: '+groups.map(g=>UNIT_SETTINGS[g][unitSysFor(g)]).join(' · '));
   el.innerHTML=`
     <div class="unit-all">
       <span class="unit-all-lbl">Set everything</span>

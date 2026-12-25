@@ -160,6 +160,8 @@ function pseRow(v){ const idx=pseGet(v.key);
       <div class="sgv-eff pse-eff" data-key="${v.key}">${pseEffText(v)}</div>
     </div>`;
 }
+const PSE_FOLD={'Set club in place':'pse3','Grip the club':'pse4','Set upper body':'pse5','Set lower body':'pse6'};
+const pseSecSum=sec=>PSE_VARS.filter(v=>v.sec===sec&&pseGet(v.key)!==2).map(v=>`${v.label}: ${v.opts[pseGet(v.key)].toLowerCase()}`).join(' · ')||'neutral';
 function pseHowHTML(){
   const rows=PSE_VARS.map(v=>`<div style="margin:7px 0"><b style="color:var(--ink);font-family:Arial,sans-serif;font-size:.8rem">${v.label}</b> <span style="color:var(--muted);font-family:ui-monospace,monospace;font-size:.56rem;text-transform:uppercase;letter-spacing:.04em">${v.sec}</span><br><span style="color:var(--ink2);font-size:.78rem;line-height:1.5">${v.desc}</span></div>`).join('');
   return `<details class="defs-dropdown" style="margin-top:12px"><summary>How these work — theory &amp; sources</summary>
@@ -172,6 +174,7 @@ function pseSetIdx(key,val){ pseIdx[key]=Math.max(0,Math.min(4,Math.round(parseF
 function pseRefresh(){
   PSE_VARS.forEach(v=>{ const c=document.querySelector(`.pse-cur[data-key="${v.key}"]`), e=document.querySelector(`.pse-eff[data-key="${v.key}"]`);
     if(c) c.textContent=v.opts[pseGet(v.key)]; if(e) e.innerHTML=pseEffText(v); });
+  Object.keys(PSE_FOLD).forEach(sec=>foldSum(PSE_FOLD[sec], pseSecSum(sec)));
   const ro=document.getElementById('pse-readout'); if(ro) ro.innerHTML=pseReadoutInner();
 }
 function pseResetSetup(){ PSE_VARS.forEach(v=>{ pseIdx[v.key]=2; const r=document.querySelector(`.pse-range[data-key="${v.key}"]`); if(r) r.value=2; }); pseRefresh(); }
@@ -254,18 +257,21 @@ const PS_TERMS=[
 const PS_SUB='font-family:ui-monospace,monospace;font-size:.55rem;font-weight:400;color:var(--muted);text-transform:none';
 
 /* PLAN box 1 — Situational Considerations: frame the stakes before building the number. */
+/* the closed line: what has been chosen, in short words */
+const PS_SIT_SHORT={none:'free roll',score:'need a score',position:'need a position',cut:'making the cut',na:'not match play',square:'all square',up:'up',down:'down',dormie:'dormie',
+  mustwin:'must win',safe:'can play safe',individual:'individual',fourball:'fourball',foursomes:'foursomes',scramble:'scramble',shamble:'shamble',regular:'mid-round',protect:'protect the lead',
+  chase:'must attack',back9final:'back 9, final round'};
+const psSitSum=()=>['qualify','match','team','endgame'].map(k=>PS_SIT_SHORT[psSituation[k]]).filter(Boolean).join(' · ')||'nothing set';
+const psTgtSum=()=>PS_TGT.map(v=>v.opts[psTgtGet(v.key)]).join(' · ');
 function psSituationHTML(){
-  return `
-    <div class="profile-card" style="margin-top:0">
-      <h3>1 · Situational Considerations</h3>
+  return foldHTML('ps1', '1 · Situational Considerations', psSitSum(), `
       <p class="intro-note" style="margin:0 0 10px">Frame the shot before you build the number — the stakes shape your target and how much risk is worth it.</p>
       <div class="edit-grid">
         <div class="edit-field"><label>Qualifying — score / position</label>${psSelSit('qualify',[['','—'],['none','Not qualifying — free roll'],['score','Need a score'],['position','Need a position'],['cut','Making the cut']])}</div>
         <div class="edit-field"><label>Match play</label>${psSelSit('match',[['','—'],['na','Not match play'],['square','All square'],['up','Up in the match'],['down','Down in the match'],['dormie','Dormie'],['mustwin','Must win this hole'],['safe','Can play safe / concede']])}</div>
         <div class="edit-field"><label>Team format</label>${psSelSit('team',[['','—'],['individual','Individual'],['fourball','Fourball — best ball'],['foursomes','Foursomes — alternate shot'],['scramble','Scramble'],['shamble','Shamble']])}</div>
         <div class="edit-field"><label>End-game scenario</label>${psSelSit('endgame',[['','—'],['regular','Regular — mid-round'],['protect','Closing holes — protect lead'],['chase','Closing holes — must attack'],['back9final','Back 9, final round']])}</div>
-      </div>
-    </div>`;
+      </div>`);
 }
 /* PLAN box 2 — Target Selection: tee aim + approach target as 5-point sliders. */
 function psTgtRow(v){ const idx=psTgtGet(v.key);
@@ -281,14 +287,12 @@ function psTgtSetIdx(key,val){
   psTgtIdx[key]=Math.max(0,Math.min(4,Math.round(parseFloat(val)||0)));
   const v=PS_TGT.find(x=>x.key===key), c=document.querySelector(`.pstgt-cur[data-key="${key}"]`);
   if(v&&c) c.textContent=v.opts[psTgtGet(key)];
+  foldSum('ps2', psTgtSum());
 }
 function psTargetHTML(){
-  return `
-    <div class="profile-card">
-      <h3>2 · Target Selection <span style="${PS_SUB}">evolving · awaiting course-map overlay</span></h3>
+  return foldHTML('ps2', '2 · Target Selection', psTgtSum(), `
       ${PS_TGT.map(psTgtRow).join('')}
-      <p class="intro-note" style="margin:12px 0 0">Coming: overlay your <b>86% dispersion pattern</b> on the hole to auto-pick the aim that <b>avoids trouble &amp; minimises expected score</b> — tee aim favouring the shortest route to the pin, and an approach target that <b>minimises the chance of missing the green</b>, then the shortest expected putt. Powered by the Course Map.</p>
-    </div>`;
+      <p class="intro-note" style="margin:12px 0 0">Coming: overlay your <b>86% dispersion pattern</b> on the hole to auto-pick the aim that <b>avoids trouble &amp; minimises expected score</b> — tee aim favouring the shortest route to the pin, and an approach target that <b>minimises the chance of missing the green</b>, then the shortest expected putt. Powered by the Course Map.</p>`);
 }
 /* EXECUTE — the physical pre-shot routine, run top to bottom. Steps 1-2 & 7-9 are action
    reminders; steps 3-6 are 5-point sliders whose live effect on swing & ball flight is
@@ -296,20 +300,17 @@ function psTargetHTML(){
 function psExecuteHTML(){
   const head=t=>`<div class="edit-subhead">${t}</div>`;
   const note=t=>`<p class="gen-note" style="margin:0 0 4px">${t}</p>`;
-  const sliders=sec=>PSE_VARS.filter(v=>v.sec===sec).map(pseRow).join('');
+  /* each setup step closes to its settings: 'neutral', or what has been moved off it */
+  const step=(n,sec,intro)=>foldHTML(PSE_FOLD[sec], `${n} · ${sec}`, pseSecSum(sec), (intro||'')+PSE_VARS.filter(v=>v.sec===sec).map(pseRow).join(''), 'ps-step');
   return `
     <div class="profile-card" style="margin-top:0">
       <h3>Physical Pre-Shot Routine <span style="${PS_SUB}">run in order · live setup effects</span></h3>
       ${head('1 · Practice swing / bump')}${note('Rehearse the feel, tempo and low-point of the exact shot you just planned.')}
       ${head('2 · Intermediate target')}${note('Pick a spot a few feet in front of the ball, on the line to your distant TARGET — you aim to this, not the target itself.')}
-      ${head('3 · Set club in place')}${note('Sole the club and <b>aim the FACE at the intermediate target</b>, then set your hands for the intended shaft lean.')}
-      ${sliders('Set club in place')}
-      ${head('4 · Grip the club')}
-      ${sliders('Grip the club')}
-      ${head('5 · Set upper body')}
-      ${sliders('Set upper body')}
-      ${head('6 · Set lower body')}
-      ${sliders('Set lower body')}
+      ${step(3,'Set club in place', note('Sole the club and <b>aim the FACE at the intermediate target</b>, then set your hands for the intended shaft lean.'))}
+      ${step(4,'Grip the club')}
+      ${step(5,'Set upper body')}
+      ${step(6,'Set lower body')}
       ${head('7 · Waggle &amp; look')}${note('Waggle to stay athletic and free of tension; take one last look down the line at the TARGET in the distance.')}
       ${head('8 · Backswing Trigger')}${note('Use your TRIGGER (forward press, kick-in, breath) to start the takeaway — then commit, no second-guessing.')}
       ${head('9 · Release')}${note('Let it go — a free, full RELEASE of the clubhead through the ball to a balanced, held finish. Trust the plan; no steering.')}
@@ -363,7 +364,7 @@ const psField=(label,inner)=>`<div class="edit-field" style="grid-column:1/-1"><
 const psSel=(key,opts)=>`<select onchange="psSet('${key}',this.value,true)">`+
   opts.map(o=>`<option value="${o[0]}"${psShot[key]===o[0]?' selected':''}>${o[1]}</option>`).join('')+`</select>`;
 /* Situational-considerations selects — stored only (not part of the yardage maths). */
-function psSetSit(key,val){ psSituation[key]=val; }
+function psSetSit(key,val){ psSituation[key]=val; foldSum('ps1', psSitSum()); }
 const psSelSit=(key,opts)=>`<select onchange="psSetSit('${key}',this.value)">`+
   opts.map(o=>`<option value="${o[0]}"${psSituation[key]===o[0]?' selected':''}>${o[1]}</option>`).join('')+`</select>`;
 const psNote=(t)=>`<div style="font-family:Arial,sans-serif;font-size:.74rem;color:var(--ink2);line-height:1.5;margin-top:6px">${t}</div>`;

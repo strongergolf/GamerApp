@@ -33,10 +33,6 @@ item is settled or a new one turns up. Last updated 2026-12-25.
     (40% less spin, 2.5 degrees more launch) rests on two small published tests.
 16. Air density may still be a little strong around a mile up.
 
-## D. Layout
-17. Small buttons on Current Gamers; long Pre-Shot and App & Data pages; Sim Golf's old "Games tab" wording;
-    a Ladder Test link from Approach.
-
 ## Settled
 - 2026-12-24 Approach options match the Distance Matrix. Air density 0.65 -> 0.50. Curve 0.62 -> 0.43.
 - 2026-12-24 Wind from the flight model on Approach and Pre-Shot (was 1% / 0.5% / 2 yd per mph): 32 published
@@ -59,3 +55,6 @@ item is settled or a new one turns up. Last updated 2026-12-25.
   engine's rough and sand cost is in proportion to the shot too.
 - 2026-12-25 High shot set to 3.5 degrees above stock, about one more club (Mark). It was a third more launch.
 - 2026-12-25 Shape Nine judges low, stock and high by launch angle, 2 degrees either side of stock (was 12% of height).
+- 2026-12-25 Layout: long cards on Pre-Shot and App & Data fold to one line that says what is set (ui/fold.js), Backup and
+  Restore first on App & Data, buttons at least 38 px on Your Clubs, Pre-Shot and App & Data, a Ladder Test link under
+  Approach's Distance Matrix, and the old "Games tab" wording gone.
