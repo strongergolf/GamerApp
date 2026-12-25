@@ -6,7 +6,7 @@
 // approach vs short-game shots — all default to 1.0 for now.
 
 const EY = {
-  approach:  { situation:'fairway', lieq:'standard', stance:'level', elev:0, elevUnit:'yd', wind:0, windFrom:0, firmness:'avg' },
+  approach:  { situation:'fairway', lieq:'standard', stance:0, elev:0, elevUnit:'yd', wind:0, windFrom:0, firmness:'avg' },
   shortgame: { situation:'fairway', lieq:'standard', stance:'level', elev:0, elevUnit:'ft', level:0, firmness:'avg' }
 };
 /* Elevation can be entered as an absolute rise (base unit: yd for approach, ft for short game) OR
@@ -26,10 +26,13 @@ function elevBaseVal(ctx,S){
    up to a raised green plays longer). Downhill gives back ~2/3 of the uphill cost, matching the
    app's topography convention. Separate from Stance (the lie angle under your feet). */
 const CHIP_ELEV_K = 0.30;
+const eyDefault=(ctx,k)=> ctx==='approach'&&k==='stance' ? 0 : EY_DEFAULTS[k];   /* Approach takes the slope in degrees */
 const EY_DEFAULTS = { situation:'fairway', lieq:'standard', stance:'level', elev:0, level:0, wind:0, windFrom:0, firmness:'avg' };
 /* All Situational-Info terms use the EFFECTIVE-YARDAGE convention: + = the shot plays
    LONGER (club up), − = plays shorter (club down). So a condition that costs ball
    distance reads +, and one that adds ball distance reads −. */
+/* THE LIE FIGURES ARE QUOTED AT 150 YARDS (PL_LIE_REF) and act as lost speed, so they are in proportion: rough that
+   costs 6 from 150 costs about 2 from 50 and 8 from 200. Still PRESUMED in size. */
 /* Situation = Strokes-Gained status (where you're playing from) → effective-yardage cost.
    Rough/sand/recovery cost distance (+, club up); a teed-up lie flies a touch farther (−).
    Also drives the Expected Strokes / Strokes-Gained lie via approachLie(). */
@@ -38,9 +41,6 @@ const EY_SITUATION = { tee:-2, fairway:0, rough:+6, bunker:+8, recovery:+15 };
    Hardpan/sitting-down/buried cost distance (+, club up); a clean sit-up flies farther (−).
    Buried & sitting-down also cut spin / add roll on a real shot (display only for now). */
 const EY_LIE = { clean:-2, standard:0, hardpan:+4, down:+8, buried:+12 };
-/* Stance up/downhill ≈ club changes: ~1 club ≈ 10 yd ≈ 4° loft. ±1 club hill, ±2 well.
-   Uphill plays longer → club up (+); downhill flies farther → club down (−). */
-const EY_STANCE = { welldownhill:-20, downhill:-10, level:0, uphill:+10, welluphill:+20 };
 /* Approach green firmness → yards added to ROLL-OUT (window.approachGreenFirmness). */
 const EY_FIRMNESS = { vsoft:-2, soft:-1, avg:0, firm:2, vfirm:4 };
 /* Short-game firmness → multiplier on chip roll-out (window.chipFirmFactor): softer needs
@@ -114,6 +114,9 @@ const EY_TERM_FIRM = { key:'firmness', label:'Firmness', type:'step', noContrib:
       ['vsoft','Very soft'],['soft','Soft'],['avg','Average'],['firm','Firm'],['vfirm','Very firm']] };
 /* Elevation term built for the context's current unit (base rise or degrees). Short game: the
    effect is a carry/roll SPLIT (no distance badge), so noContrib. Approach: a distance change. */
+/* The hill you stand on, in degrees: launch moves by the same angle (plMod, physics/playslike.js). */
+const EY_TERM_SLOPE = { key:'stance', label:'Slope underfoot', type:'range', min:-12, max:12, step:1, noContrib:false,
+      fmt:v=> v>0?`${v}° uphill`:v<0?`${-v}° downhill`:'level' };
 function elevTerm(ctx){
   const deg = (EY[ctx].elevUnit||elevBaseUnit(ctx))==='deg';
   const label = 'Elevation';
@@ -132,7 +135,7 @@ function eyTerms(ctx){
       elevTerm('shortgame'), EY_TERM_LEVEL, EY_TERM_FIRM
     ];
   }
-  return [EY_TERM_SITUATION, EY_TERM_LIE, EY_TERM_STANCE, elevTerm('approach'), EY_TERM_WIND, EY_TERM_WINDFROM, EY_TERM_FIRM];
+  return [EY_TERM_SITUATION, EY_TERM_LIE, EY_TERM_SLOPE, elevTerm('approach'), EY_TERM_WIND, EY_TERM_WINDFROM, EY_TERM_FIRM];
 }
 
 function eyBase(ctx){
@@ -140,13 +143,15 @@ function eyBase(ctx){
   if(ctx==='shortgame') return parseInt(document.getElementById('chip-slider')?.value||20);
   return 0;
 }
-/* WIND AND ELEVATION, FROM THE FLIGHT (physics/playslike.js). null when neither is set, so a calm
-   level shot takes exactly the path it always did. */
+/* LIE, SLOPE, WIND AND ELEVATION, FROM ONE FLIGHT (physics/playslike.js). null when nothing is set, so a
+   plain shot takes exactly the path it always did. cond.mod is the same shot, for the options' own numbers. */
 function eyAir(ctx,S){
   if(ctx!=='approach' || !(S>0)) return null;
-  const cond={wind:EY.approach.wind||0, from:EY.approach.windFrom||0, riseYd:elevBaseVal(ctx,S)||0};
-  if(!cond.wind && !cond.riseYd) return null;
-  return Object.assign({cond}, playsLike(S,cond));
+  const st=EY.approach, sit=EY_SITUATION[st.situation]||0, lie=EY_LIE[st.lieq]||0, slope=st.stance||0;
+  const cond={wind:st.wind||0, from:st.windFrom||0, riseYd:elevBaseVal(ctx,S)||0};
+  if(!cond.wind && !cond.riseYd && !sit && !lie && !slope) return null;
+  if(sit||lie||slope) cond.mod={lieYd:sit+lie, slope};
+  return Object.assign({cond}, playsLike(S, cond, [['situation',sit?{lieYd:sit}:null], ['lieq',lie?{lieYd:lie}:null], ['stance',slope?{slope}:null]]));
 }
 const EY_TERM_WIND = { key:'wind', label:'Wind', type:'range', min:0, max:30, step:1, noContrib:false,
       fmt:v=> v>0?fmtMph(v):'calm' };
@@ -154,19 +159,10 @@ const EY_TERM_WINDFROM = { key:'windFrom', label:'Wind from', type:'range', min:
       fmt:v=>windFromTxt(v) };
 /* per-term yardage delta for a context, given base yardage S */
 function eyDelta(ctx,key,S){
-  const st=EY[ctx]; const w=(EY_WEIGHT[ctx]&&EY_WEIGHT[ctx][key]!=null)?EY_WEIGHT[ctx][key]:1;
-  let d=0;
-  switch(key){
-    case 'situation': d=ctx==='shortgame'?0:(EY_SITUATION[st.situation]||0); break;
-    case 'lieq':      d=ctx==='shortgame'?0:(EY_LIE[st.lieq]||0); break;   /* short game lie = roll-out, not yardage */
-    case 'stance':    d=ctx==='shortgame' ? 0                     /* chip must reach the hole → stance shifts the roll split (globals), not the total */
-                        : (EY_STANCE[st.stance]||0); break;
-    case 'elev':      if(ctx==='shortgame') d=0;                  /* chip elevation shifts the roll split (chipElevRollMult), not the total */
-                      else { const a=eyAir(ctx,S); d=a?a.elevYd:0; } break;   /* approach: yards, from the flight itself */
-    case 'wind':      { const a=eyAir(ctx,S); d=a?a.windYd:0; } break;
-    case 'level':     d=0; break;   /* short-game green slope → chip roll-out (chipSlopeVal), not yardage */
-    case 'firmness':  d=0; break;   /* roll-out split / chip firmness, not club selection */
-  }
+  const w=(EY_WEIGHT[ctx]&&EY_WEIGHT[ctx][key]!=null)?EY_WEIGHT[ctx][key]:1;
+  if(ctx==='shortgame') return 0;      /* a chip must reach the hole: its terms shift the carry/roll split, not the total */
+  const a=eyAir(ctx,S); if(!a) return 0;
+  const d = key==='elev' ? a.elevYd : key==='wind' ? a.windYd : (a.parts[key]||0);
   return d*w;
 }
 /* Air is NOT a term here. It used to be listed as "air (auto)" and was always 0: it compared today's
@@ -194,7 +190,7 @@ function eyTermValLabel(ctx,term){
 function eySummaryHTML(ctx,S){
   const tot=eyTotal(ctx,S)+eyDifficulty(ctx), eff=Math.round(S+tot);
   /* Approach folds the panel to one line, so the line says what is set as well as what it does */
-  const st=ctx==='approach' ? `<span class="ey-state">${eyTerms(ctx).map(t=>[t,eyTermValLabel(ctx,t)]).filter(([t])=>t.key!=='windFrom'&&EY[ctx][t.key]!==EY_DEFAULTS[t.key]).map(([t,v])=>escapeHtml(t.key==='wind'?v+' '+windFromTxt(EY.approach.windFrom):t.key==='lieq'?'lie '+v.toLowerCase():t.key==='firmness'?v.toLowerCase()+' green':v)).join(' · ')||'Fairway · level · calm'}</span>` : '';
+  const st=ctx==='approach' ? `<span class="ey-state">${eyTerms(ctx).map(t=>[t,eyTermValLabel(ctx,t)]).filter(([t])=>t.key!=='windFrom'&&EY[ctx][t.key]!==eyDefault(ctx,t.key)).map(([t,v])=>escapeHtml(t.key==='wind'?v+' '+windFromTxt(EY.approach.windFrom):t.key==='lieq'?'lie '+v.toLowerCase():t.key==='firmness'?v.toLowerCase()+' green':v)).join(' · ')||'Fairway · level · calm'}</span>` : '';
   return st+`<span class="ey-meas">${ydNum(S)}</span><span class="ey-arrow">plays</span>`
     +`<span class="ey-eff">${fmtYd(eff)}</span>`+(Math.round(tot)?`<span class="ey-adj" style="color:${eyColor(tot)}">${eyFmt(ydNum(tot))} ${ydUnit()}</span>`:'');
 }
@@ -304,12 +300,12 @@ function eyToggleElevUnit(ctx){
   buildEyPanel(ctx); eyHostRender(ctx);
 }
 function eyReset(ctx){
-  Object.assign(EY[ctx], EY_DEFAULTS);
+  Object.assign(EY[ctx], EY_DEFAULTS, {stance:eyDefault(ctx,'stance')});
   EY[ctx].elevUnit = elevBaseUnit(ctx);   /* EY_DEFAULTS has no unit — restore the context base */
   eySyncFirmness(ctx);
   buildEyPanel(ctx); eyHostRender(ctx);
 }
 
 // Expose for inline handlers and the renderAll orchestrator.
-Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_STANCE, EY_SITUATION, EY_LIE, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyAir, eyTotal, eyEffective, eyBase,
+Object.assign(window, { EY, eyTerms, EY_WEIGHT, EY_SHOT, EY_SITUATION, EY_LIE, EY_FIRMNESS, EY_CHIP_FIRM, SG_SITUATION_LIES, sgLieRollMult, approachLie, eyDelta, eyAir, eyTotal, eyEffective, eyBase,
   buildEyPanel, eyRefreshSummary, eyHostRender, eySet, eyReset, eySyncFirmness, eyToggleElevUnit, elevBaseVal });

@@ -289,10 +289,9 @@ function renderCalc(target){
   if(typeof eyRefreshSummary==='function') eyRefreshSummary('approach');
   const box=document.getElementById('calc-results');
   if(target<37||target>200){box.innerHTML=`<div class="calc-no-result">Outside range (${fmtYd(37)} to ${fmtYd(200)}). Use Stock Shots for longer distances.</div>`;return;}
-  /* wind and elevation go to each option separately; the lie and stance shift the target for all */
+  /* lie, slope, wind and elevation go to each option separately, on its own launch and spin */
   const air=(typeof eyAir==='function')?eyAir('approach',target):null;
-  const flat=air?Math.round(target+eyTotal('approach',target)-air.windYd-air.elevYd):playTarget;
-  const ranked=calcSuggestions(air?Math.max(20,Math.min(300,flat)):playTarget, true, air?air.cond:null);
+  const ranked=calcSuggestions(air?target:playTarget, true, air?air.cond:null);
   if(!ranked.length){box.innerHTML=`<div class="calc-no-result">No clean match for ${fmtYd(playTarget)}.</div>`;return;}
   /* Ranked order picks the RECOMMENDATION; display order is by loft, most-lofted at the top
      down to least, because that is how the bag is laid out and how a golfer scans for "the
@@ -307,7 +306,7 @@ function renderCalc(target){
   const stm=(typeof EY_SHOT!=='undefined'&&EY_SHOT[shotType])?EY_SHOT[shotType]:{launchMult:1,spinMult:1,heightMult:1,rollMult:1};
   let flightHTML='';
   /* what the options are measured in, said out loud whenever it is not simply the distance above */
-  const basis=[]; if(air) basis.push(`${ydNum(target)} plays about <b>${fmtYd(playTarget)}</b>, and each swing below has its own number: more spin and height, more effect`);
+  const basis=[]; if(air) basis.push(`${ydNum(target)} plays about <b>${fmtYd(playTarget)}</b>, and each swing below has its own number`);
   else if(playTarget!==target) basis.push(`${ydNum(target)} plays <b>${fmtYd(playTarget)}</b>: swings below are for ${ydNum(playTarget)}`);
   if(window.adjustOn && typeof planEnvTxt==='function' && typeof planEnv==='function') basis.push(`today's air: ${escapeHtml(planEnvTxt({on:true, f:carryFactor(), cond:currentConditions()}))}`);
   if(window.approachGreenFirmness) basis.push(`green ${window.approachGreenFirmness>0?'firm: +':'soft: −'}${ydNum(Math.abs(window.approachGreenFirmness))} roll`);

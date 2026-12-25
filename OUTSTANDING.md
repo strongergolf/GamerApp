@@ -1,13 +1,13 @@
 # Outstanding: numbers not yet fully reconciled
 
 The one list of what the app's ball-flight and yardage numbers still have open. Update it whenever an
-item is settled or a new one turns up. Last updated 2026-12-24.
+item is settled or a new one turns up. Last updated 2026-12-25.
 
 ## A. Needs Mark's decision
-1. **Pre-Shot terms Approach has no number for** keep their old size, sign corrected: flyer -5, side-hill
-   +4 above / +2 below the feet, stinger +3, knockdown +8, high +2, flop +10. All presumed.
-2. **Up/downhill stance at 10 / 20 yd** (Approach's figures, now on both pages) is a club-change estimate,
-   the same for a wedge as for a long iron. Not derived from the flight.
+1. **Shot types** (stinger, knockdown, high, flop): the launch and spin are presumed, and the distance now follows from
+   them. High (a third more launch) takes 16 to 19 yd more club at 150-167, where the old flat figure was +2.
+2. **Lies**: rough 6, bunker 8, hardpan 4, sitting down 8, buried 12 are presumed sizes at 150, now in proportion. One
+   published test has a ball down in the rough 21 yd short of 160. Their lower spin is not counted.
 3. **G, S and X heights** come out at 82, 72 and 44 ft from their carries. They would need a higher launch to reach 90.
 
 ## B. Needs measuring (TrackMan or course)
@@ -27,10 +27,11 @@ item is settled or a new one turns up. Last updated 2026-12-24.
 ## C. Known limits of the wind model
 11. One steady wind for the whole flight (as TrackMan's tables): no gusts, no change with height, no shelter
     from trees. Head-height wind is usually about a third lighter than what the ball flies through.
-12. Roll-out does not change with wind (into: steeper, less; down: shallower, more).
+12. The roll part of every number is the Lab's green estimate from landing angle and spin, not measured.
 13. Dispersion does not widen into the wind (Ping: about 7% per 10 mph for a driver).
 14. Short Game has no wind. Play, the round plan and the caddy book never will: Rule 4.3a.
-15. Shot types on Pre-Shot: stinger and flop launch and spin are presumed.
+15. Slope assumes you swing with the hill. Ball below the feet is counted at half of ball above (presumed); the flyer
+    (40% less spin, 2.5 degrees more launch) rests on two small published tests.
 16. Air density may still be a little strong around a mile up.
 
 ## D. Layout
@@ -53,3 +54,7 @@ item is settled or a new one turns up. Last updated 2026-12-24.
   carry and peak at 93-106 ft from driver to P (woods and hybrids had been flying 113-133). Model height corrected
   for its 9% over-read against TrackMan. 7-iron face fixed (was 45, 13 yd right). Tested.
 - 2026-12-24 7-iron Vert. Face stays 28: Mark confirmed his 35 was an estimate.
+- 2026-12-25 Slope, lie and shot type from the flight model, with wind and elevation in the same flight (were flat
+  yards: a hill 10 or 20 for every club). Approach takes the slope in degrees; Pre-Shot's dial edge is 10 degrees. Ball
+  above or below the feet starts and curves by geometry. Roll counted. Both pages tested to agree. The strategy
+  engine's rough and sand cost is in proportion to the shot too.

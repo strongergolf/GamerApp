@@ -392,10 +392,14 @@ const APPROACH_LIE = {
 };
 /* cfLieAt's vocabulary -> the effective-yardage model's situation key. */
 function approachSituation(lie){ return lie==='sand'?'bunker' : lie==='rough'?'rough' : 'fairway'; }
-function approachLieCostYd(lie){
+/* The figure is what the lie costs from 150 and is lost speed, so it is in proportion to the shot
+   (as on the Approach page); past 250 it stops growing, no shot being longer than that from there. */
+function approachLieCostYd(lie, yd){
   const S=(typeof EY_SITUATION!=='undefined')?EY_SITUATION:{fairway:0,rough:6,bunker:8};
-  return S[approachSituation(lie)]||0;
+  return (S[approachSituation(lie)]||0) * (yd>0 ? Math.min(250,yd)/150 : 1);
 }
+/* The other way round: how far a club that totals `total` finishes from this lie. */
+function approachLieReachYd(lie, total){ const c=approachLieCostYd(lie,150)/150; return total/(1+c)<=250 ? total/(1+c) : total-250*c; }
 /* Name the shot for a required (effective) yardage — reuses the Approach tab's own
    club+swing engine so the wording matches the rest of the app; falls back to the
    nearest full club when the distance is outside that engine's window.
@@ -462,7 +466,7 @@ function optimiseApproach(hole, from, opts){
   if(toPin<20) return {blocked:'chip', lie, toPin};
   const hcp=cfHcp(opts.hcp), posture=opts.posture||'balanced';
   const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
-  const cost=approachLieCostYd(lie);
+  const cost=approachLieCostYd(lie, toPin);
   const longest=Math.max(...aimClubs().map(c=>c.total), 0);
   /* shot frame: v along ball→pin, u lateral */
   const dx=cfPin(hole).x-from.x, dy=cfPin(hole).y-from.y, L=Math.hypot(dx,dy);
@@ -472,7 +476,7 @@ function optimiseApproach(hole, from, opts){
     for(let dep=-APPROACH_SHORT; dep<=APPROACH_LONG; dep+=APPROACH_STEP){
       const aim={ x:cfPin(hole).x+ux*(lat/ypu)+vx*(dep/ypu), y:cfPin(hole).y+uy*(lat/ypu)+vy*(dep/ypu) };
       const geo=Math.hypot(aim.x-from.x,aim.y-from.y)*ypu;      // real yards to the spot
-      const eff=geo+cost;                                        // what you must club for
+      const eff=geo+approachLieCostYd(lie, geo);                 // what you must club for
       if(eff>longest+10) continue;                               // out of range
       const r=aimScore(hole,from,aim,hcp,posture,Object.assign({sigmaYd:eff,latMult:mult.lat,depthMult:mult.depth}, aimShotSig(eff)));
       if(!r) continue;
@@ -558,10 +562,10 @@ function stratOdds(hole, r, nThis, par){
   const approachFrom=(pt, lie)=>{
     if(!ypu||!pt||!pinP) return null;
     const g=4/ypu, key=Math.round(pt.x/g)+','+Math.round(pt.y/g)+','+lie; if(memo.has(key)) return memo.get(key);
-    const m=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie);
+    const m=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
     let best=null;
     [midP, pinP].forEach((tg,i)=>{ if(i===1 && Math.hypot(pinP.x-midP.x, pinP.y-midP.y)*ypu<2) return;
-      const eff=Math.hypot(tg.x-pt.x, tg.y-pt.y)*ypu+cost;
+      const dd=Math.hypot(tg.x-pt.x, tg.y-pt.y)*ypu, eff=dd+approachLieCostYd(lie, dd);
       const r2=aimScore(hole, pt, stratMidAim(pt, tg, eff, ypu), hcp, 'balanced', Object.assign({sigmaYd:eff, latMult:m.lat, depthMult:m.depth, coarse:true, keep:true}, aimShotSig(eff)));
       if(r2 && (!best || r2.mean<best.mean)) best=r2; });
     let out=null;
@@ -613,7 +617,7 @@ function stratApproachPlan(hole, from, opts){
   if(toPin<20) return {blocked:'chip', lie, toPin};
   const hcp=cfHcp(opts.hcp), nThis=opts.nThis||2, par=+hole.par||4;
   const mid=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||pin;
-  const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie);
+  const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie, toPin);
   const clubs=stratClubsFrom(hole, from); if(!clubs.length) return null;
   const longest=clubs[0].total, recovery=cfIsRecovery(lie);
   const reach=!recovery && stratReaches(hole, from);
@@ -628,7 +632,7 @@ function stratApproachPlan(hole, from, opts){
   const C = reach ? stratCal(hole, from, lie, hcp) : 0;
   const into=(centre, tag)=>{
     const eff0=Math.hypot(centre.x-from.x, centre.y-from.y)*ypu+cost; if(eff0>longest+0.5) return null;
-    const aim=stratMidAim(from, centre, eff0, ypu), geo=Math.hypot(aim.x-from.x, aim.y-from.y)*ypu, eff=geo+cost;
+    const aim=stratMidAim(from, centre, eff0, ypu), geo=Math.hypot(aim.x-from.x, aim.y-from.y)*ypu, eff=geo+approachLieCostYd(lie, geo);
     const sig=Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth}, aimShotSig(eff));
     const r=aimScore(hole, from, aim, hcp, 'balanced', Object.assign({keep:true}, sig)); if(!r) return null;
     r.mean+=C; r.best25+=C; r.worst25+=C; if(r.aimE!=null) r.aimE+=C; r.cal=C;
@@ -637,16 +641,16 @@ function stratApproachPlan(hole, from, opts){
   /* a full club, aimed `lat` off the line to the pin, scored with the look-ahead */
   const valueFn=stratValueFn(hole, hcp);
   const full=(c, lat, tag)=>{
-    const along=c.total-cost; if(along<25) return null;
+    const along=approachLieReachYd(lie, c.total); if(along<25) return null;
     const L=Math.hypot(pin.x-from.x, pin.y-from.y)||1, vx=(pin.x-from.x)/L, vy=(pin.y-from.y)/L, ux=-vy, uy=vx;
     const al=Math.sqrt(Math.max(0, along*along-lat*lat));
     const aim={x:from.x+(vx*al+ux*lat)/ypu, y:from.y+(vy*al+uy*lat)/ypu};
     const sh=aimClubShape(c.id), p=perf(c.id)||{};
-    const sig={sigmaYd:along+cost, latMult:mult.lat, depthMult:mult.depth, tiltDeg:sh?sh.tilt:0, clubType:c.type||'iron',
+    const sig={sigmaYd:c.total, latMult:mult.lat, depthMult:mult.depth, tiltDeg:sh?sh.tilt:0, clubType:c.type||'iron',
                rollYd:Math.max(0,(p.total||0)-(p.carry||0)), biasLat:aimClubBias(c.id)};
     const r=aimScore(hole, from, aim, hcp, 'balanced', Object.assign({keep:true, valueFn}, sig)); if(!r) return null;
     const bl=sig.biasLat||0, centre={x:aim.x-(aim.y-from.y)/(along/ypu||1)*bl/ypu, y:aim.y+(aim.x-from.x)/(along/ypu||1)*bl/ypu};
-    return finish(r, aim, centre, tag, sig, along, along+cost, {id:c.id, label:c.label, detail:'full swing', effort:null});
+    return finish(r, aim, centre, tag, sig, along, c.total, {id:c.id, label:c.label, detail:'full swing', effort:null});
   };
   if(recovery){
     const o=optimiseShot(hole, from, {posture:'balanced', hcp:opts.hcp});
@@ -661,10 +665,10 @@ function stratApproachPlan(hole, from, opts){
       const r=into(c, (lat===0&&dep===0)?'flag':'grid'); if(r) res.push(r);
     }
     const rm=into(mid, 'middle'); if(rm) res.push(rm);
-    clubs.forEach(c=>{ if(toPin-(c.total-cost)<STRAT_LAYUP_MIN_YD) return;
+    clubs.forEach(c=>{ if(toPin-approachLieReachYd(lie, c.total)<STRAT_LAYUP_MIN_YD) return;
       for(let lat=-16; lat<=16; lat+=8){ const r=full(c, lat, 'layup'); if(r) res.push(r); } });
   } else {
-    clubs.forEach(c=>{ if(c.total-cost>toPin+25) return;
+    clubs.forEach(c=>{ if(approachLieReachYd(lie, c.total)>toPin+25) return;
       for(let lat=-SHOT_CLUB_LAT_MAX; lat<=SHOT_CLUB_LAT_MAX; lat+=SHOT_LAT_STEP){ const r=full(c, lat, 'full'); if(r) res.push(r); } });
   }
   if(!res.length) return {blocked:'range', lie, toPin};
@@ -885,7 +889,7 @@ function stratValueFn(hole, hcp){
     const p={x:i*step, y:j*step}, lie=cfShotLie(hole,p);
     let v=null;
     if(!cfIsPenalty(lie) && !cfIsRecovery(lie) && lie!=='green'){
-      const d=Math.hypot(mid.x-p.x, mid.y-p.y)*ypu, cost=approachLieCostYd(lie), eff=d+cost;
+      const d=Math.hypot(mid.x-p.x, mid.y-p.y)*ypu, cost=approachLieCostYd(lie, d), eff=d+cost;
       if(d>=20 && eff<=longest){
         const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
         const sg=Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff));
@@ -947,7 +951,7 @@ function stratA0(d, lie, hcp){
   const key=(window.stratCacheEpoch||0)+'|'+hk+'|'+lie+'|'+dd;
   if(STRAT_A0.has(key)) return STRAT_A0.get(key);
   if(STRAT_A0.size>4000) STRAT_A0.clear();
-  const ref=stratRefHole(), cost=approachLieCostYd(lie), eff=dd+cost, mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
+  const ref=stratRefHole(), cost=approachLieCostYd(lie, dd), eff=dd+cost, mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
   const r=aimScore(ref, {x:0,y:dd}, stratMidAim({x:0,y:dd},{x:0,y:0},eff,1), hcp, 'balanced', Object.assign({sigmaYd:eff, latMult:mult.lat, depthMult:mult.depth, coarse:true}, aimShotSig(eff)));
   const v=r?1+r.mean:null; STRAT_A0.set(key, v); return v;
 }
@@ -962,7 +966,8 @@ function stratReaches(hole, from){
   const ypu=cfYardsPerUnit(hole), mid=(typeof cfGreenMid==='function'?cfGreenMid(hole):null)||cfPin(hole);
   const clubs=stratClubsFrom(hole, from); if(ypu==null||!mid||!clubs.length||!from) return false;
   const lie=cfShotLie(hole,from); if(cfIsRecovery(lie)) return false;
-  return Math.hypot(mid.x-from.x, mid.y-from.y)*ypu + approachLieCostYd(lie) <= clubs[0].total;
+  const d=Math.hypot(mid.x-from.x, mid.y-from.y)*ypu;
+  return d + approachLieCostYd(lie, d) <= clubs[0].total;
 }
 function optimiseShot(hole, from, opts){
   opts=opts||{};
@@ -975,13 +980,13 @@ function optimiseShot(hole, from, opts){
   if(toPin<20)         return {blocked:'chip', lie, toPin};
   const hcp=cfHcp(opts.hcp), posture=opts.posture||'balanced';
   const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway;
-  const cost=approachLieCostYd(lie);
+  const cost=approachLieCostYd(lie, toPin);
   const clubs=stratClubsFrom(hole, from); if(!clubs.length) return null;
   const longest=Math.max.apply(null, clubs.map(c=>c.total));
   const recovery=cfIsRecovery(lie);
   /* never past what your longest club totals, in standard conditions — your stock numbers */
   const maxGeo = recovery ? Math.min(SHOT_RECOVERY_MAX_YD, toPin+10)
-                          : Math.min(Math.max(30,longest-cost), toPin+25);
+                          : Math.min(Math.max(30,approachLieReachYd(lie, longest)), toPin+25);
   const minGeo = Math.min(recovery?15:25, maxGeo);
   const dx=cfPin(hole).x-from.x, dy=cfPin(hole).y-from.y, L=Math.hypot(dx,dy)||1;
   const vx=dx/L, vy=dy/L, ux=-vy, uy=vx;
@@ -1025,7 +1030,7 @@ function optimiseShot(hole, from, opts){
     }
   } else {
     clubs.forEach(c=>{
-      const along=c.total-cost;
+      const along=approachLieReachYd(lie, c.total);
       if(along<minGeo || along>toPin+25) return;
       /* on an ARC at the club's distance: aimed 24 yd left, a 300-yd driver still goes 300, not
          301 — which the never-past-your-longest cap used to reject, so wide aims were never tried */
@@ -1042,7 +1047,7 @@ function optimiseShot(hole, from, opts){
       const aim=cand[i];
       const geo=Math.hypot(aim.x-from.x,aim.y-from.y)*ypu;
       const along=geo, lat=((aim.x-from.x)*ux+(aim.y-from.y)*uy)*ypu;
-      const eff=geo+cost;
+      const eff=geo+approachLieCostYd(lie, geo);
       if(eff>longest+0.5) continue;
       /* a full club is that club, full; the shot into the green is whatever plays the number */
       const sig = aim.club ? (()=>{ const sh=aimClubShape(aim.club.id), p=perf(aim.club.id)||{};
@@ -1097,10 +1102,10 @@ function optimiseShot(hole, from, opts){
   /* The naive alternative: everything you have, straight at the flag. Capped by the SAME
      range limit the optimiser is held to, or the comparison is against a shot it was never
      allowed to pick (from the trees that made the punch-out look worse than a fantasy). */
-  const naiveAlong=Math.min(Math.max(30,longest-cost), toPin, maxGeo);   /* capped like the rest */
+  const naiveAlong=Math.min(Math.max(30,approachLieReachYd(lie, longest)), toPin, maxGeo), naiveEff=naiveAlong+approachLieCostYd(lie, naiveAlong);   /* capped like the rest */
   const naiveAim={ x:from.x+vx*(naiveAlong/ypu), y:from.y+vy*(naiveAlong/ypu) };
-  const naive=aimScore(hole,from,naiveAim,hcp,posture,Object.assign({sigmaYd:naiveAlong+cost,latMult:mult.lat,depthMult:mult.depth}, aimShotSig(naiveAlong+cost)));
-  if(naive){ naive.geoYd=naiveAlong; naive.shot=approachShotName(naiveAlong+cost); }
+  const naive=aimScore(hole,from,naiveAim,hcp,posture,Object.assign({sigmaYd:naiveEff,latMult:mult.lat,depthMult:mult.depth}, aimShotSig(naiveEff)));
+  if(naive){ naive.geoYd=naiveAlong; naive.shot=approachShotName(naiveEff); }
   return { best, naive, byPosture, tourCtx, ranked:results.slice(0,5), lie, toPin, cost, mult, posture, hcp, recovery };
 }
 
@@ -1890,7 +1895,7 @@ function stratScoreShot(hole, from, aim, end, xopt){
   if(!aim) return null;
   const geo=Math.hypot(aim.x-from.x,aim.y-from.y)*ypu;
   if(geo<8) return {blocked:'tap', lie, from, toPinFrom};
-  const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie);
+  const mult=APPROACH_LIE[lie]||APPROACH_LIE.fairway, cost=approachLieCostYd(lie, geo);
   /* scored exactly as the optimal shot is — with the look-ahead whenever the green is out of
      range from here — or the two numbers would not be comparable */
   const onTeeS=hole.tee&&Math.abs(from.x-hole.tee.x)<CF_TEE_TOL&&Math.abs(from.y-hole.tee.y)<CF_TEE_TOL;
@@ -2088,7 +2093,7 @@ function stratPrefKind(hole, from){
   if(cfIsRecovery(lie)) return 'recovery';
   const toPin=cfDistToPinYd(hole,from);
   const g=hole.green||[];
-  return (g.length>2 && toPin!=null && toPin+approachLieCostYd(lie)<=clubs[0].total+10)
+  return (g.length>2 && toPin!=null && toPin+approachLieCostYd(lie, toPin)<=clubs[0].total+10)
     ? 'approach' : 'tee';
 }
 
@@ -2101,7 +2106,7 @@ function stratPrefAim(hole, from, n){
   const dx=cfPin(hole).x-from.x, dy=cfPin(hole).y-from.y, L=Math.hypot(dx,dy)||1;
   const f={ vx:dx/L, vy:dy/L, ux:-dy/L, uy:dx/L };
   const toPin=L*ypu, longest=clubs[0].total;             // aimClubs() sorts longest first
-  const lie=cfShotLie(hole,from), cost=approachLieCostYd(lie);
+  const lie=cfShotLie(hole,from), cost=approachLieCostYd(lie, toPin);
   const mk=(along,lat)=>{
     const t=Math.max(-SHOT_LAT_MAX, Math.min(SHOT_LAT_MAX, lat));
     return { x:Math.round(from.x+(f.vx*along+f.ux*t)/ypu),
@@ -2142,9 +2147,9 @@ function stratPrefAim(hole, from, n){
   const oGeo=(oStep&&oStep.res&&oStep.res.best)?oStep.res.best.geoYd:null;
   const club=P.teeClub||'optimal';
   const along=Math.max(30, Math.min(toPin,
-      club==='driver-often'  ? longest-cost
-    : club==='conservative'  ? (clubs[1]?clubs[1].total:longest*0.88)-cost
-    : (oGeo!=null ? oGeo : longest-cost)));
+      club==='driver-often'  ? approachLieReachYd(lie, longest)
+    : club==='conservative'  ? approachLieReachYd(lie, clubs[1]?clubs[1].total:longest*0.88)
+    : (oGeo!=null ? oGeo : approachLieReachYd(lie, longest))));
   const tt=P.teeTarget||'centre';
   let lat=0;
   if(tt!=='shortest'){                            // 'shortest' IS the direct line
@@ -2859,7 +2864,7 @@ Object.assign(window, { stratScrollToTitle, stratMapSize, stratStepHole, stratLa
   STRAT_FROM_LINE_PX, STRAT_INTO_GREEN_YD, stratFromHereHTML, STRAT_FROM, stratFromKey, stratFromHere, stratUseFrom, STRAT_CHIPIN_A, STRAT_CHIPIN_YD, STRAT_LAYUP_MIN_YD, stratTwoPoint, stratPuttSplit, stratOdds, stratVsPin, stratApproachPlan,
   aimClubBias, stratMidAim, STRAT_CORRIDOR_OFF_YD, stratOffCorridor, aimSigmaLat, aimSigmaDist, aimSamples, aimObjective, aimTail, aimScore, aimClubs,
   optimiseAim, stratSetCourse, stratSetHole, buildHoleOverlay,
-  APPROACH_LIE, approachSituation, approachLieCostYd, approachShotName, optimiseApproach,
+  APPROACH_LIE, approachSituation, approachLieCostYd, approachLieReachYd, approachShotName, optimiseApproach,
   AIM_AVOID, AIM_AVOID_EPS, aimAvoidance, optimiseShot, shotScoreFor, stratPostureTable,
   SHOT_LAT_MAX, SHOT_CLUB_LAT_MAX, SHOT_LAT_STEP, SHOT_RECOVERY_MAX_YD, SHOT_POSTURES, SHOT_POSTURE_LABEL,
   stratSetPosture, SHOT_HOLE_SD, SHOT_POS_SD, SHOT_TARGET_MIN_GAIN, normCdf, tournamentCtx, shotZ,

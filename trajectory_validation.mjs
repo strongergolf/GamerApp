@@ -77,7 +77,7 @@ const WD=[['TrackMan 6i',183,14.1,6231,20,0,-39],['TrackMan 6i',183,14.1,6231,20
 ['Scottsdale 153',153,16.5,6000,10,0,-13],['Scottsdale 153',153,16.5,6000,20,0,-30],['Scottsdale 153',153,16.5,6000,10,180,8],['Scottsdale 153',153,16.5,6000,20,180,12],
 ['TrackMan Univ 140',140,19,7500,5,0,-5.4],['TrackMan Univ 140',140,19,7500,25,0,-38.4],['TrackMan Univ 140',140,19,7500,5,180,4.4],['TrackMan Univ 140',140,19,7500,25,180,12.5]];
 let wSum=0,wWorst=0,wName='',hP=0,hM=0,tP=0,tM=0;
-for(const [n,c,l,s,w,f,pub] of WD){ const m=window.flightShift(l,s,c,{wind:w,from:f}).windYd, e=Math.abs(m-pub);
+for(const [n,c,l,s,w,f,pub] of WD){ const m=window.flightShift(l,s,c,{wind:w,from:f}).windCarry, e=Math.abs(m-pub);
   if(f===0){hP+=pub;hM+=m;} else {tP+=pub;tM+=m;}
   wSum+=e; if(e>wWorst){wWorst=e;wName=`${n} ${w} mph ${f?'down':'into'}: published ${pub}, model ${m.toFixed(1)}`;} }
 const wMae=wSum/WD.length;
@@ -120,18 +120,31 @@ for(let b=110;b<=190;b+=40) for(let L=6;L<=20;L+=7) for(let q=1500;q<=4500;q+=15
 const dOk=dL<=1 && dS<=250 && !dBad;
 console.log(`driver best: TrackMan's optimum found within ${dL.toFixed(1)} deg and ${Math.round(dS)} rpm on ${DB.length} rows; never shorter than now:`, dOk?'ok':'WRONG '+dBad);
 
-/* PLAYS-LIKE SIGNS on Pre-Shot, and that lie and stance are Approach's own numbers. + = more club.
-   They were backwards until 2026-12-24 and nothing noticed. */
-const P=window.psShot, D=window.psDelta, set=o=>Object.assign(P,{static:150,lie:'fairway',stanceX:0,stanceY:0,windspd:'',windAngle:0,elev:'',shot:'stock'},o);
-const sg=[]; const chk=(n,o,k,want)=>{ set(o); const v=D(k); if(typeof want==='number'?Math.abs(v-want)>0.01:(want==='+'?!(v>0):!(v<0))) sg.push(`${n} ${v}`); };
-chk('heavy rough',{lie:'heavyrough'},'lie',window.EY_SITUATION.rough); chk('bunker',{lie:'bunker'},'lie',window.EY_SITUATION.bunker);
-chk('tee',{lie:'tee'},'lie',window.EY_SITUATION.tee); chk('hardpan',{lie:'hardpan'},'lie',window.EY_LIE.hardpan); chk('flyer',{lie:'lightrough'},'lie','-');
-chk('uphill',{stanceY:0.5},'stance',window.EY_STANCE.uphill); chk('well uphill',{stanceY:1},'stance',window.EY_STANCE.welluphill);
-chk('downhill',{stanceY:-0.5},'stance',window.EY_STANCE.downhill); chk('well downhill',{stanceY:-1},'stance',window.EY_STANCE.welldownhill);
-chk('ball above feet',{stanceX:-1},'stance','+'); chk('ball below feet',{stanceX:1},'stance','+');
-['stinger','knockdown','high','flop'].forEach(k=>chk(k,{shot:k},'shot','+'));
-chk('into',{windspd:10},'wind','+'); chk('down',{windspd:10,windAngle:180},'wind','-'); chk('up',{elev:10},'topo','+'); chk('below',{elev:-10},'topo','-');
-console.log('plays-like signs:', sg.length?'WRONG '+sg.join(', '):'ok');
+/* PLAYS-LIKE TERMS: signs, sizes, and that Approach and Pre-Shot are the same flight. + = more club. */
+const P=window.psShot, D=window.psDelta, EYA=window.EY.approach, set=o=>Object.assign(P,{static:150,lie:'fairway',stanceX:0,stanceY:0,windspd:'',windAngle:0,elev:'',shot:'stock'},o);
+const eyset=o=>Object.assign(EYA,{situation:'fairway',lieq:'standard',stance:0,elev:0,elevUnit:'yd',wind:0,windFrom:0},o);
+const sg=[]; const chk=(n,o,k,lo,hi)=>{ set(o); const v=D(k); if(!(v>=lo&&v<=hi)) sg.push(`${n} ${v.toFixed(1)} (${lo}..${hi})`); return v; };
+/* the lie figures hold at 150, within half a yard, and shrink and grow with the shot */
+const SI=window.EY_SITUATION, LI=window.EY_LIE, near=(n,o,w)=>chk(n,o,'lie',w-0.6,w+0.6);
+near('heavy rough',{lie:'heavyrough'},SI.rough); near('bunker',{lie:'bunker'},SI.bunker); near('tee',{lie:'tee'},SI.tee); near('hardpan',{lie:'hardpan'},LI.hardpan);
+const r60=chk('rough from 60',{lie:'heavyrough',static:60},'lie',0.5,4), r190=chk('rough from 190',{lie:'heavyrough',static:190},'lie',5,11); if(Math.abs(r190/r60-190/60)>0.8) sg.push('rough not in proportion');
+chk('flyer 7-iron',{lie:'lightrough',static:167},'lie',-16,-4); chk('flyer 5-iron',{lie:'lightrough',static:193},'lie',-2,1);
+/* slope: uphill longer; a wedge's hill is smaller than a long iron's; steeper is more */
+const u5=chk('uphill 5',{stanceY:0.5},'stance',2,12), u10=chk('uphill 10',{stanceY:1},'stance',5,24); if(!(u10>u5)) sg.push('steeper hill not more');
+chk('downhill 5',{stanceY:-0.5},'stance',-12,0);
+chk('above',{stanceX:-1},'stance',0.5,12); chk('below',{stanceX:1},'stance',0,8);
+const dirOf=o=>{ set(o); return window.psDirection().stanceFinishYd; };
+const ab=dirOf({stanceX:-1}), be=dirOf({stanceX:1}), abW=dirOf({stanceX:-1,static:99})/99, abL=dirOf({stanceX:-1,static:206})/206;
+if(!(ab<-10&&be>4&&-ab>be)) sg.push(`side slope ${ab.toFixed(0)}/${be.toFixed(0)}`); if(!(abW<abL)) sg.push('wedge should move more per yard than a hybrid');
+/* flat, straight, stock: nothing at all */
+set({}); if(['lie','stance','shot','wind','topo'].some(k=>Math.abs(D(k))>1e-9)||Math.abs(window.psEffective()-150)>1e-9) sg.push('plain shot is not itself');
+chk('knockdown',{shot:'knockdown'},'shot',-3,20); chk('high',{shot:'high'},'shot',4,35); chk('flop 40',{shot:'flop',static:40},'shot',8,90);
+chk('into',{windspd:10},'wind',4,30); chk('down',{windspd:10,windAngle:180},'wind',-25,-2); chk('up',{elev:10},'topo',4,14); chk('below',{elev:-10},'topo',-14,-4);
+/* terms add up to a shot that finishes at the number, and the two pages agree */
+const mix=[['up',{stanceY:0.6},{stance:6}],['down',{stanceY:-0.4},{stance:-4}],['rough + wind',{lie:'heavyrough',windspd:12,windAngle:30},{situation:'rough',wind:12,windFrom:30}],['bunker up into',{lie:'bunker',stanceY:0.5,windspd:15,elev:8},{situation:'bunker',stance:5,wind:15,elev:8}]];
+for(const [n,a,b] of mix) for(const S of [80,150,190]){ set({static:S,...a}); eyset(b); const x=window.psEffective(), y=S+window.eyTotal('approach',S); if(Math.abs(x-y)>0.1) sg.push(`${n} ${S}: Pre-Shot ${x.toFixed(1)} Approach ${y.toFixed(1)}`); }
+eyset({}); if(window.eyTotal('approach',150)!==0) sg.push('Approach plain shot is not itself'); set({});
+console.log('plays-like terms:', sg.length?'WRONG '+sg.join(', '):'ok');
 
 /* Apex is allowed 25% because the model is known to hold its lift a little too well late in
    the flight (~8–17% high across this set); the ballooning branch misses by 180%. */

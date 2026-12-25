@@ -6,9 +6,9 @@
 //  a manual term here. Nerves/adrenaline was removed — real but too individual to model reliably.)
 //
 // Rough-estimate defaults (refine from real data):
-//   Wind and topography are not rules of thumb any more (2026-12-24): both come from flying the
-//   shot through the app's own flight model (physics/playslike.js), with the launch and spin of the
-//   club nearest the number and the shot type chosen. They were 1% / 0.5% per mph, a flat 2 yd per
+//   No term is a rule of thumb any more (wind and topography 2026-12-24; lie, stance and shot type
+//   2026-12-25): all come from flying the shot through the app's own flight model
+//   (physics/playslike.js), with the launch and spin of the club nearest the number. They were 1% / 0.5% per mph, a flat 2 yd per
 //   mph of drift for every club, and downhill at two thirds of uphill.
 
 /* transient shot state (not persisted — a shot is planned, then forgotten).
@@ -97,7 +97,11 @@ function pseNet(){
   PSE_VARS.forEach(v=>{ const n=pseGet(v.key)-2; for(const k in v.per) acc[k]+=v.per[k]*n; });
   const cur=dpSolve(PSE_BASE.face+acc.face, PSE_BASE.path+acc.path, PSE_BASE.dynLoft+acc.dynLoft, PSE_BASE.aoa+acc.aoa, PSE_BASE.carry);
   const base=dpSolve(PSE_BASE.face, PSE_BASE.path, PSE_BASE.dynLoft, PSE_BASE.aoa, PSE_BASE.carry);
-  return { acc, shape:cur.shape, spinAxis:cur.spinAxis,
+  /* what those impact numbers fly: ball speed follows club speed and the loft delivered (smash) */
+  const b0=127, fly=(r,dl,dv)=>{ const b=b0*(90+dv)/90*expectedSmash(PSE_BASE.dynLoft+dl)/expectedSmash(PSE_BASE.dynLoft);
+    return ballFlight(b, Math.max(1,r.vLaunch), 6500*(b/b0)*(r.spinLoft/base.spinLoft), {axis:r.spinAxis, hLaunch:r.hLaunch}); };
+  const F0=fly(base,0,0), F=fly(cur,acc.dynLoft,acc.speed);
+  return { acc, dCarry:F&&F0?F.carry-F0.carry:0, dApex:F&&F0?F.apexFt-F0.apexFt:0, shape:cur.shape, spinAxis:cur.spinAxis,
     dStart: cur.hLaunch-base.hLaunch, dLaunch: cur.vLaunch-base.vLaunch,
     dSpinLoft: cur.spinLoft-base.spinLoft, dCurve: cur.curveYds-base.curveYds };
 }
@@ -140,6 +144,8 @@ function pseReadoutInner(){
       <div class="sgv-shot-cell"><span class="sgv-k">Shape</span><span class="sgv-v">${shapeTxt}</span></div>
       <div class="sgv-shot-cell"><span class="sgv-k">Launch Δ</span><span class="sgv-v">${sg(net.dLaunch,1,'°')}</span></div>
       <div class="sgv-shot-cell"><span class="sgv-k">Spin loft Δ</span><span class="sgv-v">${sg(net.dSpinLoft,1,'°')}</span></div>
+      <div class="sgv-shot-cell"><span class="sgv-k">Carry Δ</span><span class="sgv-v">${sg(ydNum(net.dCarry),0,' '+ydUnit())}</span></div>
+      <div class="sgv-shot-cell"><span class="sgv-k">Apex Δ</span><span class="sgv-v">${sg(ftNum(net.dApex),0,' '+ftUnit())}</span></div>
     </div>
     <div style="font-family:Arial,sans-serif;font-size:.76rem;color:var(--ink2);line-height:1.5;margin-top:10px">${bits.join(' · ')}.</div>
     <div class="sgv-readout-foot">vs. a neutral setup on a reference mid-iron (30° dyn loft, −4° attack, ${fmtYd(160)}). <button type="button" class="sgv-reset" onclick="pseResetSetup()">Reset to neutral</button></div>`;
@@ -171,55 +177,37 @@ function pseRefresh(){
 function pseResetSetup(){ PSE_VARS.forEach(v=>{ pseIdx[v.key]=2; const r=document.querySelector(`.pse-range[data-key="${v.key}"]`); if(r) r.value=2; }); pseRefresh(); }
 
 const psNum = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
-/* EVERY TERM IS IN PLAYS-LIKE YARDS: + = the shot plays longer (more club), − = shorter (less club).
-   Until 2026-12-24 lie, stance and shot type held the ball's own gain or loss instead, so heavy rough
-   took 8 yd OFF the number to play. Lie and stance now read the Approach page's tables (EY_SITUATION,
-   EY_LIE, EY_STANCE in effyards.js), so the two pages cannot disagree. The flyer is Pre-Shot's own:
-   Approach has no such lie. */
-const PS_FLYER_YD = -5;
-function psLieYd(k){
+/* EVERY TERM IS IN PLAYS-LIKE YARDS: + = the shot plays longer (more club), − = shorter (less club), counted where
+   the ball finishes. Lie, stance, wind, elevation and shot type are one flight (playsLike, physics/playslike.js), so
+   they add up exactly, and the lie figures are the Approach page's own (EY_SITUATION, EY_LIE). */
+function psLieMod(k){
   switch(k){
-    case 'tee':        return EY_SITUATION.tee;
-    case 'lightrough': return PS_FLYER_YD;
-    case 'heavyrough': return EY_SITUATION.rough;
-    case 'bunker':     return EY_SITUATION.bunker;
-    case 'divot': case 'hardpan': return EY_LIE.hardpan;
+    case 'tee':        return {lieYd:EY_SITUATION.tee};
+    case 'lightrough': return {flyer:true};
+    case 'heavyrough': return {lieYd:EY_SITUATION.rough};
+    case 'bunker':     return {lieYd:EY_SITUATION.bunker};
+    case 'divot': case 'hardpan': return {lieYd:EY_LIE.hardpan};
   }
-  return 0;
+  return null;
 }
-/* Up/downhill off the dial: level in the middle, Approach's up/downhill halfway out, its "well"
-   up/downhill at the edge, and in proportion between. */
-function psSlopeYd(y){
-  const m=Math.min(1,Math.abs(y)), a=y>0?EY_STANCE.uphill:EY_STANCE.downhill, b=y>0?EY_STANCE.welluphill:EY_STANCE.welldownhill;
-  return m<=0.5 ? a*m*2 : a+(b-a)*(m-0.5)*2;
-}
-/* Stance is a 2-D overhead dial (stanceX +=ball below feet, stanceY +=uphill, each −1..1).
-   Effects are ASYMMETRIC: ball ABOVE feet (RH) hooks far more than the same slope BELOW feet —
-   above the ball golfers grip down (raising the shaft, pointing the 3-D face left, and shaving a
-   little speed), but below it they can't lengthen the club, so the mirror effect is weaker. */
-const PS_STANCE_K = {
-  distAbove:4,   // ball above feet: grip-down speed loss → plays a touch longer
-  distBelow:2,   // ball below feet: minor distance loss → plays a touch longer
-  dirAbove:3.6,  // ball-above-feet finish-LEFT degrees (RH) — the big one
-  dirBelow:1.8,  // ball-below-feet finish-RIGHT degrees — ~half (the asymmetry)
-  dirAlong:1.0   // downhill push-right / uphill pull-left degrees
-};
-/* Shot-type trajectory. d = plays-like yards (+ = it flies shorter, so more club); lm / sm = launch and spin against the stock shot
-   (knockdown and high are the Approach tab's own EY_SHOT figures; stinger and flop are PRESUMED).
-   How much the wind and the hill matter then falls out of the flight, it is not typed in here. */
+/* Stance is a 2-D overhead dial (stanceX + = ball below feet, stanceY + = uphill, each −1..1); its edge is this many
+   degrees of slope. */
+const PS_STANCE_DEG = 10;
+const psStanceDeg = () => ({ slope:(psShot.stanceY||0)*PS_STANCE_DEG, side:-(psShot.stanceX||0)*PS_STANCE_DEG });
+/* Names and notes; the launch, spin and speed of each are PL_SHOT's, and what it does to the distance is flown. */
 const PS_SHOT = {
-  stinger:  { d:3,   lm:0.50, sm:0.75, label:'Stinger — knifes through wind, lots of release',           note:'Stinger / driving shot: minimal height, knifes through wind, releases a lot on landing.' },
-  knockdown:{ d:8,   lm:0.60, sm:0.80, label:'Knockdown / ¾ — lower & shorter, wind-cheating',           note:'Knockdown / three-quarter: lower and shorter, far less wind-sensitive, gives up more on uphills.' },
-  stock:    { d:0,   lm:1.00, sm:1.00, label:'Stock — your normal full flight',                          note:'Stock: your normal full-flight trajectory.' },
-  high:     { d:2,   lm:1.35, sm:1.15, label:'High / soft — stops fast, holds uphill',                   note:'High / soft: extra height stops it fast and holds uphill, but the wind has more time to act.' },
-  flop:     { d:10,  lm:1.60, sm:1.15, label:'Flop — max height, lands almost vertically',               note:'Flop / max height: very high and short, lands almost vertically.' }
+  stinger:  { label:'Stinger — lowest flight, lots of release',         note:'Stinger / driving shot at your 10:00 speed: minimal height, carries less, runs a lot on landing. The wind is also lighter down there, which is not counted.' },
+  knockdown:{ label:'Knockdown / ¾ — lower, carries less, runs more', note:'Knockdown at your 10:00 speed: lower, carries less, runs more. The wind is also lighter down there, which is not counted.' },
+  stock:    { label:'Stock — your normal full flight',                 note:'Stock: your normal full-flight trajectory.' },
+  high:     { label:'High / soft — stops fast, holds uphill',          note:'High / soft: launched a third higher with added loft, so it takes more club; stops fast, and the wind has more time to act.' },
+  flop:     { label:'Flop — max height, lands almost vertically',      note:'Flop / max height: most of the speed goes into height, so a short flop needs a long swing.' }
 };
 const psShotDef = () => PS_SHOT[psShot.shot] || PS_SHOT.stock;
-/* wind + elevation for the shot being planned, in one flight: {windYd, elevYd, aimYd, landAngle} */
+/* the whole shot in one flight; `cond` and `shot` replace the page's own to ask "what if" */
 function psAir(cond, shot){
-  const S=psNum(psShot.static), sd=shot||psShotDef();
-  if(!(S>0)) return { windYd:0, elevYd:0, aimYd:0, landAngle:null };
-  return playsLike(S, cond||{ wind:Math.max(0,psNum(psShot.windspd)), from:psNum(psShot.windAngle), riseYd:psNum(psShot.elev) }, sd);
+  const S=psNum(psShot.static), D=psStanceDeg(), t=shot||psShot.shot;
+  return playsLike(S>0?S:0, cond||{ wind:Math.max(0,psNum(psShot.windspd)), from:psNum(psShot.windAngle), riseYd:psNum(psShot.elev) },
+    [['lie',psLieMod(psShot.lie)], ['stance',(Math.abs(D.slope)>=0.05||Math.abs(D.side)>=0.05)?D:null], ['shot',t&&t!=='stock'?{shot:t}:null]]);
 }
 /* Wind resolved into head/tail (cos) + crosswind (sin) from a single speed + direction dial.
    head + = into you (plays longer); cross + = wind from the right (pushes ball left ⇒ aim right). */
@@ -228,38 +216,18 @@ function psWindComp(){
   return { head:s*Math.cos(a), cross:s*Math.sin(a) };
 }
 function psWindAimYd(){ return psAir().aimYd; }   // + = aim right
-/* Stance (overhead dial) → distance + ball-finish tendency, with the above/below asymmetry. */
-function psStance(){
-  const hx=psShot.stanceX||0, hy=psShot.stanceY||0, K=PS_STANCE_K;
-  const distAlong  = psSlopeYd(hy);                                                // uphill plays longer (+)
-  const distAcross = (hx<0 ? K.distAbove : K.distBelow)*Math.abs(hx);              // above feet loses more
-  const finishAcross = hx<0 ? -K.dirAbove*Math.abs(hx) : K.dirBelow*Math.abs(hx);  // above → finish LEFT(−)
-  const finishAlong  = -K.dirAlong*hy;                                             // uphill → pull left(−)
-  return { hx, hy, dist:distAlong+distAcross, finishDeg:finishAcross+finishAlong };
-}
 /* per-term yardage delta for the current shot */
 function psDelta(key){
-  const S=psNum(psShot.static);
-  switch(key){
-    case 'static': return S;
-    case 'lie':    return psLieYd(psShot.lie);
-    case 'stance': return psStance().dist;
-    case 'wind':   return psAir().windYd;                                    // into +, down −
-    case 'topo':   return psAir().elevYd;
-    case 'shot':   return psShotDef().d;
-  }
-  return 0;
+  if(key==='static') return psNum(psShot.static);
+  const a=psAir();
+  return key==='wind' ? a.windYd : key==='topo' ? a.elevYd : (a.parts[key]||0);
 }
 function psEffective(){ return ['static','lie','stance','wind','topo','shot'].reduce((s,k)=>s+psDelta(k),0); }
-/* Lateral / start-direction picture: crosswind drift + the stance's D-plane tilt, each as an
-   AIM offset in yards at the effective distance (+ = aim right, − = aim left). */
+/* Lateral picture: crosswind drift + where the slope sends the ball, each as an AIM offset in yards
+   (+ = aim right, − = aim left). */
 function psDirection(){
-  const eff = Math.max(0, psEffective());
-  const windYd = psWindAimYd();                                          // aim offset from crosswind
-  const st = psStance();
-  const stanceFinishYd = Math.tan(st.finishDeg*Math.PI/180) * eff;       // + = ball finishes right
-  const stanceAimYd = -stanceFinishYd;                                   // aim opposite the finish bias
-  return { eff, windYd, st, stanceFinishYd, stanceAimYd, netAimYd: windYd+stanceAimYd };
+  const a=psAir(), windYd=a.aimYd, stanceAimYd=-a.sideYd;
+  return { eff:Math.max(0,a.plays), windYd, stanceFinishYd:a.sideYd, stanceAimYd, netAimYd:windYd+stanceAimYd };
 }
 /* Setup tip to neutralise the lie, built from whichever dial component dominates. */
 function psStanceTip(){
@@ -269,7 +237,7 @@ function psStanceTip(){
   if(hx<=-0.1) parts.push('ball above feet → it hooks hard left; grip down, play it a touch back and aim right (or swing more around it)');
   else if(hx>=0.1) parts.push('ball below feet → it leaks right; add knee flex, stay in your posture and aim a little left');
   if(hy>=0.1) parts.push('uphill adds loft (higher, shorter) and a slight pull; lean with the slope, ball forward');
-  else if(hy<=-0.1) parts.push('downhill delofts (lower, longer) and pushes right; lean with the slope, ball back');
+  else if(hy<=-0.1) parts.push('downhill delofts (lower, more run) and pushes right; lean with the slope, ball back');
   return parts.join('; ') + '.';
 }
 
@@ -411,13 +379,13 @@ function psDetailHTML(key){
         ['fairway','Fairway / tee box — clean'],['lightrough','Light or wet rough — flyer (−, flies longer)'],
         ['heavyrough','Heavy rough — can\'t compress (+, comes up short)'],['bunker','Fairway bunker (+, pick it clean)'],
         ['divot','Divot / tight (+, ball-first, flighted)'],['hardpan','Hardpan (+, lower, less spin)'],['tee','Off a tee (−, optimal launch)']]))
-      +psNote('Flyers from light/wet rough or down-grain lose backspin — they fly and release <b>longer</b>, so take less club. Heavy rough steals clubhead speed and comes up short: more club. <b>+</b> plays longer, <b>−</b> plays shorter; apart from the flyer these are the Approach page\'s numbers.')
+      +psNote('Flyers from light/wet rough or down-grain lose backspin — they fly and release <b>longer</b>, so take less club. Heavy rough steals clubhead speed and comes up short: more club. <b>+</b> plays longer, <b>−</b> plays shorter. The flyer is flown with 40% less spin (7-iron and shorter; a 5-iron or longer hardly changes); the rest are the Approach page\'s numbers, in proportion to the distance.')
       +psContrib('lie');
     case 'stance': return `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
         ${psStanceDialSVG()}
         <div style="flex:1;min-width:150px">
           <div id="ps-stance-ro" class="ps-dial-ro">${psStanceRO()}</div>
-          ${psNote('Drag the dot to your lie, <b>seen from above</b>: up/down = up-/downhill, left/right = ball above / below your feet, further out = steeper. Uphill plays longer, downhill shorter, by the Approach page\'s numbers. Ball <b>above</b> the feet hooks markedly more than the same slope below — you grip down (raising the shaft so the 3-D face points left) and lose a touch of speed; below the feet you can\'t lengthen the club, so the effect is weaker.')}
+          ${psNote(`Drag the dot to your lie, <b>seen from above</b>: up/down = up-/downhill, left/right = ball above / below your feet. The edge is ${PS_STANCE_DEG}°. Swinging with the slope moves your launch by the same angle: <b>uphill</b> flies higher and shorter and stops sooner; <b>downhill</b> flies lower and runs more, so a long iron can carry less and still finish as far. Ball <b>above</b> the feet starts and curves left, more with a lofted club; <b>below</b> is counted at half, to the right.`)}
         </div>
       </div>`;
     case 'wind': return `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
@@ -442,7 +410,7 @@ function psDetailHTML(key){
       </div>`;
     case 'shot': return psField('Shot type / trajectory', psSel('shot',[
         ['stinger','Stinger / driving'],['knockdown','Knockdown / ¾'],['stock','Stock'],['high','High / soft'],['flop','Flop / max height']]))
-      +psNote(`${psShotDef().note}${psNum(psShot.static)>0?` At this distance a 10 mph headwind costs it <b>${Math.round(psAir({wind:10,from:0,riseYd:0}).windYd)} yd</b>${psShot.shot==='stock'?'':`, against ${Math.round(psAir({wind:10,from:0,riseYd:0},PS_SHOT.stock).windYd)} for the stock shot`}.`:''}`)
+      +psNote(`${psShotDef().note}${psNum(psShot.static)>0?` At this distance a 10 mph headwind costs it <b>${Math.round(psAir({wind:10,from:0,riseYd:0}).windYd)} yd</b>${psShot.shot==='stock'?'':`, against ${Math.round(psAir({wind:10,from:0,riseYd:0},'stock').windYd)} for the stock shot`}.${psAir().over?' <b>No club in your bag gets there with this shot.</b>':''}`:''}`)
       +psContrib('shot');
   }
   return '';
@@ -496,9 +464,10 @@ function psWindRO(){
   return `${hT} · ${cT}<br>→ <b>${dist>0?'+':dist<0?'−':''}${Math.abs(dist)} yd</b> distance · aim <b>${aT}</b>`;
 }
 function psStanceRO(){
-  const st=psStance(), dist=Math.round(st.dist), finishYd=Math.tan(st.finishDeg*Math.PI/180)*Math.max(0,psEffective());
-  const fT=Math.abs(finishYd)<0.5?'straight':`${Math.abs(finishYd).toFixed(0)} yd ${finishYd>0?'R':'L'}`;
-  return `<b>${dist>0?'+':dist<0?'−':''}${Math.abs(dist)} yd</b> distance<br>ball finishes <b>${fT}</b> → aim opposite`;
+  const D=psStanceDeg(), a=psAir(), d=Math.round(a.parts.stance||0), y=a.sideYd, r=x=>Math.round(Math.abs(x));
+  const lie=[r(D.slope)?`${r(D.slope)}° ${D.slope>0?'uphill':'downhill'}`:'', r(D.side)?`ball ${r(D.side)}° ${D.side>0?'above':'below'} feet`:''].filter(Boolean).join(' · ')||'level';
+  if(!(psNum(psShot.static)>0)) return `<b>${lie}</b><br>enter a distance to see its effect`;
+  return `<b>${lie}</b><br><b>${d>0?'+':d<0?'−':''}${ydNum(Math.abs(d))} ${ydUnit()}</b> distance · finishes <b>${Math.abs(y)<0.5?'straight':`${ydNum(Math.abs(y))} ${ydUnit()} ${y>0?'R':'L'}`}</b>`;
 }
 function psInitDials(){
   ['ps-wind-dial','ps-stance-dial'].forEach(id=>{ const svg=document.getElementById(id); if(svg) psDialDrag(svg); });
@@ -597,7 +566,7 @@ function psRenderDirection(){
       <span style="font-family:ui-monospace,monospace;font-size:1.05rem;font-weight:800;color:var(--accent,#c4427a);align-self:flex-start;margin-top:1px">${lat(d.netAimYd)}</span>
     </div>
     ${guidance}
-    <div style="margin-top:8px;font-family:ui-monospace,monospace;font-size:.5rem;color:var(--muted);line-height:1.5">Crosswind drifts the ball laterally; a side-hill lie tilts the swing plane so the ball starts &amp; curves off-line. Tap <b>Wind</b> or <b>Lie tilt</b> to set the inputs (shared with the distance terms). Rough estimates — refine from your own data.</div>`;
+    <div style="margin-top:8px;font-family:ui-monospace,monospace;font-size:.5rem;color:var(--muted);line-height:1.5">Crosswind drifts the ball laterally; a side-hill lie tilts the swing plane so the ball starts &amp; curves off-line. Tap <b>Wind</b> or <b>Lie tilt</b> to set the inputs (shared with the distance terms).</div>`;
 }
 
 /* ---- handlers ---- */
@@ -897,4 +866,4 @@ function buildPostShot(){
 // Expose for inline handlers and the renderAll orchestrator.
 Object.assign(window, { psRound, buildPlanShot, buildPostShot, buildPostRound, psSet, psSetSit, psPostSet, psRoundSet, psRoundStep, psApplyRoundBaselines, psOpenTerm,
   psRoundLast, psRoundSync, PS_SG_NAME, psRoundAuto, psPlayRound, psHoleOf, psShotItems, psLinked, psShotStep, psPostAuto, psFromPlayHTML,
-  pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection, psAir, PS_SHOT, psShot, psDelta, psLieYd, psSlopeYd });
+  pseSetIdx, pseResetSetup, psTgtSetIdx, psRenderDirection, psAir, PS_SHOT, psShot, psDelta, psLieMod, psDirection, psEffective });
